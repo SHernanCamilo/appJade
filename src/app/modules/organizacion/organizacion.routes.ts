@@ -39,6 +39,14 @@ export const ORGANIZACION_ROUTES: Routes = [
         loadComponent: () => import('./empresa/unidad-funcional/unidad-funcional.component').then(m => m.UnidadFuncionalComponent),
         canActivate: [moduleGuard],
         data: { moduleCode: 'ORG_UNI_FUN' }
+      },
+      {
+        path: 'proveedores-salud',
+        loadComponent: () =>
+          import('./empresa/proveedores-salud/proveedores-salud.component')
+            .then(m => m.ProveedoresSaludComponent),
+        canActivate: [moduleGuard],
+        data: { moduleCode: 'ORG_PROV_SALUD' }
       }
     ]
   },

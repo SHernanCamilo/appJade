@@ -40,6 +40,13 @@ interface PacienteParquetResponse {
   message?: string;
 }
 
+export interface ConductorTraslado {
+  id: number;
+  nombre: string;
+  tipo_identificacion: string;
+  numero_identificacion: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class TrasladoAsistencialService {
   private readonly apiUrl = '/fabric/traslado-asistencial';
@@ -74,6 +81,13 @@ export class TrasladoAsistencialService {
     return this.http.get<PacienteParquetResponse>(`${this.apiUrl}/profesional`, { params }).pipe(
       timeout(15000),
       map(r => r.data ?? null)
+    );
+  }
+
+  listarConductores(): Observable<ConductorTraslado[]> {
+    return this.http.get<{ success: boolean; data: ConductorTraslado[] }>(`${this.apiUrl}/conductores`).pipe(
+      timeout(12000),
+      map(r => r.data ?? [])
     );
   }
 

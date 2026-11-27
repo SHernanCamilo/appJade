@@ -292,6 +292,47 @@
   font-size: 0.8rem;
 }
 
+.form-params-page .ips-conteo {
+  font-weight: 600;
+  color: #0f766e;
+}
+
+.form-params-page .ips-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  margin: 0.45rem 0;
+}
+
+.form-params-page .ips-tools input[type="text"] {
+  flex: 1;
+  min-width: 12rem;
+  font-size: 0.8rem;
+}
+
+.form-params-page .ips-todas,
+.form-params-page .ips-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  color: #1e293b;
+}
+
+.form-params-page .ips-lista {
+  max-height: 16rem;
+  overflow: auto;
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.form-params-page .ips-item small {
+  display: block;
+  color: #64748b;
+}
+
 @media (max-width: 760px) {
   .form-params-page .page-header-modern,
   .form-params-page .dashboard-content {

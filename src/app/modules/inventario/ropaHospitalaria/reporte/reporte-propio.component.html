@@ -21,6 +21,7 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" class="btn-action btn-action-outline" (click)="abrirComparar()" [disabled]="!consultado || cargando">Comparar</button>
         <button type="button" class="btn-action btn-action-outline" (click)="copiar()" [disabled]="filasVisibles.length === 0">Copiar</button>
         <button type="button" class="btn-action btn-action-outline" (click)="excel()" [disabled]="filasVisibles.length === 0">Excel</button>
         <button type="button" class="btn-action btn-action-primary" (click)="csv()" [disabled]="filasVisibles.length === 0">CSV</button>
@@ -107,6 +108,106 @@
         <input class="rp-input" type="month" [(ngModel)]="periodo" (ngModelChange)="consultar()" />
       </label>
     </div>
+  </section>
+
+  <section class="rp-card" *ngIf="panelComparar">
+    <h3>Comparar con otro periodo</h3>
+    <p class="rp-nota">Usa la misma empresa, sucursal, sede y unidad del filtro actual.</p>
+    <div class="rp-comparar">
+      <label class="rp-campo">
+        Periodo a comparar
+        <input class="rp-input" type="month" [(ngModel)]="periodoComparar" />
+      </label>
+      <button type="button" class="rp-btn rp-btn--primario" (click)="ejecutarComparacion()" [disabled]="comparando || !periodoComparar || periodoComparar === periodo">Comparar periodos</button>
+      <button type="button" class="rp-btn" (click)="cerrarComparar()">Cerrar</button>
+    </div>
+    <p class="rp-nota" *ngIf="periodoComparar === periodo">Elija un periodo distinto al consultado.</p>
+    <p class="rp-nota" *ngIf="errorComparar">{{ errorComparar }}</p>
+    <p class="rp-nota" *ngIf="comparando">Comparando…</p>
+  </section>
+
+  <section class="rp-tablero" *ngIf="comparacionActiva && !comparando">
+    <article class="rp-card">
+      <h3>Comparación {{ nombrePeriodo(periodo) }} contra {{ nombrePeriodo(periodoComparar) }}</h3>
+      <p class="rp-nota" *ngIf="filasComparadas.length === 0">El periodo comparado no tiene inventarios cerrados con este filtro. Las cifras de ese lado quedan en cero.</p>
+    </article>
+    <div class="rp-kpis">
+      <article class="rp-kpi">
+        <header>Fijo</header>
+        <strong>{{ dosDecimales(resumen?.fijo ?? 0) }}</strong>
+        <p>{{ nombrePeriodo(periodoComparar) }}: {{ dosDecimales(resumenComparado?.fijo ?? 0) }}</p>
+        <p class="rp-igual">{{ deltaTexto((resumen?.fijo ?? 0) - (resumenComparado?.fijo ?? 0)) }}</p>
+      </article>
+      <article class="rp-kpi">
+        <header>Encontrado</header>
+        <strong>{{ formato(resumen?.encontrado ?? 0) }}</strong>
+        <p>{{ nombrePeriodo(periodoComparar) }}: {{ formato(resumenComparado?.encontrado ?? 0) }}</p>
+        <p [ngClass]="claseDelta((resumen?.encontrado ?? 0) - (resumenComparado?.encontrado ?? 0), false)">{{ deltaTexto((resumen?.encontrado ?? 0) - (resumenComparado?.encontrado ?? 0)) }}</p>
+      </article>
+      <article class="rp-kpi">
+        <header>Cobertura</header>
+        <strong>{{ porcentaje(resumen?.cobertura ?? 0) }}%</strong>
+        <p>{{ nombrePeriodo(periodoComparar) }}: {{ porcentaje(resumenComparado?.cobertura ?? 0) }}%</p>
+        <p [ngClass]="claseDelta((resumen?.cobertura ?? 0) - (resumenComparado?.cobertura ?? 0), false)">{{ deltaTexto((resumen?.cobertura ?? 0) - (resumenComparado?.cobertura ?? 0)) }} pts</p>
+      </article>
+      <article class="rp-kpi">
+        <header>Faltante</header>
+        <strong>{{ formato(resumen?.faltante ?? 0) }}</strong>
+        <p>{{ nombrePeriodo(periodoComparar) }}: {{ formato(resumenComparado?.faltante ?? 0) }}</p>
+        <p [ngClass]="claseDelta((resumen?.faltante ?? 0) - (resumenComparado?.faltante ?? 0), true)">{{ deltaTexto((resumen?.faltante ?? 0) - (resumenComparado?.faltante ?? 0)) }}</p>
+      </article>
+      <article class="rp-kpi">
+        <header>Sobrante</header>
+        <strong>{{ formato(resumen?.sobrante ?? 0) }}</strong>
+        <p>{{ nombrePeriodo(periodoComparar) }}: {{ formato(resumenComparado?.sobrante ?? 0) }}</p>
+        <p class="rp-igual">{{ deltaTexto((resumen?.sobrante ?? 0) - (resumenComparado?.sobrante ?? 0)) }}</p>
+      </article>
+    </div>
+
+    <article class="rp-card" *ngIf="graficaVs">
+      <h3>Faltante por prenda</h3>
+      <div class="rp-lienzo">
+        <p-chart type="bar" [data]="graficaVs" [options]="opcionesFijo" height="280px"></p-chart>
+      </div>
+    </article>
+
+    <article class="rp-card">
+      <h3>Detalle de la comparación</h3>
+      <p class="rp-nota">La variación es el periodo consultado menos el periodo comparado. En faltante, un valor negativo significa que falta menos.</p>
+      <div class="rp-tabla-wrap">
+        <table class="rp-tabla">
+          <thead>
+            <tr>
+              <th>Unidad</th>
+              <th>Prenda</th>
+              <th class="rp-num">Fijo</th>
+              <th class="rp-num">Fijo comparado</th>
+              <th class="rp-num">Encontrado</th>
+              <th class="rp-num">Encontrado comparado</th>
+              <th class="rp-num">Faltante</th>
+              <th class="rp-num">Faltante comparado</th>
+              <th class="rp-num">Variación faltante</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let fila of filasVs">
+              <td>{{ fila.unidad }}</td>
+              <td>{{ fila.prenda }}</td>
+              <td class="rp-num">{{ dosDecimales(fila.fijoA) }}</td>
+              <td class="rp-num">{{ dosDecimales(fila.fijoB) }}</td>
+              <td class="rp-num">{{ formato(fila.encontradoA) }}</td>
+              <td class="rp-num">{{ formato(fila.encontradoB) }}</td>
+              <td class="rp-num" [class.rp-sobra]="fila.faltanteA < 0">{{ textoFaltante(fila.faltanteA) }}</td>
+              <td class="rp-num" [class.rp-sobra]="fila.faltanteB < 0">{{ textoFaltante(fila.faltanteB) }}</td>
+              <td class="rp-num" [ngClass]="claseDelta(fila.faltanteA - fila.faltanteB, true)">{{ deltaTexto(fila.faltanteA - fila.faltanteB) }}</td>
+            </tr>
+            <tr *ngIf="filasVs.length === 0">
+              <td colspan="9" class="rp-vacio">No hay prendas para comparar en estos periodos.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
   </section>
 
   <section class="rp-tablero" *ngIf="resumen as r">

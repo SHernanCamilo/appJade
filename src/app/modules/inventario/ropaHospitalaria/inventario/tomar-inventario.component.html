@@ -131,22 +131,22 @@
           (ngModelChange)="alElegirPrenda($event)"
           optionLabel="etiqueta"
           optionValue="id"
-          placeholder="Seleccionar"
+          [placeholder]="placeholderPrenda"
           [filter]="true"
           filterBy="etiqueta"
           [showClear]="true"
-          [disabled]="!unidadId"
+          [disabled]="!unidadId || !prendasListas || prendasDropdown.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
       </label>
       <label class="ri-campo">
         Camas
-        <input class="ri-input" [value]="camas === null ? '' : camas" placeholder="Camas" disabled />
+        <input class="ri-input" type="number" min="0" max="9999" step="1" [(ngModel)]="camas" (change)="alCambiarCamas()" [disabled]="!puedeEditarCamas || soloLectura || !unidadId || !tieneCupo" placeholder="Camas" />
       </label>
       <label class="ri-campo">
         Constante
-        <input class="ri-input" [value]="constante ?? ''" placeholder="Constante" disabled />
+        <input class="ri-input" type="number" min="0" max="999999.99" step="0.01" [(ngModel)]="constante" (change)="constanteTocada = true" [disabled]="soloLectura || !puedeEditarCamas || !prendaId || constanteParametro === null" placeholder="Constante" />
       </label>
       <label class="ri-campo">
         ¿Desea agregar cama extra?
@@ -168,7 +168,12 @@
         <i class="pi pi-plus"></i>
       </button>
     </div>
-    <p class="ri-ayuda" *ngIf="prendaId && constante === null">Esta prenda no tiene constante vigente en la unidad.</p>
+    <p class="ri-ayuda" *ngIf="unidadId && prendasListas && prendas.length === 0">Esta unidad no tiene prendas con constante vigente.</p>
+    <p class="ri-ayuda" *ngIf="unidadId && prendasListas && prendas.length > 0 && prendasDropdown.length === 0">Ya agregó las prendas parametrizadas de esta unidad.</p>
+    <p class="ri-ayuda" *ngIf="puedeEditarCamas && unidadId && tieneCupo">Si cambia las camas, el nuevo número se guarda en Parámetros.</p>
+    <p class="ri-ayuda" *ngIf="prendaId && constanteParametro === null">Esta prenda no tiene constante vigente en la unidad.</p>
+    <p class="ri-ayuda" *ngIf="prendaId && constanteParametro !== null && puedeEditarCamas">Si cambia la constante, solo aplica a esta toma. Parámetros no cambia.</p>
+    <p class="ri-ayuda" *ngIf="prendaId && constanteParametro !== null && !puedeEditarCamas">La constante es la de Parámetros.</p>
     <p class="ri-ayuda">La cama extra se guarda en la línea. El fijo no la suma.</p>
   </section>
 

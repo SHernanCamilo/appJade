@@ -1,4 +1,9 @@
-import { CampoFormularioDef, FormularioParametrizable } from '../models/form-parametros.model';
+import {
+  CampoFormularioDef,
+  CUPS_TRASLADO_PRIMARIO_DEFECTO,
+  CUPS_TRASLADO_SECUNDARIO_DEFECTO,
+  FormularioParametrizable
+} from '../models/form-parametros.model';
 
 const DATOS_PERSONA: CampoFormularioDef[] = [
   { key: 'nombresApellidos', seccion: 'Datos de la persona', label: 'Nombres y apellidos', tipo: 'text', requeridoPorDefecto: true },
@@ -77,7 +82,9 @@ export const CATALOGO_TRASLADO_PRIMARIO: CampoFormularioDef[] = [
   { key: 'horaLlegadaEscena', seccion: 'Tiempos del servicio y escena', label: 'Hora de llegada al lugar de la escena', tipo: 'time', requeridoPorDefecto: true },
   { key: 'signosInicio.triage', seccion: 'Tiempos del servicio y escena', label: 'Triage del paciente en escena', tipo: 'text', requeridoPorDefecto: true },
   { key: 'horaSalidaEscena', seccion: 'Tiempos del servicio y escena', label: 'Hora de salida del lugar de la escena', tipo: 'time', requeridoPorDefecto: true },
-  ...PROCEDIMIENTOS,
+  ...PROCEDIMIENTOS.map(campo => campo.key === 'cupsTraslado'
+    ? { ...campo, opcionesPorDefecto: CUPS_TRASLADO_PRIMARIO_DEFECTO }
+    : campo),
   { key: 'causaAtencion', seccion: 'Examen físico', label: 'Causa de la atención', tipo: 'radio', requeridoPorDefecto: false },
   { key: 'causaAtencionOtra', seccion: 'Examen físico', label: 'Causa de la atención (otra)', tipo: 'text', requeridoPorDefecto: false },
   { key: 'signosInicio.taSistolica', seccion: 'Examen físico', label: 'Tensión arterial sistólica', tipo: 'text', requeridoPorDefecto: false },
@@ -105,9 +112,11 @@ export const CATALOGO_TRASLADO_PRIMARIO: CampoFormularioDef[] = [
 ];
 
 export const CATALOGO_TRASLADO_SECUNDARIO: CampoFormularioDef[] = [
-  ...DATOS_PERSONA,
+  ...DATOS_PERSONA_PRIMARIO,
   { key: 'gruposServicio', seccion: 'Datos de la persona', label: 'Grupo de servicio al cual es trasladada la persona', tipo: 'checkbox', requeridoPorDefecto: true },
-  ...PROCEDIMIENTOS,
+  ...PROCEDIMIENTOS.map(campo => campo.key === 'cupsTraslado'
+    ? { ...campo, opcionesPorDefecto: CUPS_TRASLADO_SECUNDARIO_DEFECTO }
+    : campo),
   { key: 'fechaHoraInicioRecorrido', seccion: 'Recorrido, origen y destino', label: 'Fecha y hora de inicio del recorrido', tipo: 'datetime', requeridoPorDefecto: true },
   { key: 'fechaHoraFinRecorrido', seccion: 'Recorrido, origen y destino', label: 'Fecha y hora de finalización del recorrido', tipo: 'datetime', requeridoPorDefecto: true },
   ...ORIGEN_COMUN.map(c => ({ ...c, seccion: 'Recorrido, origen y destino' })),
@@ -120,9 +129,9 @@ export const CATALOGO_TRASLADO_SECUNDARIO: CampoFormularioDef[] = [
   { key: 'estadoFinal', seccion: 'Recorrido, origen y destino', label: 'Estado al finalizar el traslado', tipo: 'radio', requeridoPorDefecto: true },
   { key: 'trasladoRedondo', seccion: 'Recorrido, origen y destino', label: 'Traslado redondo', tipo: 'radio', requeridoPorDefecto: true },
   { key: 'horasEspera', seccion: 'Recorrido, origen y destino', label: 'Horas de espera', tipo: 'text', requeridoPorDefecto: false },
-  { key: 'unidadDistancia', seccion: 'Recorrido, origen y destino', label: 'Unidad de distancia', tipo: 'radio', requeridoPorDefecto: true },
-  { key: 'kmInicio', seccion: 'Recorrido, origen y destino', label: 'Distancia iniciales', tipo: 'text', requeridoPorDefecto: true },
-  { key: 'kmFinales', seccion: 'Recorrido, origen y destino', label: 'Distancia finales', tipo: 'text', requeridoPorDefecto: true },
+  { key: 'unidadDistancia', seccion: 'Recorrido, origen y destino', label: 'Unidad de distancia', tipo: 'radio', requeridoPorDefecto: false },
+  { key: 'kmInicio', seccion: 'Recorrido, origen y destino', label: 'Kilómetros', tipo: 'text', requeridoPorDefecto: true },
+  { key: 'kmFinales', seccion: 'Recorrido, origen y destino', label: 'Distancia finales', tipo: 'text', requeridoPorDefecto: false },
   ...ACOMPANANTE,
   ...TRIPULACION,
   ...PROFESIONAL_RECIBE,

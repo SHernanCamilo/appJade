@@ -9,17 +9,20 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { DropdownModule } from 'primeng/dropdown';
 import { MessageService } from 'primeng/api';
+import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
+import { PermissionService } from '../../../../core/services/permission.service';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../../auth/auth.service';
 import { EmpresaService } from '../../../organizacion/empresa/services/empresa.service';
 import { SinDatoDirective } from './sin-dato.directive';
 import { ColombiaGeografiaService, LugarGeo } from './services/colombia-geografia.service';
-import { TrasladoAsistencialService } from './services/traslado-asistencial.service';
+import { TrasladoAsistencialService, ConductorTraslado } from './services/traslado-asistencial.service';
 import { TrasladoAsistencialExportService } from './services/traslado-asistencial-export.service';
 import { TrasladoAsistencialPdfService } from './services/traslado-asistencial-pdf.service';
 import { TrasladoConsentimientoPdfService } from './services/traslado-consentimiento-pdf.service';
 import { FormParametrosService } from '../parametros/services/form-parametros.service';
+import { ProveedorSaludService } from '../../../organizacion/empresa/proveedores-salud/proveedor-salud.service';
 import { handleFabricError } from '../../helpers/fabric-error.helper';
 import {
   catalogoPorTipoTraslado
@@ -28,12 +31,13 @@ import {
   CampoParametro,
   camposAMapa,
   mergeCamposCatalogo,
-  OpcionCatalogoCampo
+  etiquetaCups,
+  OpcionCatalogoCampo,
+  PARENTESCO_DEFECTO
 } from '../parametros/models/form-parametros.model';
 import {
   CAUSAS_ATENCION,
   crearHistoriaVacia,
-  CUPS_TRASLADO_PRIMARIO,
   glasgowTotal,
   GRUPOS_ATENCION_ESPECIAL,
   GRUPOS_SERVICIO_TRASLADO,
@@ -42,13 +46,14 @@ import {
   MedicamentoTrasladoFila,
   ProcedimientoTrasladoFila,
   RegistroTrasladoLista,
+  TIPOS_DOC_PRIMARIO,
   TipoTrasladoAsistencial
 } from './models/traslado-asistencial.model';
 
 @Component({
   selector: 'app-traslado-asistencial',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ToastModule, TooltipModule, TableModule, TagModule, DropdownModule, SinDatoDirective],
+  imports: [CommonModule, FormsModule, RouterModule, ToastModule, TooltipModule, TableModule, TagModule, DropdownModule, SinDatoDirective, HasPermissionDirective],
   providers: [MessageService],
   templateUrl: './trasladoAsistencial.component.html',
   styleUrl: './trasladoAsistencial.component.css',
@@ -94,6 +99,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   logoUrl: string | null = null;
   empresaNombre = 'Clínica Medilaser S.A.S.';
   registros: RegistroTrasladoLista[] = [];
+  verRegistros = false;
   registroId: number | null = null;
   estadoRegistro: 'guardado' | 'confirmado' | null = null;
   isSaving = false;
@@ -104,6 +110,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   isLoadingRegistros = false;
   isBuscandoPaciente = false;
   isBuscandoProfesional = false;
+  private readonly departamentosPermitidos = ['caqueta', 'huila', 'cundinamarca', 'meta', 'boyaca'];
   departamentos: LugarGeo[] = [];
   departamentosOpciones: LugarGeo[] = [];
   municipiosOrigen: LugarGeo[] = [];
@@ -117,12 +124,19 @@ export class TrasladoAsistencialComponent implements OnInit {
   profesionalManual = false;
   /** El auxiliar es quien diligencia; se bloquea tras autollenar. */
   auxiliarEsDiligenciador = false;
+  conductores: ConductorTraslado[] = [];
+  conductorSeleccionado: number | null = null;
   private paramsPrimario = new Map<string, CampoParametro>();
   private paramsSecundario = new Map<string, CampoParametro>();
   private ultimaBusquedaDoc = '';
   private ultimaBusquedaEstado: 'found' | 'missing' | 'error' | null = null;
   private ultimaBusquedaProfDoc = '';
   private ultimaBusquedaProfEstado: 'found' | 'missing' | 'error' | null = null;
+  private ipsGeo = new Map<string, { departamento: string; municipio: string }>();
+  private repsOrigenCache: OpcionCatalogoCampo[] = [];
+  private repsDestinoCache: OpcionCatalogoCampo[] = [];
+  private repsOrigenClave = '';
+  private repsDestinoClave = '';
 
   constructor(
     private readonly empresaService: EmpresaService,
@@ -132,8 +146,10 @@ export class TrasladoAsistencialComponent implements OnInit {
     private readonly pdfService: TrasladoAsistencialPdfService,
     private readonly consentimientoPdf: TrasladoConsentimientoPdfService,
     private readonly formParametros: FormParametrosService,
+    private readonly proveedoresSalud: ProveedorSaludService,
     private readonly authService: AuthService,
     private readonly messageService: MessageService,
+    private readonly permisos: PermissionService,
     private readonly cdr: ChangeDetectorRef
   ) {
     this.paramsPrimario = camposAMapa(mergeCamposCatalogo(catalogoPorTipoTraslado('primario'), null));
@@ -141,8 +157,11 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.verRegistros = this.tienePermisoModulo();
     this.cargarRegistros();
     this.cargarParametros();
+    this.cargarIpsMaestro();
+    this.cargarConductores();
     void this.cargarDepartamentos();
   }
 
@@ -222,7 +241,7 @@ export class TrasladoAsistencialComponent implements OnInit {
     return true;
   }
 
-  /** En las hojas 2284 el documento siempre es editable; si hay paciente, nombres y tipo de documento quedan fijos. */
+  /** En las hojas 2284 el documento siempre es editable. Si hay paciente, el nombre queda fijo y el tipo de documento se puede corregir. */
   personaCampoBloqueado(key: string): boolean {
     if (this.esConfirmado) {
       return true;
@@ -234,12 +253,8 @@ export class TrasladoAsistencialComponent implements OnInit {
       return this.isBuscandoPaciente;
     }
 
-    const identidadFija = key === 'nombresApellidos'
-      || key === 'tipoIdentificacion'
-      || key === 'tipoIdentificacionOtro';
-
     if (this.ultimaBusquedaEstado === 'found') {
-      return identidadFija;
+      return key === 'nombresApellidos';
     }
     if (this.personaManual) {
       return false;
@@ -262,6 +277,9 @@ export class TrasladoAsistencialComponent implements OnInit {
     if (key === 'tipoIdentificacionOtro') {
       return this.form.tipoIdentificacion === 'otro';
     }
+    if (this.tipo === 'secundario' && (key === 'unidadDistancia' || key === 'kmFinales')) {
+      return false;
+    }
     return true;
   }
 
@@ -275,6 +293,38 @@ export class TrasladoAsistencialComponent implements OnInit {
 
   tieneOpciones(key: string): boolean {
     return this.opcionesCampo(key).length > 0;
+  }
+
+  tieneCatalogoReps(): boolean {
+    return this.opcionesCampo('destino1Reps').some(op => op.codigo.trim() !== '');
+  }
+
+  opcionesRepsOrigen(): OpcionCatalogoCampo[] {
+    return this.cacheReps('origen', this.form.origenDepartamento, this.form.origenMunicipio);
+  }
+
+  opcionesRepsDestino(): OpcionCatalogoCampo[] {
+    const secundario = this.tipo === 'secundario';
+    return this.cacheReps(
+      'destino',
+      secundario ? this.form.destinoDepartamento : this.form.origenDepartamento,
+      secundario ? this.form.destinoMunicipio : this.form.origenMunicipio
+    );
+  }
+
+  placeholderReps(municipio: string, opciones: OpcionCatalogoCampo[]): string {
+    if (!(municipio ?? '').trim()) {
+      return 'Seleccione el municipio';
+    }
+    return opciones.length ? 'Seleccione' : 'Sin IPS en este municipio';
+  }
+
+  readonly tiposDocPrimarioOpciones = TIPOS_DOC_PRIMARIO.map(([value, label]) => ({ value, label }));
+  parentescoOpciones: OpcionCatalogoCampo[] = PARENTESCO_DEFECTO;
+  cupsOpciones: Array<OpcionCatalogoCampo & { valor: string }> = [];
+
+  tiposDocumentoPaciente(): Array<{ value: string; label: string }> {
+    return this.tiposDocPrimarioOpciones;
   }
 
   aplicarOpcionProcedimiento(fila: ProcedimientoTrasladoFila, codigo: string): void {
@@ -294,6 +344,20 @@ export class TrasladoAsistencialComponent implements OnInit {
       return String((sel as OpcionCatalogoCampo).codigo ?? '');
     }
     return String(sel ?? '');
+  }
+
+  etiquetaReps(sel: unknown): string {
+    const codigo = this.codigoOpcion(sel).trim();
+    if (!codigo) {
+      return '';
+    }
+    const desdeSeleccion = sel && typeof sel === 'object' && 'descripcion' in sel
+      ? String((sel as OpcionCatalogoCampo).descripcion ?? '').trim()
+      : '';
+    const descripcion = desdeSeleccion
+      || this.opcionesCampo('destino1Reps').find(op => op.codigo === codigo)?.descripcion?.trim()
+      || '';
+    return descripcion ? `${codigo} — ${descripcion}` : codigo;
   }
 
   seccionVisible(seccion: string): boolean {
@@ -350,6 +414,10 @@ export class TrasladoAsistencialComponent implements OnInit {
     this.reiniciarEstadoPacienteFabric();
     this.reiniciarEstadoProfesionalFabric();
     this.aplicarDiligenciadorComoAuxiliar();
+    this.postularConductorActual();
+    this.refrescarParentescoOpciones();
+    this.refrescarCupsTraslado();
+    this.refrescarOpcionesDepartamento();
     this.reiniciarListasMunicipio();
     void this.cargarLogoMedilaser();
     if (tipo === 'primario' || tipo === 'secundario') {
@@ -555,12 +623,14 @@ export class TrasladoAsistencialComponent implements OnInit {
       'TipoIdentificacion', 'TipoDocumento', 'TipoId', 'Tipo_Identificacion'
     ]);
     const tipo = this.mapTipoIdentificacion(tipoRaw);
-    this.form.profesionalRecibeTipoId = tipo === 'ce' || tipo === 'otro' ? tipo : 'cc';
+    this.form.profesionalRecibeTipoId = tipo;
+    this.form.profesionalRecibeTipoIdOtro = tipo === 'otro' ? tipoRaw : '';
   }
 
   private limpiarDatosProfesional(): void {
     this.form.profesionalDestino1 = '';
     this.form.profesionalRecibeTipoId = '';
+    this.form.profesionalRecibeTipoIdOtro = '';
   }
 
   private aplicarPacienteFabric(row: Record<string, unknown>): void {
@@ -571,7 +641,7 @@ export class TrasladoAsistencialComponent implements OnInit {
 
     const tipoRaw = this.pickValue(row, ['TipoIdentificacion', 'TipoDocumento', 'TipoId', 'Tipo_Identificacion']);
     const tipo = this.mapTipoIdentificacion(tipoRaw);
-    this.form.tipoIdentificacion = this.tipo === 'secundario' && tipo === 'ms' ? 'msi' : tipo;
+    this.form.tipoIdentificacion = tipo;
     this.form.tipoIdentificacionOtro = tipo === 'otro' ? tipoRaw : '';
 
     this.form.sexo = this.mapSexo(this.pickValue(row, ['Sexo', 'Genero', 'SexoBiologico', 'Sexo_Biologico']));
@@ -760,6 +830,76 @@ export class TrasladoAsistencialComponent implements OnInit {
     return '';
   }
 
+  elegirConductor(id: number | null): void {
+    this.conductorSeleccionado = id;
+    if (!id) {
+      this.form.comandante1 = {
+        ...this.form.comandante1,
+        nombre: '',
+        tipoDocumento: '',
+        tipoDocumentoOtro: '',
+        documento: ''
+      };
+      return;
+    }
+    const conductor = this.conductores.find(item => item.id === id);
+    if (!conductor) {
+      return;
+    }
+    const datos = this.datosDiligenciador({
+      name: conductor.nombre,
+      tipo_identificacion: conductor.tipo_identificacion,
+      numero_identificacion: conductor.numero_identificacion
+    });
+    this.form.comandante1 = {
+      ...this.form.comandante1,
+      nombre: datos.nombre,
+      tipoDocumento: datos.tipo,
+      documento: datos.documento
+    };
+  }
+
+  private cargarConductores(): void {
+    this.trasladoService.listarConductores().subscribe({
+      next: lista => {
+        this.conductores = lista;
+        if (this.registroId) {
+          this.sincronizarConductorSeleccionado();
+        } else {
+          this.postularConductorActual();
+        }
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.conductores = [];
+      }
+    });
+  }
+
+  private postularConductorActual(): void {
+    if (this.registroId || this.esConfirmado) {
+      return;
+    }
+    if (this.form.comandante1.nombre.trim() || this.form.comandante1.documento.trim()) {
+      this.sincronizarConductorSeleccionado();
+      return;
+    }
+    const yo = Number(this.authService.currentUser?.id ?? 0);
+    if (yo && this.conductores.some(item => item.id === yo)) {
+      this.elegirConductor(yo);
+    }
+  }
+
+  private sincronizarConductorSeleccionado(): void {
+    const documento = this.form.comandante1.documento.trim();
+    const nombre = this.form.comandante1.nombre.trim().toLocaleLowerCase('es');
+    const match = this.conductores.find(item =>
+      (documento && item.numero_identificacion.trim() === documento)
+      || (nombre && item.nombre.trim().toLocaleLowerCase('es') === nombre)
+    );
+    this.conductorSeleccionado = match?.id ?? null;
+  }
+
   private aplicarDiligenciadorComoAuxiliar(): void {
     const aplicar = (user: unknown): void => {
       const datos = this.datosDiligenciador(user);
@@ -843,7 +983,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   async exportarExcel(): Promise<void> {
-    if (!this.tipo || this.isExporting || !this.esConfirmado) {
+    if (!this.tipo || this.isExporting || !this.esConfirmado || !this.puede('bi-form-traslado-excel')) {
       return;
     }
 
@@ -889,7 +1029,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   async exportarPdf(): Promise<void> {
-    if (!this.tipo || this.isExportingPdf || !this.esConfirmado) {
+    if (!this.tipo || this.isExportingPdf || !this.esConfirmado || !this.puede('bi-form-traslado-pdf')) {
       return;
     }
 
@@ -933,6 +1073,8 @@ export class TrasladoAsistencialComponent implements OnInit {
     this.reiniciarEstadoPacienteFabric();
     this.reiniciarEstadoProfesionalFabric();
     this.aplicarDiligenciadorComoAuxiliar();
+    this.postularConductorActual();
+    this.refrescarCupsTraslado();
     this.reiniciarListasMunicipio();
     this.messageService.add({
       severity: 'info',
@@ -943,7 +1085,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   async guardar(): Promise<void> {
-    if (!this.tipo || this.isSaving || this.esConfirmado) {
+    if (!this.tipo || this.isSaving || this.esConfirmado || !this.puede('bi-form-traslado-guardar')) {
       return;
     }
     if (!this.validarRequeridos() || !this.tiemposEscenaValidos()) {
@@ -978,7 +1120,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   async confirmar(): Promise<void> {
-    if (!this.tipo || this.isConfirming || this.esConfirmado) {
+    if (!this.tipo || this.isConfirming || this.esConfirmado || !this.puede('bi-form-traslado-confirmar')) {
       return;
     }
     if (!this.validarRequeridos() || !this.tiemposEscenaValidos()) {
@@ -1025,7 +1167,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   async exportarConsentimiento(): Promise<void> {
-    if (!this.tipo || this.isExportingConsentimiento || !this.esConfirmado) {
+    if (!this.tipo || this.isExportingConsentimiento || !this.esConfirmado || !this.puede('bi-form-traslado-consentimiento')) {
       return;
     }
 
@@ -1068,13 +1210,11 @@ export class TrasladoAsistencialComponent implements OnInit {
       next: (detalle) => {
         this.tipo = (detalle.formato as TipoTrasladoAsistencial) || (detalle.tipo === 'secundario' ? 'secundario' : 'primario');
         this.form = { ...crearHistoriaVacia(this.tipo), ...(detalle.datos ?? {}) };
-        if (
-          (this.tipo === 'primario' || this.tipo === 'primarioCompleto')
-          && !this.form.cupsTraslado?.trim()
-        ) {
-          this.form.cupsTraslado = CUPS_TRASLADO_PRIMARIO;
-        }
         this.registroId = detalle.id;
+        this.completarTripulantes();
+        this.refrescarParentescoOpciones();
+        this.refrescarCupsTraslado();
+        this.sincronizarConductorSeleccionado();
         this.estadoRegistro = detalle.estado;
         this.personaManual = !this.esConfirmado;
         this.auxiliarEsDiligenciador = false;
@@ -1106,9 +1246,14 @@ export class TrasladoAsistencialComponent implements OnInit {
     if (lado === 'origen') {
       this.form.origenDepartamento = nombre;
       this.form.origenMunicipio = '';
+      this.form.origenReps = '';
+      if (this.tipo !== 'secundario') {
+        this.form.destino1Reps = '';
+      }
     } else {
       this.form.destinoDepartamento = nombre;
       this.form.destinoMunicipio = '';
+      this.form.destino1Reps = '';
     }
     void this.cargarMunicipios(lado, false);
   }
@@ -1116,7 +1261,7 @@ export class TrasladoAsistencialComponent implements OnInit {
   private async cargarDepartamentos(): Promise<void> {
     try {
       this.departamentos = await this.geografia.listarDepartamentos();
-      this.departamentosOpciones = this.departamentos;
+      this.refrescarOpcionesDepartamento();
       this.geoLista = true;
       this.alinearGeografiaGuardada();
     } catch {
@@ -1139,19 +1284,20 @@ export class TrasladoAsistencialComponent implements OnInit {
   }
 
   private refrescarOpcionesDepartamento(): void {
+    const base = this.tipo === 'primario' ? this.filtrarDepartamentos(this.departamentos) : this.departamentos;
     const extras: LugarGeo[] = [];
     for (const nombre of [this.form.origenDepartamento, this.form.destinoDepartamento]) {
       const valor = (nombre ?? '').trim();
       if (!valor) {
         continue;
       }
-      const yaExiste = this.departamentos.some(item => item.name === valor)
+      const yaExiste = base.some(item => item.name === valor)
         || extras.some(item => item.name === valor);
       if (!yaExiste) {
         extras.push({ id: 0, name: valor });
       }
     }
-    this.departamentosOpciones = extras.length ? [...this.departamentos, ...extras] : this.departamentos;
+    this.departamentosOpciones = extras.length ? [...base, ...extras] : base;
   }
 
   private canonDepartamento(valor: string): string {
@@ -1243,6 +1389,30 @@ export class TrasladoAsistencialComponent implements OnInit {
     });
   }
 
+  private completarTripulantes(): void {
+    const completar = (persona: HistoriaTrasladoAsistencial['medico1'] | null | undefined) => ({
+      nombre: persona?.nombre ?? '',
+      tipoDocumento: persona?.tipoDocumento ?? '',
+      tipoDocumentoOtro: persona?.tipoDocumentoOtro ?? '',
+      documento: persona?.documento ?? ''
+    });
+    this.form.medico1 = completar(this.form.medico1);
+    this.form.medico2 = completar(this.form.medico2);
+    this.form.auxiliar1 = completar(this.form.auxiliar1);
+    this.form.auxiliar2 = completar(this.form.auxiliar2);
+    this.form.comandante1 = completar(this.form.comandante1);
+    this.form.comandante2 = completar(this.form.comandante2);
+    this.form.acompananteTipoIdOtro = this.form.acompananteTipoIdOtro ?? '';
+    this.form.profesionalRecibeTipoIdOtro = this.form.profesionalRecibeTipoIdOtro ?? '';
+  }
+
+  private filtrarDepartamentos(lista: LugarGeo[]): LugarGeo[] {
+    const orden = new Map(this.departamentosPermitidos.map((nombre, index) => [nombre, index]));
+    return lista
+      .filter(item => orden.has(this.normalizarNombre(item.name)))
+      .sort((a, b) => (orden.get(this.normalizarNombre(a.name)) ?? 99) - (orden.get(this.normalizarNombre(b.name)) ?? 99));
+  }
+
   private igualNombre(a: string, b: string): boolean {
     return this.normalizarNombre(a) === this.normalizarNombre(b);
   }
@@ -1255,13 +1425,153 @@ export class TrasladoAsistencialComponent implements OnInit {
       .replace(/[\u0300-\u036f]/g, '');
   }
 
+  private puede(codigo: string): boolean {
+    return this.permisos.hasPermission(codigo);
+  }
+
+  private refrescarCupsTraslado(): void {
+    const lista = this.opcionesCampo('cupsTraslado')
+      .filter(op => op.codigo.trim() || op.descripcion.trim())
+      .map(op => ({ ...op, valor: etiquetaCups(op) }));
+    const actual = (this.form.cupsTraslado ?? '').trim();
+    const conocida = lista.find(op => op.valor === actual || op.codigo === actual);
+    if (conocida && actual !== conocida.valor) {
+      this.form.cupsTraslado = conocida.valor;
+    }
+    const vigente = (this.form.cupsTraslado ?? '').trim();
+    this.cupsOpciones = vigente && !lista.some(op => op.valor === vigente)
+      ? [{ codigo: vigente, descripcion: vigente, valor: vigente }, ...lista]
+      : lista;
+
+    if (lista.length === 1 && (!vigente || !this.registroId)) {
+      this.form.cupsTraslado = lista[0].valor;
+      this.cupsOpciones = lista;
+    }
+  }
+
+  private refrescarParentescoOpciones(): void {
+    const base = this.opcionesCampo('parentesco');
+    const lista = base.length ? base : PARENTESCO_DEFECTO;
+    const actual = (this.form.parentesco ?? '').trim();
+    if (actual && !lista.some(op => op.descripcion === actual)) {
+      this.parentescoOpciones = [{ codigo: actual, descripcion: actual }, ...lista];
+      return;
+    }
+    this.parentescoOpciones = lista;
+  }
+
+  onMunicipioChange(lado: 'origen' | 'destino', valor: string | null): void {
+    const nombre = typeof valor === 'string' ? valor : '';
+    if (lado === 'origen') {
+      this.form.origenMunicipio = nombre;
+      this.conservarRepsSiCorresponde('origen');
+      if (this.tipo !== 'secundario') {
+        this.conservarRepsSiCorresponde('destino');
+      }
+      return;
+    }
+    this.form.destinoMunicipio = nombre;
+    this.conservarRepsSiCorresponde('destino');
+  }
+
+  private conservarRepsSiCorresponde(lado: 'origen' | 'destino'): void {
+    const codigo = lado === 'origen' ? this.form.origenReps : this.form.destino1Reps;
+    const opciones = lado === 'origen' ? this.opcionesRepsOrigen() : this.opcionesRepsDestino();
+    if (!codigo.trim() || opciones.some(op => op.codigo === codigo)) {
+      return;
+    }
+    if (lado === 'origen') {
+      this.form.origenReps = '';
+      return;
+    }
+    this.form.destino1Reps = '';
+  }
+
+  private cargarIpsMaestro(): void {
+    this.proveedoresSalud.listar().subscribe({
+      next: lista => {
+        this.ipsGeo = new Map(lista.map(ip => [ip.codigo_reps.trim(), {
+          departamento: ip.departamento,
+          municipio: ip.municipio
+        }]));
+        this.repsOrigenClave = '';
+        this.repsDestinoClave = '';
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.ipsGeo = new Map();
+      }
+    });
+  }
+
+  private cacheReps(lado: 'origen' | 'destino', departamento: string, municipio: string): OpcionCatalogoCampo[] {
+    const base = this.opcionesCampo('destino1Reps');
+    const clave = [
+      lado,
+      this.normalizarNombre(departamento),
+      this.normalizarNombre(municipio),
+      String(this.ipsGeo.size),
+      base.map(op => `${op.codigo}|${op.municipio}|${op.departamento}`).join(';')
+    ].join('#');
+    if (lado === 'origen' && clave === this.repsOrigenClave) {
+      return this.repsOrigenCache;
+    }
+    if (lado === 'destino' && clave === this.repsDestinoClave) {
+      return this.repsDestinoCache;
+    }
+    const lista = this.filtrarIps(departamento, municipio, base);
+    if (lado === 'origen') {
+      this.repsOrigenClave = clave;
+      this.repsOrigenCache = lista;
+    } else {
+      this.repsDestinoClave = clave;
+      this.repsDestinoCache = lista;
+    }
+    return lista;
+  }
+
+  private filtrarIps(
+    departamento: string,
+    municipio: string,
+    base: OpcionCatalogoCampo[]
+  ): OpcionCatalogoCampo[] {
+    const mun = (municipio ?? '').trim();
+    if (!mun) {
+      return [];
+    }
+    const dep = (departamento ?? '').trim();
+    return base.filter(op => {
+      const geo = this.geoDeOpcion(op);
+      if (!this.igualNombre(geo.municipio, mun)) {
+        return false;
+      }
+      return !dep || !geo.departamento.trim() || this.igualNombre(geo.departamento, dep);
+    });
+  }
+
+  private geoDeOpcion(op: OpcionCatalogoCampo): { departamento: string; municipio: string } {
+    const viva = this.ipsGeo.get(op.codigo.trim());
+    return {
+      departamento: viva?.departamento || op.departamento || '',
+      municipio: viva?.municipio || op.municipio || ''
+    };
+  }
+
   private cargarParametros(): void {
     this.formParametros.obtener('traslado-primario').subscribe(campos => {
       this.paramsPrimario = camposAMapa(mergeCamposCatalogo(catalogoPorTipoTraslado('primario'), campos));
+      if (this.tipo === 'primario' || this.tipo === 'primarioCompleto') {
+        this.refrescarParentescoOpciones();
+        this.refrescarCupsTraslado();
+      }
       this.cdr.detectChanges();
     });
     this.formParametros.obtener('traslado-secundario').subscribe(campos => {
       this.paramsSecundario = camposAMapa(mergeCamposCatalogo(catalogoPorTipoTraslado('secundario'), campos));
+      if (this.tipo === 'secundario' || this.tipo === 'secundarioCompleto') {
+        this.refrescarParentescoOpciones();
+        this.refrescarCupsTraslado();
+      }
       this.cdr.detectChanges();
     });
   }
@@ -1356,11 +1666,23 @@ export class TrasladoAsistencialComponent implements OnInit {
     return false;
   }
 
+  private tienePermisoModulo(): boolean {
+    return [
+      'traslado-asistencial-visible',
+      'bi-form-traslado-guardar',
+      'bi-form-traslado-confirmar',
+      'bi-form-traslado-excel',
+      'bi-form-traslado-pdf',
+      'bi-form-traslado-consentimiento',
+      'bi-form-traslado-parametros'
+    ].some(codigo => this.permisos.hasPermission(codigo));
+  }
+
   private cargarRegistros(): void {
     this.isLoadingRegistros = true;
     this.trasladoService.listar().subscribe({
       next: (rows) => {
-        this.registros = rows;
+        this.registros = [...rows].sort((a, b) => b.id - a.id);
         this.isLoadingRegistros = false;
         this.cdr.detectChanges();
       },

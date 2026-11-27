@@ -12,7 +12,9 @@ export interface RegistroTrasladoLista {
   paciente: string;
   identificacion: string;
   estadoFinal: string;
+  ciudad?: string;
   fechaGuarda?: string;
+  usuarioGuardaId?: number | null;
   usuarioGuarda?: string;
   fechaConfirma?: string | null;
   usuarioConfirma?: string | null;
@@ -67,7 +69,37 @@ export interface MedicamentoTrasladoFila {
 export interface TripulanteTraslado {
   nombre: string;
   tipoDocumento: string;
+  tipoDocumentoOtro: string;
   documento: string;
+}
+
+export const TIPOS_DOC_PRIMARIO: Array<[string, string]> = [
+  ['as', 'AS'],
+  ['ms', 'MS'],
+  ['rc', 'RC'],
+  ['ti', 'TI'],
+  ['cc', 'CC'],
+  ['ce', 'CE'],
+  ['otro', 'Otros']
+];
+
+export const TIPOS_DOC_SECUNDARIO: Array<[string, string]> = [
+  ['msi', 'MSI'],
+  ['rc', 'RC'],
+  ['ti', 'TI'],
+  ['cc', 'CC'],
+  ['ce', 'CE'],
+  ['otro', 'Otro']
+];
+
+export function etiquetaTipoDocumento(valor: string | null | undefined, otro?: string | null): string {
+  const code = (valor ?? '').trim();
+  const hit = [...TIPOS_DOC_PRIMARIO, ...TIPOS_DOC_SECUNDARIO].find(([item]) => item === code);
+  const label = hit?.[1] ?? code;
+  if (code === 'otro' && (otro ?? '').trim()) {
+    return `${label} ${(otro ?? '').trim()}`;
+  }
+  return label;
 }
 
 export interface HistoriaTrasladoAsistencial {
@@ -116,8 +148,10 @@ export interface HistoriaTrasladoAsistencial {
   origenBarrio: string;
   origenDireccion: string;
   acompananteTipoId: string;
+  acompananteTipoIdOtro: string;
   acompananteNumeroId: string;
   profesionalRecibeTipoId: string;
+  profesionalRecibeTipoIdOtro: string;
 
   fechaHoraInicioRecorrido: string;
   fechaHoraFinRecorrido: string;
@@ -294,7 +328,7 @@ function emptySignos(): SignosVitalesTraslado {
 }
 
 function emptyTripulante(): TripulanteTraslado {
-  return { nombre: '', tipoDocumento: '', documento: '' };
+  return { nombre: '', tipoDocumento: '', tipoDocumentoOtro: '', documento: '' };
 }
 
 function emptySeguimiento(): SeguimientoVitalFila {
@@ -366,8 +400,10 @@ export function crearHistoriaVacia(tipo?: TipoTrasladoAsistencial | null): Histo
     origenBarrio: '',
     origenDireccion: '',
     acompananteTipoId: '',
+    acompananteTipoIdOtro: '',
     acompananteNumeroId: '',
     profesionalRecibeTipoId: '',
+    profesionalRecibeTipoIdOtro: '',
     fechaHoraInicioRecorrido: '',
     fechaHoraFinRecorrido: '',
     destinoDepartamento: '',

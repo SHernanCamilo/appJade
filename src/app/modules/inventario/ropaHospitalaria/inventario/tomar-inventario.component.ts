@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ConfirmationService, MessageService } from 'primeng/api';
+import { PermissionService } from '../../../../core/services/permission.service';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { DropdownModule } from 'primeng/dropdown';
@@ -37,6 +38,7 @@ export class TomarInventarioComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messages = inject(MessageService);
   private readonly confirmar = inject(ConfirmationService);
+  private readonly permisos = inject(PermissionService);
 
   documento: InventarioRopa | null = null;
   prendas: RopaPrendaOpcion[] = [];
@@ -52,6 +54,7 @@ export class TomarInventarioComponent implements OnInit {
   periodo = '';
   comentario = '';
 
+  prendasListas = false;
   prendaId: number | null = null;
   camaExtra: 'no' | 'si' = 'no';
   readonly camaExtraOpciones = [
@@ -61,7 +64,10 @@ export class TomarInventarioComponent implements OnInit {
   camaExtraNumero = 1;
   cantidad: number | null = null;
   camas: number | null = null;
-  constante: string | null = null;
+  camasGuardadas: number | null = null;
+  constante: number | null = null;
+  constanteParametro: number | null = null;
+  constanteTocada = false;
   tieneCupo = false;
   yaCerrado = false;
 
@@ -71,10 +77,6 @@ export class TomarInventarioComponent implements OnInit {
   private apoyoToken = 0;
 
   ngOnInit(): void {
-    this.service.prendas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: resp => { this.prendas = (resp.data ?? []).filter(prenda => prenda.estado === 1); },
-      error: () => this.aviso('No se pudieron cargar las prendas.')
-    });
     this.service.empresas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: resp => {
         this.empresas = resp.data ?? [];
@@ -153,19 +155,34 @@ export class TomarInventarioComponent implements OnInit {
     }));
   }
 
+  get placeholderPrenda(): string {
+    if (!this.unidadId || !this.prendasListas || this.prendasDropdown.length > 0) return 'Seleccionar';
+    return this.prendas.length === 0 ? 'Sin prendas parametrizadas' : 'Prendas ya agregadas';
+  }
+
   get prendasDropdown(): Array<{ id: number; etiqueta: string }> {
-    return this.prendas.map(prenda => ({
-      id: prenda.id,
-      etiqueta: `${prenda.codigo ? prenda.codigo + ' — ' : ''}${prenda.nombre}`
-    }));
+    const yaAgregadas = new Set(this.lineas.map(linea => linea.id_prenda));
+    return this.prendas
+      .filter(prenda => !yaAgregadas.has(prenda.id))
+      .map(prenda => ({
+        id: prenda.id,
+        etiqueta: `${prenda.codigo ? prenda.codigo + ' — ' : ''}${prenda.nombre}`
+      }));
+  }
+
+  get puedeEditarCamas(): boolean {
+    return this.permisos.hasPermission('inv-ropa-param-editar');
   }
 
   get puedeAgregar(): boolean {
+    const constante = this.aNumero(this.constante);
     return !this.soloLectura
       && !this.guardando
       && this.unidadId !== null
       && this.prendaId !== null
-      && this.constante !== null
+      && this.constanteParametro !== null
+      && constante !== null
+      && constante >= 0
       && this.tieneCupo
       && this.cantidad !== null
       && this.cantidad >= 0
@@ -216,13 +233,52 @@ export class TomarInventarioComponent implements OnInit {
       this.unidadId = id;
       this.prendaId = null;
       this.constante = null;
+      this.constanteParametro = null;
+      this.constanteTocada = false;
+      this.prendas = [];
+      this.prendasListas = false;
       this.pedirApoyo();
     });
   }
 
   alElegirPrenda(id: number | null): void {
     this.prendaId = id;
+    this.constante = null;
+    this.constanteParametro = null;
+    this.constanteTocada = false;
     this.pedirApoyo();
+  }
+
+  alCambiarCamas(): void {
+    if (!this.puedeEditarCamas || this.soloLectura || !this.documento || this.unidadId === null || !this.tieneCupo) {
+      this.camas = this.camasGuardadas;
+      return;
+    }
+    const nuevo = this.aNumero(this.camas);
+    if (nuevo === null || !Number.isInteger(nuevo) || nuevo < 0 || nuevo > 9999) {
+      this.camas = this.camasGuardadas;
+      this.aviso('Indique un número de camas entero entre 0 y 9999.');
+      return;
+    }
+    if (nuevo === this.camasGuardadas) {
+      this.camas = this.camasGuardadas;
+      return;
+    }
+    const anterior = this.camasGuardadas;
+    const unidad = this.unidadesSede.find(item => item.id === this.unidadId);
+    const nombre = unidad ? `${unidad.codigo} — ${unidad.nombre}` : 'esta unidad';
+    const enLaToma = this.lineas.length > 0
+      ? ' Las prendas ya agregadas en esta toma también quedan con ese número.'
+      : '';
+    this.confirmar.confirm({
+      message: `Las camas de ${nombre} pasarán de ${anterior ?? 0} a ${nuevo}. Este cambio se guarda en Parámetros.${enLaToma} Los inventarios ya cerrados no cambian.`,
+      header: 'Actualizar camas',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Actualizar parámetros',
+      rejectLabel: 'Cancelar',
+      accept: () => this.guardarCamas(nuevo, anterior),
+      reject: () => { this.camas = anterior; }
+    });
   }
 
   alCambiarPeriodo(): void {
@@ -230,7 +286,12 @@ export class TomarInventarioComponent implements OnInit {
   }
 
   agregar(): void {
-    if (!this.puedeAgregar || !this.documento || this.unidadId === null || this.prendaId === null || this.cantidad === null) {
+    if (this.puedeEditarCamas && this.aNumero(this.camas) !== this.camasGuardadas) {
+      this.alCambiarCamas();
+      return;
+    }
+    const constante = this.aNumero(this.constante);
+    if (!this.puedeAgregar || !this.documento || this.unidadId === null || this.prendaId === null || this.cantidad === null || constante === null) {
       return;
     }
     this.guardando = true;
@@ -238,13 +299,16 @@ export class TomarInventarioComponent implements OnInit {
       id_unidad: this.unidadId,
       id_prenda: this.prendaId,
       cama_extra: this.camaExtra === 'si' ? Number(this.camaExtraNumero) : 0,
-      cantidad: Number(this.cantidad)
+      cantidad: Number(this.cantidad),
+      constante
     }).subscribe({
       next: resp => {
         this.guardando = false;
         this.aplicarDocumento(resp.data, false);
         this.prendaId = null;
         this.constante = null;
+        this.constanteParametro = null;
+        this.constanteTocada = false;
         this.cantidad = null;
         this.camaExtra = 'no';
         this.camaExtraNumero = 1;
@@ -353,6 +417,9 @@ export class TomarInventarioComponent implements OnInit {
     this.periodo = doc.periodo ?? this.mesActual();
     this.comentario = doc.comentario ?? '';
     this.prendaId = null;
+    this.constante = null;
+    this.constanteParametro = null;
+    this.constanteTocada = false;
     this.cantidad = null;
     this.camaExtra = 'no';
     this.camaExtraNumero = 1;
@@ -404,10 +471,20 @@ export class TomarInventarioComponent implements OnInit {
     this.service.apoyo(unidadId, this.prendaId, this.periodo || null).subscribe({
       next: resp => {
         if (token !== this.apoyoToken || this.unidadId !== unidadId) return;
-        this.camas = resp.data.camas;
+        this.camas = this.aNumero(resp.data.camas);
+        this.camasGuardadas = this.camas;
         this.tieneCupo = resp.data.tiene_cupo;
-        this.constante = this.prendaId ? resp.data.constante : null;
+        this.constanteParametro = this.prendaId ? this.aNumero(resp.data.constante) : null;
+        if (!this.constanteTocada) this.constante = this.constanteParametro;
         this.yaCerrado = resp.data.inventario_cerrado;
+        this.prendas = resp.data.prendas ?? [];
+        this.prendasListas = true;
+        if (this.prendaId !== null && !this.prendas.some(prenda => prenda.id === this.prendaId)) {
+          this.prendaId = null;
+          this.constante = null;
+          this.constanteParametro = null;
+          this.constanteTocada = false;
+        }
       },
       error: () => {
         if (token === this.apoyoToken) this.limpiarApoyo();
@@ -415,11 +492,49 @@ export class TomarInventarioComponent implements OnInit {
     });
   }
 
+  private guardarCamas(nuevo: number, anterior: number | null): void {
+    if (!this.documento || this.unidadId === null) {
+      this.camas = anterior;
+      return;
+    }
+    this.guardando = true;
+    this.service.actualizarCamas(this.documento.id, this.unidadId, nuevo).subscribe({
+      next: resp => {
+        this.guardando = false;
+        this.aplicarDocumento(resp.data, false);
+        this.camas = nuevo;
+        this.camasGuardadas = nuevo;
+        this.messages.add({
+          severity: 'success',
+          summary: 'Parámetros',
+          detail: `Las camas quedaron en ${nuevo}.`,
+          life: 5000
+        });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.guardando = false;
+        this.camas = anterior;
+        this.aviso(this.detalle(err, 'No se pudieron actualizar las camas.'));
+      }
+    });
+  }
+
   private limpiarApoyo(): void {
     this.camas = null;
+    this.camasGuardadas = null;
     this.constante = null;
+    this.constanteParametro = null;
+    this.constanteTocada = false;
     this.tieneCupo = false;
     this.yaCerrado = false;
+    this.prendas = [];
+    this.prendasListas = false;
+  }
+
+  private aNumero(valor: number | string | null | undefined): number | null {
+    if (valor === null || valor === undefined || valor === '') return null;
+    const numero = Number(valor);
+    return Number.isFinite(numero) ? numero : null;
   }
 
   private mesActual(): string {

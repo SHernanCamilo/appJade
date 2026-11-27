@@ -20,11 +20,13 @@ import { InputSwitchModule } from 'primeng/inputswitch';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { SkeletonModule } from 'primeng/skeleton';
-import { MessageService } from 'primeng/api';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { ConfirmationService, MessageService } from 'primeng/api';
 
 import { GlpiPlantillaService } from '../services/glpi-plantilla.service';
 import { GlpiCategoriaNodoComponent } from './categoria-nodo.component';
 import { GlpiCategoriaAnsOpciones, GlpiCategoriaBusqueda } from './glpi-categoria.state';
+import { esCargaExcel, GlpiExcelCarga, GLPI_EXCEL_MAX_BYTES, parseGlpiCategoriasExcel } from './glpi-plantilla-excel';
 import {
   GLPI_PRIORIDADES,
   GLPI_UNIDADES,
@@ -51,9 +53,10 @@ import {
     ToastModule,
     TooltipModule,
     SkeletonModule,
+    ConfirmDialogModule,
     GlpiCategoriaNodoComponent
   ],
-  providers: [MessageService, GlpiCategoriaBusqueda, GlpiCategoriaAnsOpciones],
+  providers: [MessageService, ConfirmationService, GlpiCategoriaBusqueda, GlpiCategoriaAnsOpciones],
   templateUrl: './plantilla-editor.component.html',
   styleUrl: './plantilla-editor.component.css'
 })
@@ -68,6 +71,8 @@ export class GlpiPlantillaEditorComponent implements OnInit {
   isLoading = false;
   isSaving = false;
   submitted = false;
+  cargandoExcel = false;
+  resumenExcel: GlpiExcelCarga | null = null;
 
   get busquedaCategoria(): string {
     return this.busquedaState.texto;
@@ -106,6 +111,7 @@ export class GlpiPlantillaEditorComponent implements OnInit {
     private router: Router,
     private plantillaService: GlpiPlantillaService,
     private messageService: MessageService,
+    private confirmationService: ConfirmationService,
     private busquedaState: GlpiCategoriaBusqueda,
     private ansOpciones: GlpiCategoriaAnsOpciones,
     private destroyRef: DestroyRef
@@ -187,10 +193,85 @@ export class GlpiPlantillaEditorComponent implements OnInit {
   }
 
   agregarPadre(): void {
+    this.resumenExcel = null;
     this.categoriasPadre.push(this.buildNodoGroup());
   }
 
+  abrirCargaExcel(input: HTMLInputElement): void {
+    input.click();
+  }
+
+  onArchivoExcel(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0] ?? null;
+    input.value = '';
+    if (!archivo) {
+      return;
+    }
+
+    const nombre = archivo.name.toLowerCase();
+    if (!nombre.endsWith('.xlsx') || archivo.size <= 0 || archivo.size > GLPI_EXCEL_MAX_BYTES) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Archivo no válido',
+        detail: 'Carga un Excel .xlsx de hasta 2 MB, con las columnas de categoría y prioridad.'
+      });
+      return;
+    }
+
+    if (this.categoriasPadre.length > 0) {
+      this.confirmationService.confirm({
+        header: 'Cargar categorías',
+        message: 'El Excel reemplaza las categorías que ya están en la plantilla.',
+        icon: 'pi pi-exclamation-triangle',
+        acceptLabel: 'Reemplazar',
+        rejectLabel: 'Cancelar',
+        accept: () => {
+          void this.leerExcel(archivo);
+        }
+      });
+      return;
+    }
+
+    void this.leerExcel(archivo);
+  }
+
+  private async leerExcel(archivo: File): Promise<void> {
+    this.cargandoExcel = true;
+    try {
+      const resultado = await parseGlpiCategoriasExcel(await archivo.arrayBuffer());
+      if (!esCargaExcel(resultado)) {
+        this.messageService.add({
+          severity: 'warn',
+          summary: 'No se cargó el Excel',
+          detail: resultado.mensaje,
+          life: 8000
+        });
+        return;
+      }
+
+      this.cargarArbolCategorias(resultado.categorias);
+      this.resumenExcel = resultado;
+      const area = resultado.departamento ? ` Área: ${resultado.departamento}.` : '';
+      this.messageService.add({
+        severity: 'success',
+        summary: 'Categorías cargadas',
+        detail: `La jerarquía más profunda llega a ${resultado.nivelesMaximos} niveles. Ejemplo: ${resultado.ejemploRuta}.${area}`,
+        life: 9000
+      });
+    } catch {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'No se pudo leer el Excel',
+        detail: 'Revisa que el archivo sea la plantilla de categorías del área.'
+      });
+    } finally {
+      this.cargandoExcel = false;
+    }
+  }
+
   quitarPadre(index: number): void {
+    this.resumenExcel = null;
     this.categoriasPadre.removeAt(index);
   }
 

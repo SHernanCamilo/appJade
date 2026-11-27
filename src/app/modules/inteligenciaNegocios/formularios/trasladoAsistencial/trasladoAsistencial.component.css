@@ -698,10 +698,13 @@
   font-size: 0.82rem;
 }
 
-.traslado-page .catalogo-dd-short.p-dropdown,
-.traslado-page .p-dropdown.catalogo-dd-short {
-  min-width: 10rem;
-  max-width: 14rem;
+.traslado-page .catalogo-dd-reps.p-dropdown,
+.traslado-page .p-dropdown.catalogo-dd-reps {
+  display: inline-flex;
+  width: min(100%, 28rem);
+  min-width: 16rem;
+  max-width: 100%;
+  vertical-align: middle;
 }
 
 .traslado-page .catalogo-dd.geo-dd.p-dropdown,
@@ -888,9 +891,16 @@
   width: 28%;
 }
 
+.traslado-page .firmas-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
 .traslado-page .firmas-table td {
-  height: 72px;
+  height: auto;
+  min-height: 72px;
   vertical-align: top;
+  overflow: hidden;
 }
 
 .traslado-page .firmas-table .rol-row th {
@@ -904,25 +914,27 @@
 
 .traslado-page .trip-doc {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem 0.8rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.35rem;
   margin-top: 0.45rem;
+  max-width: 100%;
 }
 
 .traslado-page .trip-doc-tipo {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.55rem;
+  gap: 0.15rem 0.45rem;
   font-weight: 700;
-  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
 }
 
 .traslado-page .trip-doc .doc-line {
   margin-top: 0;
-  flex: 1 1 6.5rem;
-  min-width: 5.5rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .traslado-page .doc-line {

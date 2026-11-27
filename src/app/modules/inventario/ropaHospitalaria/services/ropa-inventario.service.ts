@@ -45,6 +45,7 @@ export interface ApoyoInventario {
   tiene_cupo: boolean;
   constante: string | null;
   inventario_cerrado: boolean;
+  prendas?: RopaPrendaOpcion[];
 }
 
 export interface LineaInventario {
@@ -168,8 +169,15 @@ export class RopaInventarioService {
     return this.http.get<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}`);
   }
 
-  agregarLinea(id: number, payload: { id_unidad: number; id_prenda: number; cama_extra: number; cantidad: number }): Observable<ApiRopa<InventarioRopa>> {
+  agregarLinea(id: number, payload: { id_unidad: number; id_prenda: number; cama_extra: number; cantidad: number; constante: number }): Observable<ApiRopa<InventarioRopa>> {
     return this.http.post<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}/lineas`, payload);
+  }
+
+  actualizarCamas(id: number, idUnidad: number, camas: number): Observable<ApiRopa<InventarioRopa>> {
+    return this.http.put<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}/camas`, {
+      id_unidad: idUnidad,
+      camas
+    });
   }
 
   quitarLinea(id: number, linea: number): Observable<ApiRopa<InventarioRopa>> {

@@ -21,6 +21,7 @@
       </div>
       <div class="header-actions">
         <button
+          *hasPermission="'bi-form-traslado-parametros'"
           type="button"
           class="btn-action btn-action-outline"
           routerLink="/inteligenciaNegocios/formularios/parametros">
@@ -56,7 +57,7 @@
         </button>
       </div>
 
-      <div class="registros-panel">
+      <div class="registros-panel" *ngIf="verRegistros">
         <div class="registros-header">
           <h3>
             <i class="pi" [class.pi-list]="!isLoadingRegistros" [class.pi-spin]="isLoadingRegistros" [class.pi-spinner]="isLoadingRegistros"></i>
@@ -81,7 +82,7 @@
               <th>Fecha atención</th>
               <th>Paciente</th>
               <th>Identificación</th>
-              <th>Estado</th>
+              <th>Ciudad</th>
               <th>Registro</th>
               <th>Guardó</th>
               <th>Confirmó</th>
@@ -105,19 +106,7 @@
               <td>{{ row.fechaCreacion || row.fechaAtencion || (row.fechaGuarda | slice:0:10) || '—' }}</td>
               <td>{{ row.paciente || '—' }}</td>
               <td>{{ row.identificacion || '—' }}</td>
-              <td>
-                <p-tag
-                  *ngIf="row.estadoFinal === 'vivo'"
-                  value="Vivo"
-                  severity="success">
-                </p-tag>
-                <p-tag
-                  *ngIf="row.estadoFinal === 'muerto'"
-                  value="Muerto"
-                  severity="danger">
-                </p-tag>
-                <span *ngIf="row.estadoFinal !== 'vivo' && row.estadoFinal !== 'muerto'">—</span>
-              </td>
+              <td>{{ row.ciudad || '—' }}</td>
               <td>
                 <p-tag
                   [value]="row.estado === 'confirmado' ? 'Confirmado' : 'Guardado'"
@@ -168,6 +157,7 @@
               Limpiar
             </button>
             <button
+              *hasPermission="'bi-form-traslado-guardar'"
               type="button"
               class="btn-toolbar btn-toolbar-temporal"
               (click)="guardar()"
@@ -177,6 +167,7 @@
               {{ isSaving ? 'Guardando...' : 'Guardar' }}
             </button>
             <button
+              *hasPermission="'bi-form-traslado-confirmar'"
               type="button"
               class="btn-toolbar btn-toolbar-confirm"
               (click)="confirmar()"
@@ -186,6 +177,7 @@
               {{ isConfirming ? 'Confirmando...' : 'Confirmar' }}
             </button>
             <button
+              *hasPermission="'bi-form-traslado-excel'"
               type="button"
               class="btn-toolbar btn-toolbar-excel"
               (click)="exportarExcel()"
@@ -195,6 +187,7 @@
               {{ isExporting ? 'Generando...' : 'Exportar Excel' }}
             </button>
             <button
+              *hasPermission="'bi-form-traslado-pdf'"
               type="button"
               class="btn-toolbar btn-toolbar-pdf"
               (click)="exportarPdf()"
@@ -204,6 +197,7 @@
               {{ isExportingPdf ? 'Generando...' : 'Exportar PDF' }}
             </button>
             <button
+              *hasPermission="'bi-form-traslado-consentimiento'"
               type="button"
               class="btn-toolbar btn-toolbar-consentimiento"
               (click)="exportarConsentimiento()"
@@ -241,7 +235,7 @@
                 <label class="chk"><input type="radio" name="tipoIdRes" [(ngModel)]="form.tipoIdentificacion" value="ce" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> CE</label>
                 <label class="chk"><input type="radio" name="tipoIdRes" [(ngModel)]="form.tipoIdentificacion" value="otro" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> Otros</label>
                 <span class="req-num" *ngIf="campoRequerido('tipoIdentificacionOtro')">*</span>
-                <input *ngIf="campoVisible('tipoIdentificacionOtro')" type="text" class="tiny" [(ngModel)]="form.tipoIdentificacionOtro" autocomplete="off" [disabled]="personaCampoBloqueado('tipoIdentificacionOtro')">
+                <input *ngIf="campoVisible('tipoIdentificacionOtro') && form.tipoIdentificacion === 'otro'" type="text" class="tiny" [(ngModel)]="form.tipoIdentificacionOtro" autocomplete="off" [disabled]="personaCampoBloqueado('tipoIdentificacionOtro')">
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('numeroIdentificacion')">
@@ -469,7 +463,28 @@
           <tr *ngIf="campoVisible('cupsTraslado')">
             <th><span class="req-num" *ngIf="campoRequerido('cupsTraslado')">*</span> {{ campoLabel('cupsTraslado', 'Código de traslado (CUPS)') }}:</th>
             <td>
-              <input type="text" class="full" [(ngModel)]="form.cupsTraslado" autocomplete="off">
+              <p-dropdown
+                *ngIf="cupsOpciones.length > 1"
+                [options]="cupsOpciones"
+                optionValue="valor"
+                [(ngModel)]="form.cupsTraslado"
+                [disabled]="esConfirmado"
+                [filter]="true"
+                filterBy="codigo,descripcion,valor"
+                placeholder="Seleccione"
+                appendTo="body"
+                [showClear]="true"
+                styleClass="full catalogo-dd"
+                panelStyleClass="catalogo-dd-panel">
+                <ng-template pTemplate="filtericon"></ng-template>
+                <ng-template let-sel pTemplate="selectedItem">
+                  {{ codigoOpcion(sel) }}
+                </ng-template>
+                <ng-template let-opt pTemplate="item">
+                  {{ opt.codigo }} — {{ opt.descripcion }}
+                </ng-template>
+              </p-dropdown>
+              <input *ngIf="cupsOpciones.length <= 1" type="text" class="full" [(ngModel)]="form.cupsTraslado" [readonly]="cupsOpciones.length === 1" [disabled]="esConfirmado" autocomplete="off">
             </td>
           </tr>
         </table>
@@ -681,7 +696,7 @@
                     [options]="municipiosOrigen"
                     optionLabel="name"
                     optionValue="name"
-                    [(ngModel)]="form.origenMunicipio"
+                    [ngModel]="form.origenMunicipio" (ngModelChange)="onMunicipioChange('origen', $event)"
                     [disabled]="esConfirmado || !form.origenDepartamento"
                     [filter]="true"
                     filterBy="name"
@@ -692,7 +707,7 @@
                     panelStyleClass="catalogo-dd-panel">
                     <ng-template pTemplate="filtericon"></ng-template>
                   </p-dropdown>
-                  <input *ngIf="geoError" type="text" class="short" [(ngModel)]="form.origenMunicipio" [disabled]="esConfirmado">
+                  <input *ngIf="geoError" type="text" class="short" [ngModel]="form.origenMunicipio" (ngModelChange)="onMunicipioChange('origen', $event)" [disabled]="esConfirmado">
                 </ng-container>
                 <ng-container *ngIf="campoVisible('origenLocalidad')"><span class="req-num" *ngIf="campoRequerido('origenLocalidad')">*</span> Localidad <input type="text" class="short" [(ngModel)]="form.origenLocalidad"></ng-container>
                 <ng-container *ngIf="campoVisible('origenBarrio')"><span class="req-num" *ngIf="campoRequerido('origenBarrio')">*</span> Barrio <input type="text" class="short" [(ngModel)]="form.origenBarrio"></ng-container>
@@ -709,27 +724,27 @@
               <th><span class="req-num" *ngIf="campoRequerido('destino1Reps')">*</span> {{ campoLabel('destino1Reps', 'Código REPS de la institución receptora') }}:</th>
               <td>
                 <p-dropdown
-                  *ngIf="tieneOpciones('destino1Reps')"
-                  [options]="opcionesCampo('destino1Reps')"
+                  *ngIf="tieneCatalogoReps()"
+                  [options]="opcionesRepsDestino()"
                   optionValue="codigo"
                   [(ngModel)]="form.destino1Reps"
-                  [disabled]="esConfirmado"
+                  [disabled]="esConfirmado || !form.origenMunicipio"
                   [filter]="true"
                   filterBy="codigo,descripcion"
-                  placeholder="Seleccione"
+                  [placeholder]="placeholderReps(form.origenMunicipio, opcionesRepsDestino())"
                   appendTo="body"
                   [showClear]="true"
                   styleClass="full catalogo-dd"
                   panelStyleClass="catalogo-dd-panel">
                   <ng-template pTemplate="filtericon"></ng-template>
                   <ng-template let-sel pTemplate="selectedItem">
-                    {{ codigoOpcion(sel) }}
+                    {{ etiquetaReps(sel) }}
                   </ng-template>
                   <ng-template let-opt pTemplate="item">
                     {{ opt.codigo }} — {{ opt.descripcion }}
                   </ng-template>
                 </p-dropdown>
-                <input *ngIf="!tieneOpciones('destino1Reps')" type="text" class="full" [(ngModel)]="form.destino1Reps" autocomplete="off">
+                <input *ngIf="!tieneCatalogoReps()" type="text" class="full" [(ngModel)]="form.destino1Reps" autocomplete="off">
               </td>
             </ng-container>
           </tr>
@@ -762,10 +777,10 @@
             <ng-container *ngIf="campoVisible('acompananteTipoId')">
               <th><span class="req-num" *ngIf="campoRequerido('acompananteTipoId')">*</span> {{ campoLabel('acompananteTipoId', 'Tipo de documento') }}:</th>
               <td colspan="2">
-                <label class="chk"><input type="radio" name="acompTipoId" [(ngModel)]="form.acompananteTipoId" value="cc"> CC</label>
-                <label class="chk"><input type="radio" name="acompTipoId" [(ngModel)]="form.acompananteTipoId" value="ti"> TI</label>
-                <label class="chk"><input type="radio" name="acompTipoId" [(ngModel)]="form.acompananteTipoId" value="ce"> CE</label>
-                <label class="chk"><input type="radio" name="acompTipoId" [(ngModel)]="form.acompananteTipoId" value="otro"> Otro</label>
+                <label class="chk" *ngFor="let tipo of tiposDocumentoPaciente()">
+                  <input type="radio" name="acompTipoId" [(ngModel)]="form.acompananteTipoId" [value]="tipo.value"> {{ tipo.label }}
+                </label>
+                <input *ngIf="form.acompananteTipoId === 'otro'" type="text" class="tiny" [(ngModel)]="form.acompananteTipoIdOtro" autocomplete="off">
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('acompananteNumeroId')">
@@ -777,7 +792,21 @@
             <ng-container *ngIf="campoVisible('parentesco')">
               <th><span class="req-num" *ngIf="campoRequerido('parentesco')">*</span> {{ campoLabel('parentesco', 'Relación / parentesco') }}:</th>
               <td>
-                <input type="text" class="full" [(ngModel)]="form.parentesco" autocomplete="off">
+                <p-dropdown
+                  [options]="parentescoOpciones"
+                  optionLabel="descripcion"
+                  optionValue="descripcion"
+                  [(ngModel)]="form.parentesco"
+                  [disabled]="esConfirmado"
+                  [filter]="true"
+                  filterBy="descripcion"
+                  placeholder="Sin dato"
+                  appendTo="body"
+                  [showClear]="true"
+                  styleClass="full catalogo-dd"
+                  panelStyleClass="catalogo-dd-panel">
+                  <ng-template pTemplate="filtericon"></ng-template>
+                </p-dropdown>
               </td>
             </ng-container>
           </tr>
@@ -813,7 +842,27 @@
                 </div>
               </td>
               <td *ngIf="algunoVisible('comandante1.nombre', 'comandante1.tipoDocumento', 'comandante1.documento')">
-                <input *ngIf="campoVisible('comandante1.nombre')" type="text" class="full" [placeholder]="campoLabel('comandante1.nombre', 'Nombres y apellidos')" [(ngModel)]="form.comandante1.nombre">
+                <p-dropdown
+                  *ngIf="campoVisible('comandante1.nombre') && conductores.length"
+                  [options]="conductores"
+                  optionLabel="nombre"
+                  optionValue="id"
+                  [ngModel]="conductorSeleccionado"
+                  (ngModelChange)="elegirConductor($event)"
+                  [disabled]="esConfirmado"
+                  [filter]="true"
+                  filterBy="nombre,numero_identificacion"
+                  placeholder="Conductor"
+                  appendTo="body"
+                  [showClear]="true"
+                  styleClass="full catalogo-dd"
+                  panelStyleClass="catalogo-dd-panel">
+                  <ng-template pTemplate="filtericon"></ng-template>
+                  <ng-template let-opt pTemplate="item">
+                    {{ opt.nombre }}<ng-container *ngIf="opt.numero_identificacion"> — {{ opt.numero_identificacion }}</ng-container>
+                  </ng-template>
+                </p-dropdown>
+                <input *ngIf="campoVisible('comandante1.nombre') && !conductores.length" type="text" class="full" [placeholder]="campoLabel('comandante1.nombre', 'Nombres y apellidos')" [(ngModel)]="form.comandante1.nombre">
                 <div class="trip-doc" *ngIf="algunoVisible('comandante1.tipoDocumento', 'comandante1.documento')">
                   <div class="trip-doc-tipo" *ngIf="campoVisible('comandante1.tipoDocumento')">
                     <span><span class="req-num" *ngIf="campoRequerido('comandante1.tipoDocumento')">*</span> Tipo de documento:</span>
@@ -844,9 +893,10 @@
             <ng-container *ngIf="campoVisible('profesionalRecibeTipoId')">
               <th><span class="req-num" *ngIf="campoRequerido('profesionalRecibeTipoId')">*</span> {{ campoLabel('profesionalRecibeTipoId', 'Tipo de documento') }}:</th>
               <td>
-                <label class="chk"><input type="radio" name="recibeTipoId" [(ngModel)]="form.profesionalRecibeTipoId" value="cc" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> CC</label>
-                <label class="chk"><input type="radio" name="recibeTipoId" [(ngModel)]="form.profesionalRecibeTipoId" value="ce" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> CE</label>
-                <label class="chk"><input type="radio" name="recibeTipoId" [(ngModel)]="form.profesionalRecibeTipoId" value="otro" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> Otro</label>
+                <label class="chk" *ngFor="let tipo of tiposDocumentoPaciente()">
+                  <input type="radio" name="recibeTipoId" [(ngModel)]="form.profesionalRecibeTipoId" [value]="tipo.value" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> {{ tipo.label }}
+                </label>
+                <input *ngIf="form.profesionalRecibeTipoId === 'otro'" type="text" class="tiny" [(ngModel)]="form.profesionalRecibeTipoIdOtro" autocomplete="off" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')">
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('profesionalDestino1Cc')">
@@ -881,22 +931,23 @@
         <table class="form-table persona-table">
           <tr *ngIf="campoVisible('nombresApellidos')">
             <th><span class="req-num" *ngIf="campoRequerido('nombresApellidos')">*</span> {{ campoLabel('nombresApellidos', 'Nombres y apellidos') }}:</th>
-            <td colspan="5">
+            <td colspan="9">
               <input type="text" class="full" [(ngModel)]="form.nombresApellidos" autocomplete="off" [disabled]="personaCampoBloqueado('nombresApellidos')">
             </td>
           </tr>
-          <tr *ngIf="algunoVisible('tipoIdentificacion', 'numeroIdentificacion')">
+          <tr *ngIf="algunoVisible('tipoIdentificacion', 'numeroIdentificacion', 'lugarExpedicion')">
             <ng-container *ngIf="campoVisible('tipoIdentificacion')">
               <th><span class="req-num" *ngIf="campoRequerido('tipoIdentificacion')">*</span> {{ campoLabel('tipoIdentificacion', 'Tipo de documento') }}:</th>
               <td colspan="3">
-                <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="msi" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> MSI</label>
+                <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="as" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> AS</label>
+                <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="ms" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> MS</label>
                 <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="rc" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> RC</label>
                 <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="ti" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> TI</label>
                 <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="cc" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> CC</label>
                 <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="ce" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> CE</label>
-                <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="otro" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> Otro</label>
+                <label class="chk"><input type="radio" name="tipoIdSec" [(ngModel)]="form.tipoIdentificacion" value="otro" [disabled]="personaCampoBloqueado('tipoIdentificacion')"> Otros</label>
                 <span class="req-num" *ngIf="campoRequerido('tipoIdentificacionOtro')">*</span>
-                <input *ngIf="campoVisible('tipoIdentificacionOtro')" type="text" class="short" [(ngModel)]="form.tipoIdentificacionOtro" placeholder="¿Cuál?" autocomplete="off" [disabled]="personaCampoBloqueado('tipoIdentificacionOtro')">
+                <input *ngIf="campoVisible('tipoIdentificacionOtro') && form.tipoIdentificacion === 'otro'" type="text" class="tiny" [(ngModel)]="form.tipoIdentificacionOtro" autocomplete="off" [disabled]="personaCampoBloqueado('tipoIdentificacionOtro')">
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('numeroIdentificacion')">
@@ -923,8 +974,20 @@
                 <div class="doc-lookup-hint" *ngIf="destacarDocumentoPaciente">Primero busque al paciente; el resto se habilita después.</div>
               </td>
             </ng-container>
+            <ng-container *ngIf="campoVisible('lugarExpedicion')">
+              <th><span class="req-num" *ngIf="campoRequerido('lugarExpedicion')">*</span> {{ campoLabel('lugarExpedicion', 'Lugar de expedición') }}:</th>
+              <td colspan="3">
+                <input type="text" class="full" [(ngModel)]="form.lugarExpedicion" autocomplete="off" [disabled]="personaCampoBloqueado('lugarExpedicion')">
+              </td>
+            </ng-container>
           </tr>
-          <tr *ngIf="algunoVisible('edad', 'sexo')">
+          <tr *ngIf="algunoVisible('fechaNacimiento', 'edad', 'sexo', 'ocupacion')">
+            <ng-container *ngIf="campoVisible('fechaNacimiento')">
+              <th><span class="req-num" *ngIf="campoRequerido('fechaNacimiento')">*</span> {{ campoLabel('fechaNacimiento', 'Fecha de Nacimiento') }}:</th>
+              <td>
+                <input type="date" class="full" [(ngModel)]="form.fechaNacimiento" [disabled]="personaCampoBloqueado('fechaNacimiento')" (ngModelChange)="actualizarEdadPorNacimiento()">
+              </td>
+            </ng-container>
             <ng-container *ngIf="campoVisible('edad')">
               <th><span class="req-num" *ngIf="campoRequerido('edad')">*</span> {{ campoLabel('edad', 'Edad') }}:</th>
               <td>
@@ -934,21 +997,59 @@
                   <label class="chk"><input type="radio" name="edadUnidadSec" [(ngModel)]="form.edadUnidad" value="anos" [disabled]="personaCampoBloqueado('edadUnidad')"> Años</label>
                   <label class="chk"><input type="radio" name="edadUnidadSec" [(ngModel)]="form.edadUnidad" value="meses" [disabled]="personaCampoBloqueado('edadUnidad')"> Meses</label>
                   <label class="chk"><input type="radio" name="edadUnidadSec" [(ngModel)]="form.edadUnidad" value="dias" [disabled]="personaCampoBloqueado('edadUnidad')"> Días</label>
-                  <label class="chk"><input type="radio" name="edadUnidadSec" [(ngModel)]="form.edadUnidad" value="horas" [disabled]="personaCampoBloqueado('edadUnidad')"> Horas</label>
                 </ng-container>
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('sexo')">
               <th><span class="req-num" *ngIf="campoRequerido('sexo')">*</span> {{ campoLabel('sexo', 'Sexo biológico') }}:</th>
-              <td colspan="3">
+              <td>
                 <label class="chk"><input type="radio" name="sexoSec" [(ngModel)]="form.sexo" value="femenino" [disabled]="personaCampoBloqueado('sexo')"> Femenino</label>
                 <label class="chk"><input type="radio" name="sexoSec" [(ngModel)]="form.sexo" value="masculino" [disabled]="personaCampoBloqueado('sexo')"> Masculino</label>
+              </td>
+            </ng-container>
+            <ng-container *ngIf="campoVisible('ocupacion')">
+              <th><span class="req-num" *ngIf="campoRequerido('ocupacion')">*</span> {{ campoLabel('ocupacion', 'Ocupación') }}:</th>
+              <td colspan="3">
+                <input type="text" class="full" [(ngModel)]="form.ocupacion" autocomplete="off" [disabled]="personaCampoBloqueado('ocupacion')">
+              </td>
+            </ng-container>
+          </tr>
+          <tr *ngIf="algunoVisible('telefono', 'estadoCivil', 'correoEmail', 'direccionResidencia', 'zonaResidencia')">
+            <ng-container *ngIf="campoVisible('telefono')">
+              <th><span class="req-num" *ngIf="campoRequerido('telefono')">*</span> {{ campoLabel('telefono', 'Teléfono') }}:</th>
+              <td>
+                <input type="text" class="full" [(ngModel)]="form.telefono" autocomplete="off" inputmode="tel" [disabled]="personaCampoBloqueado('telefono')">
+              </td>
+            </ng-container>
+            <ng-container *ngIf="campoVisible('estadoCivil')">
+              <th><span class="req-num" *ngIf="campoRequerido('estadoCivil')">*</span> {{ campoLabel('estadoCivil', 'Estado civil') }}:</th>
+              <td>
+                <input type="text" class="full" [(ngModel)]="form.estadoCivil" autocomplete="off" [disabled]="personaCampoBloqueado('estadoCivil')">
+              </td>
+            </ng-container>
+            <ng-container *ngIf="campoVisible('correoEmail')">
+              <th><span class="req-num" *ngIf="campoRequerido('correoEmail')">*</span> {{ campoLabel('correoEmail', 'Correo email') }}:</th>
+              <td>
+                <input type="text" class="full" [(ngModel)]="form.correoEmail" autocomplete="off" [disabled]="personaCampoBloqueado('correoEmail')">
+              </td>
+            </ng-container>
+            <ng-container *ngIf="campoVisible('direccionResidencia')">
+              <th><span class="req-num" *ngIf="campoRequerido('direccionResidencia')">*</span> {{ campoLabel('direccionResidencia', 'Dirección de residencia') }}:</th>
+              <td>
+                <input type="text" class="full" [(ngModel)]="form.direccionResidencia" autocomplete="off" [disabled]="personaCampoBloqueado('direccionResidencia')">
+              </td>
+            </ng-container>
+            <ng-container *ngIf="campoVisible('zonaResidencia')">
+              <th><span class="req-num" *ngIf="campoRequerido('zonaResidencia')">*</span> {{ campoLabel('zonaResidencia', 'Zona de residencia') }}:</th>
+              <td>
+                <label class="chk"><input type="radio" name="zonaSec" [(ngModel)]="form.zonaResidencia" value="urbano" [disabled]="personaCampoBloqueado('zonaResidencia')"> Urbana</label>
+                <label class="chk"><input type="radio" name="zonaSec" [(ngModel)]="form.zonaResidencia" value="rural" [disabled]="personaCampoBloqueado('zonaResidencia')"> Rural</label>
               </td>
             </ng-container>
           </tr>
           <tr *ngIf="campoVisible('gruposServicio')">
             <th><span class="req-num" *ngIf="campoRequerido('gruposServicio')">*</span> {{ campoLabel('gruposServicio', 'Grupo de servicio al cual es trasladada la persona') }}:</th>
-            <td colspan="5">
+            <td colspan="9">
               <label class="chk" *ngFor="let g of gruposServicio">
                 <input type="checkbox" [checked]="estaEnLista(form.gruposServicio, g)" (change)="toggleLista(form.gruposServicio, g)" [disabled]="personaCampoBloqueado('gruposServicio')">
                 {{ g }}
@@ -1056,7 +1157,28 @@
           <tr *ngIf="campoVisible('cupsTraslado')">
             <th><span class="req-num" *ngIf="campoRequerido('cupsTraslado')">*</span> {{ campoLabel('cupsTraslado', 'Código de traslado (CUPS)') }}:</th>
             <td>
-              <input type="text" class="full" [(ngModel)]="form.cupsTraslado" autocomplete="off">
+              <p-dropdown
+                *ngIf="cupsOpciones.length > 1"
+                [options]="cupsOpciones"
+                optionValue="valor"
+                [(ngModel)]="form.cupsTraslado"
+                [disabled]="esConfirmado"
+                [filter]="true"
+                filterBy="codigo,descripcion,valor"
+                placeholder="Seleccione"
+                appendTo="body"
+                [showClear]="true"
+                styleClass="full catalogo-dd"
+                panelStyleClass="catalogo-dd-panel">
+                <ng-template pTemplate="filtericon"></ng-template>
+                <ng-template let-sel pTemplate="selectedItem">
+                  {{ codigoOpcion(sel) }}
+                </ng-template>
+                <ng-template let-opt pTemplate="item">
+                  {{ opt.codigo }} — {{ opt.descripcion }}
+                </ng-template>
+              </p-dropdown>
+              <input *ngIf="cupsOpciones.length <= 1" type="text" class="full" [(ngModel)]="form.cupsTraslado" [readonly]="cupsOpciones.length === 1" [disabled]="esConfirmado" autocomplete="off">
             </td>
           </tr>
         </table>
@@ -1083,7 +1205,6 @@
             <th><span class="req-num" *ngIf="algunoRequerido('origenReps', 'origenDepartamento', 'origenMunicipio', 'origenLocalidad', 'origenBarrio', 'origenDireccion')">*</span> Lugar de origen:</th>
             <td colspan="5">
               <div class="ob-row">
-                <ng-container *ngIf="campoVisible('origenReps')"><span class="req-num" *ngIf="campoRequerido('origenReps')">*</span> Código REPS <input type="text" class="short" [(ngModel)]="form.origenReps"></ng-container>
                 <ng-container *ngIf="campoVisible('origenDepartamento')">
                   <span class="req-num" *ngIf="campoRequerido('origenDepartamento')">*</span>
                   Departamento
@@ -1114,7 +1235,7 @@
                     [options]="municipiosOrigen"
                     optionLabel="name"
                     optionValue="name"
-                    [(ngModel)]="form.origenMunicipio"
+                    [ngModel]="form.origenMunicipio" (ngModelChange)="onMunicipioChange('origen', $event)"
                     [disabled]="esConfirmado || !form.origenDepartamento"
                     [filter]="true"
                     filterBy="name"
@@ -1125,44 +1246,44 @@
                     panelStyleClass="catalogo-dd-panel">
                     <ng-template pTemplate="filtericon"></ng-template>
                   </p-dropdown>
-                  <input *ngIf="geoError" type="text" class="short" [(ngModel)]="form.origenMunicipio" [disabled]="esConfirmado">
+                  <input *ngIf="geoError" type="text" class="short" [ngModel]="form.origenMunicipio" (ngModelChange)="onMunicipioChange('origen', $event)" [disabled]="esConfirmado">
                 </ng-container>
                 <ng-container *ngIf="campoVisible('origenLocalidad')"><span class="req-num" *ngIf="campoRequerido('origenLocalidad')">*</span> Localidad <input type="text" class="short" [(ngModel)]="form.origenLocalidad"></ng-container>
                 <ng-container *ngIf="campoVisible('origenBarrio')"><span class="req-num" *ngIf="campoRequerido('origenBarrio')">*</span> Barrio <input type="text" class="short" [(ngModel)]="form.origenBarrio"></ng-container>
               </div>
               <ng-container *ngIf="campoVisible('origenDireccion')"><span class="req-num" *ngIf="campoRequerido('origenDireccion')">*</span> Dirección <input type="text" class="full" [(ngModel)]="form.origenDireccion" autocomplete="off"></ng-container>
+              <div *ngIf="campoVisible('origenReps')">
+                <span class="req-num" *ngIf="campoRequerido('origenReps')">*</span>
+                Código REPS
+                <p-dropdown
+                  *ngIf="tieneCatalogoReps()"
+                  [options]="opcionesRepsOrigen()"
+                  optionValue="codigo"
+                  [(ngModel)]="form.origenReps"
+                  [disabled]="esConfirmado || !form.origenMunicipio"
+                  [filter]="true"
+                  filterBy="codigo,descripcion"
+                  [placeholder]="placeholderReps(form.origenMunicipio, opcionesRepsOrigen())"
+                  appendTo="body"
+                  [showClear]="true"
+                  styleClass="catalogo-dd catalogo-dd-reps"
+                  panelStyleClass="catalogo-dd-panel">
+                  <ng-template pTemplate="filtericon"></ng-template>
+                  <ng-template let-sel pTemplate="selectedItem">
+                    {{ etiquetaReps(sel) }}
+                  </ng-template>
+                  <ng-template let-opt pTemplate="item">
+                    {{ opt.codigo }} — {{ opt.descripcion }}
+                  </ng-template>
+                </p-dropdown>
+                <input *ngIf="!tieneCatalogoReps()" type="text" class="short" [(ngModel)]="form.origenReps">
+              </div>
             </td>
           </tr>
           <tr *ngIf="algunoVisible('destino1Reps', 'destinoDepartamento', 'destinoMunicipio', 'destinoLocalidad', 'destinoBarrio', 'destinoDireccion')">
             <th><span class="req-num" *ngIf="algunoRequerido('destino1Reps', 'destinoDepartamento', 'destinoMunicipio', 'destinoLocalidad', 'destinoBarrio', 'destinoDireccion')">*</span> Lugar de destino:</th>
             <td colspan="5">
               <div class="ob-row">
-                <ng-container *ngIf="campoVisible('destino1Reps')">
-                  <span class="req-num" *ngIf="campoRequerido('destino1Reps')">*</span>
-                  Código REPS
-                  <p-dropdown
-                    *ngIf="tieneOpciones('destino1Reps')"
-                    [options]="opcionesCampo('destino1Reps')"
-                    optionValue="codigo"
-                    [(ngModel)]="form.destino1Reps"
-                    [disabled]="esConfirmado"
-                    [filter]="true"
-                    filterBy="codigo,descripcion"
-                    placeholder="Seleccione"
-                    appendTo="body"
-                    [showClear]="true"
-                    styleClass="catalogo-dd catalogo-dd-short"
-                    panelStyleClass="catalogo-dd-panel">
-                    <ng-template pTemplate="filtericon"></ng-template>
-                    <ng-template let-sel pTemplate="selectedItem">
-                      {{ codigoOpcion(sel) }}
-                    </ng-template>
-                    <ng-template let-opt pTemplate="item">
-                      {{ opt.codigo }} — {{ opt.descripcion }}
-                    </ng-template>
-                  </p-dropdown>
-                  <input *ngIf="!tieneOpciones('destino1Reps')" type="text" class="short" [(ngModel)]="form.destino1Reps">
-                </ng-container>
                 <ng-container *ngIf="campoVisible('destinoDepartamento')">
                   <span class="req-num" *ngIf="campoRequerido('destinoDepartamento')">*</span>
                   Departamento
@@ -1193,7 +1314,8 @@
                     [options]="municipiosDestino"
                     optionLabel="name"
                     optionValue="name"
-                    [(ngModel)]="form.destinoMunicipio"
+                    [ngModel]="form.destinoMunicipio"
+                    (ngModelChange)="onMunicipioChange('destino', $event)"
                     [disabled]="esConfirmado || !form.destinoDepartamento"
                     [filter]="true"
                     filterBy="name"
@@ -1210,6 +1332,32 @@
                 <ng-container *ngIf="campoVisible('destinoBarrio')"><span class="req-num" *ngIf="campoRequerido('destinoBarrio')">*</span> Barrio <input type="text" class="short" [(ngModel)]="form.destinoBarrio"></ng-container>
               </div>
               <ng-container *ngIf="campoVisible('destinoDireccion')"><span class="req-num" *ngIf="campoRequerido('destinoDireccion')">*</span> Dirección <input type="text" class="full" [(ngModel)]="form.destinoDireccion" autocomplete="off"></ng-container>
+              <div *ngIf="campoVisible('destino1Reps')">
+                <span class="req-num" *ngIf="campoRequerido('destino1Reps')">*</span>
+                Código REPS
+                <p-dropdown
+                  *ngIf="tieneCatalogoReps()"
+                  [options]="opcionesRepsDestino()"
+                  optionValue="codigo"
+                  [(ngModel)]="form.destino1Reps"
+                  [disabled]="esConfirmado || !form.destinoMunicipio"
+                  [filter]="true"
+                  filterBy="codigo,descripcion"
+                  [placeholder]="placeholderReps(form.destinoMunicipio, opcionesRepsDestino())"
+                  appendTo="body"
+                  [showClear]="true"
+                  styleClass="catalogo-dd catalogo-dd-reps"
+                  panelStyleClass="catalogo-dd-panel">
+                  <ng-template pTemplate="filtericon"></ng-template>
+                  <ng-template let-sel pTemplate="selectedItem">
+                    {{ etiquetaReps(sel) }}
+                  </ng-template>
+                  <ng-template let-opt pTemplate="item">
+                    {{ opt.codigo }} — {{ opt.descripcion }}
+                  </ng-template>
+                </p-dropdown>
+                <input *ngIf="!tieneCatalogoReps()" type="text" class="short" [(ngModel)]="form.destino1Reps">
+              </div>
             </td>
           </tr>
           <tr *ngIf="algunoVisible('estadoFinal', 'trasladoRedondo', 'horasEspera')">
@@ -1235,21 +1383,11 @@
               </td>
             </ng-container>
           </tr>
-          <tr *ngIf="algunoVisible('unidadDistancia', 'kmInicio', 'kmFinales')">
-            <th><span class="req-num" *ngIf="campoRequerido('unidadDistancia')">*</span> Distancia del recorrido:</th>
-            <td colspan="5" class="ob-row">
-              <ng-container *ngIf="campoVisible('unidadDistancia')">
-                <label class="chk"><input type="radio" name="unidadDistSec" [(ngModel)]="form.unidadDistancia" value="km"> Kilómetros</label>
-                <label class="chk"><input type="radio" name="unidadDistSec" [(ngModel)]="form.unidadDistancia" value="millas"> Millas</label>
-              </ng-container>
-              <ng-container *ngIf="campoVisible('kmInicio')">
-                <span class="req-num" *ngIf="campoRequerido('kmInicio')">*</span> Iniciales
-                <input type="text" class="short" [(ngModel)]="form.kmInicio">
-              </ng-container>
-              <ng-container *ngIf="campoVisible('kmFinales')">
-                <span class="req-num" *ngIf="campoRequerido('kmFinales')">*</span> Finales
-                <input type="text" class="short" [(ngModel)]="form.kmFinales">
-              </ng-container>
+          <tr *ngIf="campoVisible('kmInicio')">
+            <th><span class="req-num" *ngIf="campoRequerido('kmInicio')">*</span> Distancia del recorrido:</th>
+            <td colspan="5">
+              Kilómetros
+              <input type="text" class="short" [(ngModel)]="form.kmInicio" inputmode="decimal" autocomplete="off">
             </td>
           </tr>
         </table>
@@ -1268,10 +1406,10 @@
             <ng-container *ngIf="campoVisible('acompananteTipoId')">
               <th><span class="req-num" *ngIf="campoRequerido('acompananteTipoId')">*</span> {{ campoLabel('acompananteTipoId', 'Tipo de documento') }}:</th>
               <td colspan="2">
-                <label class="chk"><input type="radio" name="acompTipoIdSec" [(ngModel)]="form.acompananteTipoId" value="cc"> CC</label>
-                <label class="chk"><input type="radio" name="acompTipoIdSec" [(ngModel)]="form.acompananteTipoId" value="ti"> TI</label>
-                <label class="chk"><input type="radio" name="acompTipoIdSec" [(ngModel)]="form.acompananteTipoId" value="ce"> CE</label>
-                <label class="chk"><input type="radio" name="acompTipoIdSec" [(ngModel)]="form.acompananteTipoId" value="otro"> Otro</label>
+                <label class="chk" *ngFor="let tipo of tiposDocumentoPaciente()">
+                  <input type="radio" name="acompTipoIdSec" [(ngModel)]="form.acompananteTipoId" [value]="tipo.value"> {{ tipo.label }}
+                </label>
+                <input *ngIf="form.acompananteTipoId === 'otro'" type="text" class="tiny" [(ngModel)]="form.acompananteTipoIdOtro" autocomplete="off">
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('acompananteNumeroId')">
@@ -1283,7 +1421,21 @@
             <ng-container *ngIf="campoVisible('parentesco')">
               <th><span class="req-num" *ngIf="campoRequerido('parentesco')">*</span> {{ campoLabel('parentesco', 'Relación / parentesco') }}:</th>
               <td>
-                <input type="text" class="full" [(ngModel)]="form.parentesco" autocomplete="off">
+                <p-dropdown
+                  [options]="parentescoOpciones"
+                  optionLabel="descripcion"
+                  optionValue="descripcion"
+                  [(ngModel)]="form.parentesco"
+                  [disabled]="esConfirmado"
+                  [filter]="true"
+                  filterBy="descripcion"
+                  placeholder="Sin dato"
+                  appendTo="body"
+                  [showClear]="true"
+                  styleClass="full catalogo-dd"
+                  panelStyleClass="catalogo-dd-panel">
+                  <ng-template pTemplate="filtericon"></ng-template>
+                </p-dropdown>
               </td>
             </ng-container>
           </tr>
@@ -1312,9 +1464,10 @@
                 <div class="trip-doc" *ngIf="algunoVisible('medico1.tipoDocumento', 'medico1.documento')">
                   <div class="trip-doc-tipo" *ngIf="campoVisible('medico1.tipoDocumento')">
                     <span><span class="req-num" *ngIf="campoRequerido('medico1.tipoDocumento')">*</span> Tipo de documento:</span>
-                    <label class="chk"><input type="radio" name="tipoDocMedicoSec" [(ngModel)]="form.medico1.tipoDocumento" value="cc"> CC</label>
-                    <label class="chk"><input type="radio" name="tipoDocMedicoSec" [(ngModel)]="form.medico1.tipoDocumento" value="ce"> CE</label>
-                    <label class="chk"><input type="radio" name="tipoDocMedicoSec" [(ngModel)]="form.medico1.tipoDocumento" value="otro"> Otro</label>
+                    <label class="chk" *ngFor="let tipo of tiposDocumentoPaciente()">
+                      <input type="radio" name="tipoDocMedicoSec" [(ngModel)]="form.medico1.tipoDocumento" [value]="tipo.value"> {{ tipo.label }}
+                    </label>
+                    <input *ngIf="form.medico1.tipoDocumento === 'otro'" type="text" class="tiny" [(ngModel)]="form.medico1.tipoDocumentoOtro" autocomplete="off">
                   </div>
                   <div class="doc-line" *ngIf="campoVisible('medico1.documento')">
                     <span class="req-num" *ngIf="campoRequerido('medico1.documento')">*</span> N° <input type="text" [(ngModel)]="form.medico1.documento">
@@ -1336,7 +1489,27 @@
                 </div>
               </td>
               <td *ngIf="algunoVisible('comandante1.nombre', 'comandante1.tipoDocumento', 'comandante1.documento')">
-                <input *ngIf="campoVisible('comandante1.nombre')" type="text" class="full" [placeholder]="campoLabel('comandante1.nombre', 'Nombres y apellidos')" [(ngModel)]="form.comandante1.nombre">
+                <p-dropdown
+                  *ngIf="campoVisible('comandante1.nombre') && conductores.length"
+                  [options]="conductores"
+                  optionLabel="nombre"
+                  optionValue="id"
+                  [ngModel]="conductorSeleccionado"
+                  (ngModelChange)="elegirConductor($event)"
+                  [disabled]="esConfirmado"
+                  [filter]="true"
+                  filterBy="nombre,numero_identificacion"
+                  placeholder="Conductor"
+                  appendTo="body"
+                  [showClear]="true"
+                  styleClass="full catalogo-dd"
+                  panelStyleClass="catalogo-dd-panel">
+                  <ng-template pTemplate="filtericon"></ng-template>
+                  <ng-template let-opt pTemplate="item">
+                    {{ opt.nombre }}<ng-container *ngIf="opt.numero_identificacion"> — {{ opt.numero_identificacion }}</ng-container>
+                  </ng-template>
+                </p-dropdown>
+                <input *ngIf="campoVisible('comandante1.nombre') && !conductores.length" type="text" class="full" [placeholder]="campoLabel('comandante1.nombre', 'Nombres y apellidos')" [(ngModel)]="form.comandante1.nombre">
                 <div class="trip-doc" *ngIf="algunoVisible('comandante1.tipoDocumento', 'comandante1.documento')">
                   <div class="trip-doc-tipo" *ngIf="campoVisible('comandante1.tipoDocumento')">
                     <span><span class="req-num" *ngIf="campoRequerido('comandante1.tipoDocumento')">*</span> Tipo de documento:</span>
@@ -1367,9 +1540,10 @@
             <ng-container *ngIf="campoVisible('profesionalRecibeTipoId')">
               <th><span class="req-num" *ngIf="campoRequerido('profesionalRecibeTipoId')">*</span> {{ campoLabel('profesionalRecibeTipoId', 'Tipo de documento') }}:</th>
               <td>
-                <label class="chk"><input type="radio" name="recibeTipoIdSec" [(ngModel)]="form.profesionalRecibeTipoId" value="cc" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> CC</label>
-                <label class="chk"><input type="radio" name="recibeTipoIdSec" [(ngModel)]="form.profesionalRecibeTipoId" value="ce" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> CE</label>
-                <label class="chk"><input type="radio" name="recibeTipoIdSec" [(ngModel)]="form.profesionalRecibeTipoId" value="otro" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> Otro</label>
+                <label class="chk" *ngFor="let tipo of tiposDocumentoPaciente()">
+                  <input type="radio" name="recibeTipoIdSec" [(ngModel)]="form.profesionalRecibeTipoId" [value]="tipo.value" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')"> {{ tipo.label }}
+                </label>
+                <input *ngIf="form.profesionalRecibeTipoId === 'otro'" type="text" class="tiny" [(ngModel)]="form.profesionalRecibeTipoIdOtro" autocomplete="off" [disabled]="profesionalCampoBloqueado('profesionalRecibeTipoId')">
               </td>
             </ng-container>
             <ng-container *ngIf="campoVisible('profesionalDestino1Cc')">
@@ -1575,7 +1749,28 @@
           <tr>
             <th>CUPS de traslado:</th>
             <td colspan="3">
-              <input type="text" class="full" [(ngModel)]="form.cupsTraslado" autocomplete="off">
+              <p-dropdown
+                *ngIf="cupsOpciones.length > 1"
+                [options]="cupsOpciones"
+                optionValue="valor"
+                [(ngModel)]="form.cupsTraslado"
+                [disabled]="esConfirmado"
+                [filter]="true"
+                filterBy="codigo,descripcion,valor"
+                placeholder="Seleccione"
+                appendTo="body"
+                [showClear]="true"
+                styleClass="full catalogo-dd"
+                panelStyleClass="catalogo-dd-panel">
+                <ng-template pTemplate="filtericon"></ng-template>
+                <ng-template let-sel pTemplate="selectedItem">
+                  {{ codigoOpcion(sel) }}
+                </ng-template>
+                <ng-template let-opt pTemplate="item">
+                  {{ opt.codigo }} — {{ opt.descripcion }}
+                </ng-template>
+              </p-dropdown>
+              <input *ngIf="cupsOpciones.length <= 1" type="text" class="full" [(ngModel)]="form.cupsTraslado" [readonly]="cupsOpciones.length === 1" [disabled]="esConfirmado" autocomplete="off">
             </td>
           </tr>
           <tr>

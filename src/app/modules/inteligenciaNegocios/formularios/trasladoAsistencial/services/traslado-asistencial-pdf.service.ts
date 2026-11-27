@@ -8,6 +8,9 @@ import {
   GRUPOS_SERVICIO_TRASLADO,
   HistoriaTrasladoAsistencial,
   TipoTrasladoAsistencial,
+  TIPOS_DOC_PRIMARIO,
+  TIPOS_DOC_SECUNDARIO,
+  etiquetaTipoDocumento,
   glasgowTotal
 } from '../models/traslado-asistencial.model';
 import { TrasladoExportOptions } from './traslado-asistencial-export.service';
@@ -138,9 +141,9 @@ export class TrasladoAsistencialPdfService {
         'Estado del paciente al ingreso',
         this.radios([['vivo', 'Vivo'], ['muerto', 'Muerto']], form.estadoFinal)
       ),
-      ...this.acompanante(form),
+      ...this.acompanante(form, TIPOS_DOC_PRIMARIO),
       ...this.tripulacion(form, false),
-      ...this.profesional(form)
+      ...this.profesional(form, TIPOS_DOC_PRIMARIO)
     ];
   }
 
@@ -150,35 +153,44 @@ export class TrasladoAsistencialPdfService {
       this.fila('Nombres y apellidos', form.nombresApellidos),
       this.fila2(
         'Tipo de documento',
-        this.radios([['msi', 'MSI'], ['rc', 'RC'], ['ti', 'TI'], ['cc', 'CC'], ['ce', 'CE'], ['otro', 'Otro']], form.tipoIdentificacion, form.tipoIdentificacionOtro),
+        this.radios([['as', 'AS'], ['ms', 'MS'], ['rc', 'RC'], ['ti', 'TI'], ['cc', 'CC'], ['ce', 'CE'], ['otro', 'Otros']], form.tipoIdentificacion, form.tipoIdentificacionOtro),
         'Número de documento',
         form.numeroIdentificacion
       ),
+      this.fila2('Lugar de expedición', form.lugarExpedicion, 'Fecha de nacimiento', form.fechaNacimiento),
       this.fila2(
         'Edad',
-        this.conRadios(`${this.dato(form.edad)}   `, this.radios([['anos', 'Años'], ['meses', 'Meses'], ['dias', 'Días'], ['horas', 'Horas']], form.edadUnidad)),
+        this.conRadios(`${this.dato(form.edad)}   `, this.radios([['anos', 'Años'], ['meses', 'Meses'], ['dias', 'Días']], form.edadUnidad)),
         'Sexo biológico',
         this.radios([['femenino', 'Femenino'], ['masculino', 'Masculino']], form.sexo)
+      ),
+      this.fila2('Ocupación', form.ocupacion, 'Teléfono', form.telefono),
+      this.fila2('Estado civil', form.estadoCivil, 'Correo email', form.correoEmail),
+      this.fila2(
+        'Dirección de residencia',
+        form.direccionResidencia,
+        'Zona de residencia',
+        this.radios([['urbano', 'Urbana'], ['rural', 'Rural']], form.zonaResidencia)
       ),
       this.fila('Grupo de servicio al cual es trasladada la persona', this.checks(GRUPOS_SERVICIO_TRASLADO, form.gruposServicio)),
       ...this.procedimientos(form),
       this.seccion('RECORRIDO, ORIGEN Y DESTINO'),
       this.fila2('Fecha y hora de inicio del recorrido', this.fmtFechaHora(form.fechaHoraInicioRecorrido), 'Fecha y hora de finalización del recorrido', this.fmtFechaHora(form.fechaHoraFinRecorrido)),
       this.lugar('Lugar de origen', {
-        REPS: form.origenReps,
         Departamento: form.origenDepartamento,
         Municipio: form.origenMunicipio,
         Localidad: form.origenLocalidad,
         Barrio: form.origenBarrio,
-        Dirección: form.origenDireccion
+        Dirección: form.origenDireccion,
+        'Código REPS': form.origenReps
       }),
       this.lugar('Lugar de destino', {
-        REPS: form.destino1Reps,
         Departamento: form.destinoDepartamento,
         Municipio: form.destinoMunicipio,
         Localidad: form.destinoLocalidad,
         Barrio: form.destinoBarrio,
-        Dirección: form.destinoDireccion
+        Dirección: form.destinoDireccion,
+        'Código REPS': form.destino1Reps
       }),
       this.fila2(
         'Estado al finalizar el traslado',
@@ -188,11 +200,11 @@ export class TrasladoAsistencialPdfService {
       ),
       this.fila(
         'Distancia del recorrido',
-        this.conRadios('', this.radios([['km', 'Kilómetros'], ['millas', 'Millas']], form.unidadDistancia), `    Iniciales: ${this.dato(form.kmInicio)}    Finales: ${this.dato(form.kmFinales)}`)
+        `Kilómetros: ${this.dato(form.kmInicio)}`
       ),
-      ...this.acompanante(form),
+      ...this.acompanante(form, TIPOS_DOC_PRIMARIO),
       ...this.tripulacion(form, true),
-      ...this.profesional(form),
+      ...this.profesional(form, TIPOS_DOC_PRIMARIO),
       this.seccion('INGRESO A PRESTADOR DURANTE EL RECORRIDO'),
       this.fila('Causa (complicación o deterioro)', form.causaDesvio),
       this.fila2('Nombre del prestador', form.prestadorDesvio, 'Kilómetros de desviación', form.kmDesviacion),
@@ -240,7 +252,7 @@ export class TrasladoAsistencialPdfService {
       ...this.procedimientos(form),
       this.fila('Estado al finalizar el traslado', this.radios([['vivo', 'Vivo'], ['muerto', 'Muerto']], form.estadoFinal)),
       ...this.tripulacion(form, true),
-      ...this.profesional(form)
+      ...this.profesional(form, esSecundario ? TIPOS_DOC_SECUNDARIO : TIPOS_DOC_PRIMARIO)
     ];
   }
 
@@ -291,13 +303,13 @@ export class TrasladoAsistencialPdfService {
     ];
   }
 
-  private acompanante(form: HistoriaTrasladoAsistencial): Content[] {
+  private acompanante(form: HistoriaTrasladoAsistencial, tiposDocumento: Array<[string, string]>): Content[] {
     return [
       this.seccion('ACOMPAÑANTE'),
       this.fila('Nombres y apellidos', form.nombreAcompanante),
       this.fila2(
         'Tipo de documento',
-        this.radios([['cc', 'CC'], ['ti', 'TI'], ['ce', 'CE'], ['otro', 'Otro']], form.acompananteTipoId),
+        this.radios(tiposDocumento, form.acompananteTipoId, form.acompananteTipoIdOtro),
         'Número',
         form.acompananteNumeroId
       ),
@@ -320,7 +332,7 @@ export class TrasladoAsistencialPdfService {
     const header = roles.map(r => this.celda(r.titulo, { style: 'label', alignment: 'center', fillColor: LABEL_BG }));
     const nombres = roles.map(r => this.celda(this.dato(r.persona.nombre), { style: 'value' }));
     const docs = roles.map(r =>
-      this.celda(`Tipo  ${this.dato(r.persona.tipoDocumento)}      N°  ${this.dato(r.persona.documento)}`, { style: 'value' })
+      this.celda(`Tipo  ${this.dato(etiquetaTipoDocumento(r.persona.tipoDocumento, r.persona.tipoDocumentoOtro))}      N°  ${this.dato(r.persona.documento)}`, { style: 'value' })
     );
 
     return [
@@ -337,13 +349,13 @@ export class TrasladoAsistencialPdfService {
     ];
   }
 
-  private profesional(form: HistoriaTrasladoAsistencial): Content[] {
+  private profesional(form: HistoriaTrasladoAsistencial, tiposDocumento: Array<[string, string]>): Content[] {
     return [
       this.seccion('PROFESIONAL QUE RECIBE'),
       this.fila('Nombres y apellidos', form.profesionalDestino1),
       this.fila2(
         'Tipo de documento',
-        this.radios([['cc', 'CC'], ['ce', 'CE'], ['otro', 'Otro']], form.profesionalRecibeTipoId),
+        this.radios(tiposDocumento, form.profesionalRecibeTipoId, form.profesionalRecibeTipoIdOtro),
         'Número de documento',
         form.profesionalDestino1Cc
       )
@@ -465,11 +477,18 @@ export class TrasladoAsistencialPdfService {
   }
 
   private lugar(titulo: string, campos: Record<string, string>): Content {
-    const extras = Object.entries(campos).filter(([k]) => k !== 'Dirección');
-    const lineas = extras.map(([k, v]) => `${k}: ${this.dato(v)}`).join('    ');
-    const direccion = campos['Dirección'];
-    const valor = direccion !== undefined ? `${lineas}\nDirección: ${this.dato(direccion)}` : lineas;
-    return this.fila(titulo, valor);
+    const entries = Object.entries(campos);
+    const direccionIdx = entries.findIndex(([key]) => key === 'Dirección');
+    const antes = direccionIdx === -1 ? entries : entries.slice(0, direccionIdx);
+    const despues = direccionIdx === -1 ? [] : entries.slice(direccionIdx + 1);
+    const partes = [antes.map(([key, valor]) => `${key}: ${this.dato(valor)}`).join('    ')];
+    if (direccionIdx !== -1) {
+      partes.push(`Dirección: ${this.dato(entries[direccionIdx][1])}`);
+    }
+    if (despues.length) {
+      partes.push(despues.map(([key, valor]) => `${key}: ${this.dato(valor)}`).join('    '));
+    }
+    return this.fila(titulo, partes.filter(parte => parte.trim()).join('\n'));
   }
 
   private vitales(items: string[]): Content {

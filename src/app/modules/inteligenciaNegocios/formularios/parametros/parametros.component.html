@@ -20,6 +20,7 @@
         </p>
       </div>
 
+      <ng-container *hasPermission="'bi-form-traslado-parametros'">
       <div class="header-actions" *ngIf="formulario">
         <button type="button" class="btn-action btn-action-outline" (click)="restaurarDefecto()" [disabled]="isSaving || isLoading">
           <i class="pi pi-replay"></i>
@@ -30,6 +31,7 @@
           {{ isSaving ? 'Guardando...' : 'Guardar' }}
         </button>
       </div>
+      </ng-container>
     </div>
   </div>
 
@@ -120,7 +122,37 @@
             </td>
             <td>
               <input pInputText type="text" class="w-full" [(ngModel)]="row.label" />
-              <div class="catalogo-box" *ngIf="esCatalogo(row)">
+              <div class="catalogo-box" *ngIf="row.key === 'destino1Reps'">
+                <div class="catalogo-head">
+                  <span>{{ etiquetaCatalogo(row) }}</span>
+                  <span class="ips-conteo">{{ cantidadIpsSeleccionadas(row) }} de {{ ipsMaestro.length }}</span>
+                </div>
+                <p class="catalogo-empty">
+                  Marque todas o algunas IPS del maestro. En la hoja solo aparecen las del municipio seleccionado.
+                </p>
+                <div class="ips-tools" *ngIf="ipsMaestro.length">
+                  <label class="ips-todas">
+                    <input type="checkbox" [checked]="todasIpsSeleccionadas(row)" (change)="seleccionarTodasIps(row, marcadoDe($event))" />
+                    Seleccionar todas
+                  </label>
+                  <input pInputText type="text" [(ngModel)]="filtroIps" (ngModelChange)="filtrarIpsMaestro()" placeholder="Buscar código, nombre o municipio" />
+                </div>
+                <div class="catalogo-empty" *ngIf="ipsCargando">Cargando proveedores de salud...</div>
+                <div class="catalogo-empty" *ngIf="!ipsCargando && ipsError">No se pudo cargar el maestro de proveedores de salud.</div>
+                <div class="catalogo-empty" *ngIf="!ipsCargando && !ipsError && !ipsMaestro.length">
+                  No hay IPS en el maestro. Créelas en Organización, Empresas, Proveedores de salud.
+                </div>
+                <div class="ips-lista" *ngIf="ipsFiltradas.length">
+                  <label class="ips-item" *ngFor="let ip of ipsFiltradas">
+                    <input type="checkbox" [checked]="ipsSeleccionada(row, ip)" (change)="toggleIps(row, ip, marcadoDe($event))" />
+                    <span>
+                      <strong>{{ ip.codigo_reps }}</strong> — {{ ip.nombre }}
+                      <small>{{ ip.departamento }} · {{ ip.municipio }}</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+              <div class="catalogo-box" *ngIf="esCatalogo(row) && row.key !== 'destino1Reps'">
                 <div class="catalogo-head">
                   <span>{{ etiquetaCatalogo(row) }}</span>
                   <button type="button" class="btn-add-opcion" (click)="agregarOpcion(row)">
@@ -129,11 +161,11 @@
                   </button>
                 </div>
                 <div class="catalogo-empty" *ngIf="!row.opciones?.length">
-                  Agregue código y descripción para que el formulario los muestre como lista.
+                  {{ row.key === 'parentesco' ? 'Agregue los parentescos que debe mostrar el formulario.' : 'Agregue código y descripción para que el formulario los muestre como lista.' }}
                 </div>
                 <div class="catalogo-row" *ngFor="let op of row.opciones; let i = index">
-                  <input pInputText type="text" [(ngModel)]="op.codigo" placeholder="Código" />
-                  <input pInputText type="text" [(ngModel)]="op.descripcion" placeholder="Descripción" />
+                  <input *ngIf="row.key !== 'parentesco'" pInputText type="text" [(ngModel)]="op.codigo" placeholder="Código" />
+                  <input pInputText type="text" [(ngModel)]="op.descripcion" [placeholder]="row.key === 'parentesco' ? 'Parentesco' : 'Descripción'" />
                   <button type="button" class="btn-del-opcion" (click)="quitarOpcion(row, i)" pTooltip="Quitar">
                     <i class="pi pi-trash"></i>
                   </button>

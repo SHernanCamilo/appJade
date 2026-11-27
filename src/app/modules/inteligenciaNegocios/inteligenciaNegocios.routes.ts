@@ -1,6 +1,26 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, Router, Routes } from '@angular/router';
+import { MessageService } from 'primeng/api';
 import { InteligenciaNegociosComponent } from './inteligenciaNegocios.component';
 import { moduleGuard } from '../../core/guards/module.guard';
+import { PermissionService } from '../../core/services/permission.service';
+
+const puedeParametrosTraslado: CanActivateFn = () => {
+  const permisos = inject(PermissionService);
+  const router = inject(Router);
+  const messageService = inject(MessageService);
+  if (permisos.hasPermission('bi-form-traslado-parametros')) {
+    return true;
+  }
+
+  messageService.add({
+    severity: 'error',
+    summary: 'Acceso denegado',
+    detail: 'No tienes permiso para parametrizar los formularios',
+    life: 5000
+  });
+  return router.createUrlTree(['/inteligenciaNegocios/formularios/trasladoAsistencial']);
+};
 
 /** Rutas de listado + detalle reutilizando los componentes de vistas. */
 function vistasReporteRoutes(config: {
@@ -235,7 +255,7 @@ export const INTELIGENCIA_NEGOCIOS_ROUTES: Routes = [
       import('./formularios/parametros/parametros.component').then(
         m => m.FormulariosParametrosComponent
       ),
-    canActivate: [moduleGuard],
+    canActivate: [moduleGuard, puedeParametrosTraslado],
     data: {
       moduleCode: 'BI-FORM-TRASLADO-ASI',
       pageTitle: 'Parámetros de formularios',

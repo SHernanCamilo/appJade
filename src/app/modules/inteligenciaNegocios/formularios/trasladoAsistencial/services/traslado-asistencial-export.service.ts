@@ -6,6 +6,9 @@ import {
   GRUPOS_SERVICIO_TRASLADO,
   HistoriaTrasladoAsistencial,
   TipoTrasladoAsistencial,
+  TIPOS_DOC_PRIMARIO,
+  TIPOS_DOC_SECUNDARIO,
+  etiquetaTipoDocumento,
   glasgowTotal
 } from '../models/traslado-asistencial.model';
 
@@ -212,9 +215,9 @@ export class TrasladoAsistencialExportService {
       true
     );
 
-    row = this.escribirAcompanante(sheet, row, form);
+    row = this.escribirAcompanante(sheet, row, form, TIPOS_DOC_PRIMARIO);
     row = this.escribirTripulacion(sheet, row, form, false);
-    row = this.escribirProfesionalRecibe(sheet, row, form);
+    row = this.escribirProfesionalRecibe(sheet, row, form, TIPOS_DOC_PRIMARIO);
     return row;
   }
 
@@ -225,21 +228,33 @@ export class TrasladoAsistencialExportService {
       sheet, row,
       'Tipo de documento:',
       this.radios([
-        ['msi', 'MSI'], ['rc', 'RC'], ['ti', 'TI'],
-        ['cc', 'CC'], ['ce', 'CE'], ['otro', 'Otro']
+        ['as', 'AS'], ['ms', 'MS'], ['rc', 'RC'], ['ti', 'TI'],
+        ['cc', 'CC'], ['ce', 'CE'], ['otro', 'Otros']
       ], form.tipoIdentificacion, form.tipoIdentificacionOtro),
       true,
       'Número de documento:',
       form.numeroIdentificacion,
       false
     );
+    row = this.campo2(sheet, row, 'Lugar de expedición:', form.lugarExpedicion, false, 'Fecha de nacimiento:', form.fechaNacimiento, false);
     row = this.campo2(
       sheet, row,
       'Edad:',
-      `${this.dato(form.edad)}   ${this.radios([['anos', 'Años'], ['meses', 'Meses'], ['dias', 'Días'], ['horas', 'Horas']], form.edadUnidad)}`,
+      `${this.dato(form.edad)}   ${this.radios([['anos', 'Años'], ['meses', 'Meses'], ['dias', 'Días']], form.edadUnidad)}`,
       true,
       'Sexo biológico:',
       this.radios([['femenino', 'Femenino'], ['masculino', 'Masculino']], form.sexo),
+      false
+    );
+    row = this.campo2(sheet, row, 'Ocupación:', form.ocupacion, false, 'Teléfono:', form.telefono, false);
+    row = this.campo2(sheet, row, 'Estado civil:', form.estadoCivil, false, 'Correo email:', form.correoEmail, false);
+    row = this.campo2(
+      sheet, row,
+      'Dirección de residencia:',
+      form.direccionResidencia,
+      false,
+      'Zona de residencia:',
+      this.radios([['urbano', 'Urbana'], ['rural', 'Rural']], form.zonaResidencia),
       false
     );
     row = this.campo(sheet, row, 'Grupo de servicio al cual es trasladada la persona:', this.checks(GRUPOS_SERVICIO_TRASLADO, form.gruposServicio), true);
@@ -270,13 +285,13 @@ export class TrasladoAsistencialExportService {
     row = this.campo(
       sheet, row,
       'Distancia del recorrido:',
-      `${this.radios([['km', 'Kilómetros'], ['millas', 'Millas']], form.unidadDistancia)}    Iniciales: ${this.dato(form.kmInicio)}    Finales: ${this.dato(form.kmFinales)}`,
+      `Kilómetros: ${this.dato(form.kmInicio)}`,
       true
     );
 
-    row = this.escribirAcompanante(sheet, row, form);
+    row = this.escribirAcompanante(sheet, row, form, TIPOS_DOC_PRIMARIO);
     row = this.escribirTripulacion(sheet, row, form, true);
-    row = this.escribirProfesionalRecibe(sheet, row, form);
+    row = this.escribirProfesionalRecibe(sheet, row, form, TIPOS_DOC_PRIMARIO);
 
     row = this.seccion(sheet, row, 'INGRESO A PRESTADOR DURANTE EL RECORRIDO');
     row = this.area(sheet, row, 'Causa (complicación o deterioro):', form.causaDesvio, false);
@@ -334,7 +349,7 @@ export class TrasladoAsistencialExportService {
     row = this.escribirBloqueProcedimientos(sheet, row, form, true);
     row = this.campo(sheet, row, 'Estado al finalizar el traslado:', this.radios([['vivo', 'Vivo'], ['muerto', 'Muerto']], form.estadoFinal), false);
     row = this.escribirTripulacion(sheet, row, form, true);
-    row = this.escribirProfesionalRecibe(sheet, row, form);
+    row = this.escribirProfesionalRecibe(sheet, row, form, esSecundario ? TIPOS_DOC_SECUNDARIO : TIPOS_DOC_PRIMARIO);
     return row;
   }
 
@@ -499,21 +514,23 @@ export class TrasladoAsistencialExportService {
     this.estiloLabel(sheet.getCell(row, 1), 'Lugar de origen:', false);
 
     if (conReps) {
-      this.miniLabelValor(sheet, row, 3, 4, 'REPS', form.origenReps);
-      this.miniLabelValor(sheet, row, 5, 6, 'Departamento', form.origenDepartamento);
-      this.miniLabelValor(sheet, row, 7, 8, 'Municipio', form.origenMunicipio);
-      this.miniLabelValor(sheet, row, 9, 10, 'Localidad', form.origenLocalidad);
-      this.miniLabelValor(sheet, row, 11, LAST, 'Barrio', form.origenBarrio);
+      this.miniLabelValor(sheet, row, 3, 4, 'Departamento', form.origenDepartamento);
+      this.miniLabelValor(sheet, row, 5, 6, 'Municipio', form.origenMunicipio);
+      this.miniLabelValor(sheet, row, 7, 8, 'Localidad', form.origenLocalidad);
+      this.miniLabelValor(sheet, row, 9, LAST, 'Barrio', form.origenBarrio);
+      this.estiloLabel(sheet.getCell(row + 1, 3), 'Dirección', false);
+      this.merge(sheet, row + 1, 4, row + 1, 8);
+      this.estiloValor(sheet.getCell(row + 1, 4), form.origenDireccion);
+      this.miniLabelValor(sheet, row + 1, 9, LAST, 'Código REPS', form.origenReps);
     } else {
       this.miniLabelValor(sheet, row, 3, 4, 'Departamento', form.origenDepartamento);
       this.miniLabelValor(sheet, row, 5, 6, 'Municipio', form.origenMunicipio);
       this.miniLabelValor(sheet, row, 7, 8, 'Localidad', form.origenLocalidad);
       this.miniLabelValor(sheet, row, 9, LAST, 'Barrio', form.origenBarrio);
+      this.estiloLabel(sheet.getCell(row + 1, 3), 'Dirección', false);
+      this.merge(sheet, row + 1, 4, row + 1, LAST);
+      this.estiloValor(sheet.getCell(row + 1, 4), form.origenDireccion);
     }
-
-    this.estiloLabel(sheet.getCell(row + 1, 3), 'Dirección', false);
-    this.merge(sheet, row + 1, 4, row + 1, LAST);
-    this.estiloValor(sheet.getCell(row + 1, 4), form.origenDireccion);
 
     this.bordes(sheet, row);
     this.bordes(sheet, row + 1);
@@ -525,14 +542,14 @@ export class TrasladoAsistencialExportService {
   private escribirLugarDestino(sheet: ExcelJS.Worksheet, row: number, form: HistoriaTrasladoAsistencial): number {
     this.merge(sheet, row, 1, row + 1, 2);
     this.estiloLabel(sheet.getCell(row, 1), 'Lugar de destino:', true);
-    this.miniLabelValor(sheet, row, 3, 4, 'REPS', form.destino1Reps);
-    this.miniLabelValor(sheet, row, 5, 6, 'Departamento', form.destinoDepartamento);
-    this.miniLabelValor(sheet, row, 7, 8, 'Municipio', form.destinoMunicipio);
-    this.miniLabelValor(sheet, row, 9, 10, 'Localidad', form.destinoLocalidad);
-    this.miniLabelValor(sheet, row, 11, LAST, 'Barrio', form.destinoBarrio);
+    this.miniLabelValor(sheet, row, 3, 4, 'Departamento', form.destinoDepartamento);
+    this.miniLabelValor(sheet, row, 5, 6, 'Municipio', form.destinoMunicipio);
+    this.miniLabelValor(sheet, row, 7, 8, 'Localidad', form.destinoLocalidad);
+    this.miniLabelValor(sheet, row, 9, LAST, 'Barrio', form.destinoBarrio);
     this.estiloLabel(sheet.getCell(row + 1, 3), 'Dirección', false);
-    this.merge(sheet, row + 1, 4, row + 1, LAST);
+    this.merge(sheet, row + 1, 4, row + 1, 8);
     this.estiloValor(sheet.getCell(row + 1, 4), form.destinoDireccion);
+    this.miniLabelValor(sheet, row + 1, 9, LAST, 'Código REPS', form.destino1Reps);
     this.bordes(sheet, row);
     this.bordes(sheet, row + 1);
     sheet.getRow(row).height = 20;
@@ -540,7 +557,12 @@ export class TrasladoAsistencialExportService {
     return row + 2;
   }
 
-  private escribirAcompanante(sheet: ExcelJS.Worksheet, row: number, form: HistoriaTrasladoAsistencial): number {
+  private escribirAcompanante(
+    sheet: ExcelJS.Worksheet,
+    row: number,
+    form: HistoriaTrasladoAsistencial,
+    tiposDocumento: Array<[string, string]>
+  ): number {
     row = this.seccion(sheet, row, 'ACOMPAÑANTE');
     row = this.campo(sheet, row, 'Nombres y apellidos del acompañante:', form.nombreAcompanante, true);
 
@@ -549,7 +571,7 @@ export class TrasladoAsistencialExportService {
     this.merge(sheet, row, 3, row, 5);
     this.estiloValor(
       sheet.getCell(row, 3),
-      this.radios([['cc', 'CC'], ['ti', 'TI'], ['ce', 'CE'], ['otro', 'Otro']], form.acompananteTipoId),
+      this.radios(tiposDocumento, form.acompananteTipoId, form.acompananteTipoIdOtro),
       false
     );
     this.merge(sheet, row, 6, row, 7);
@@ -601,7 +623,7 @@ export class TrasladoAsistencialExportService {
       this.merge(sheet, row + 2, c1, row + 2, c2);
       this.estiloValor(
         sheet.getCell(row + 2, c1),
-        `Tipo  ${this.dato(rol.persona.tipoDocumento)}      N°  ${this.dato(rol.persona.documento)}`,
+        `Tipo  ${this.dato(etiquetaTipoDocumento(rol.persona.tipoDocumento, rol.persona.tipoDocumentoOtro))}      N°  ${this.dato(rol.persona.documento)}`,
         false
       );
     });
@@ -615,13 +637,18 @@ export class TrasladoAsistencialExportService {
     return row + 3;
   }
 
-  private escribirProfesionalRecibe(sheet: ExcelJS.Worksheet, row: number, form: HistoriaTrasladoAsistencial): number {
+  private escribirProfesionalRecibe(
+    sheet: ExcelJS.Worksheet,
+    row: number,
+    form: HistoriaTrasladoAsistencial,
+    tiposDocumento: Array<[string, string]>
+  ): number {
     row = this.seccion(sheet, row, 'PROFESIONAL QUE RECIBE');
     row = this.campo(sheet, row, 'Nombres y apellidos:', form.profesionalDestino1, true);
     row = this.campo2(
       sheet, row,
       'Tipo de documento:',
-      this.radios([['cc', 'CC'], ['ce', 'CE'], ['otro', 'Otro']], form.profesionalRecibeTipoId),
+      this.radios(tiposDocumento, form.profesionalRecibeTipoId, form.profesionalRecibeTipoIdOtro),
       false,
       'Número de documento:',
       form.profesionalDestino1Cc,

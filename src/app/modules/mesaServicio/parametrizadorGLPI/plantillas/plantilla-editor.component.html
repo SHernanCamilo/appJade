@@ -1,5 +1,6 @@
-<div class="page-container">
-  <p-toast></p-toast>
+  <div class="page-container">
+    <p-toast></p-toast>
+    <p-confirmDialog></p-confirmDialog>
 
   <div class="page-header">
     <div class="header-top">
@@ -137,13 +138,38 @@
           <i class="pi pi-sitemap"></i>
           Categorías
         </span>
-        <button pButton type="button" label="Agregar categoría padre" icon="pi pi-plus" class="p-button-sm p-button-outlined" (click)="agregarPadre()"></button>
+        <div class="section-actions">
+          <input #archivoExcel class="excel-input" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onArchivoExcel($event)">
+          <button
+            pButton
+            type="button"
+            label="Cargar Excel"
+            icon="pi pi-upload"
+            class="p-button-sm p-button-outlined"
+            [loading]="cargandoExcel"
+            (click)="abrirCargaExcel(archivoExcel)">
+          </button>
+          <button pButton type="button" label="Agregar categoría padre" icon="pi pi-plus" class="p-button-sm p-button-outlined" (click)="agregarPadre()"></button>
+        </div>
       </div>
 
       <p class="hint-block">
-        Hasta 4 niveles, como en GLPI: 3 categorías padre y la cuarta es la subcategoría hija.
-        En cada categoría hoja asocia uno de los ANS que creaste arriba (por nombre de regla).
+        Carga el Excel del área o arma el árbol a mano. Cada fila es un camino de categorías
+        (padre, padre, hija) y la columna Prioridad queda en la hija. La plantilla admite hasta 4 niveles.
+        En cada categoría hoja se asocia el ANS de esa prioridad.
       </p>
+
+      <div class="resumen-excel" *ngIf="resumenExcel">
+        <div>
+          La categoría con más jerarquía llega a
+          <strong>{{ resumenExcel.nivelesMaximos === 1 ? '1 nivel' : resumenExcel.nivelesMaximos + ' niveles' }}</strong>.
+          Ejemplo: {{ resumenExcel.ejemploRuta }}.
+        </div>
+        <div>
+          La prioridad de cada hija es la de la columna Prioridad
+          ({{ resumenExcel.hojas }} categorías<span *ngIf="resumenExcel.departamento">, área {{ resumenExcel.departamento }}</span>).
+        </div>
+      </div>
 
       <div class="buscador-cats" *ngIf="categoriasPadre.length > 0">
         <span class="p-input-icon-left p-input-icon-right buscador-cats-input">
@@ -178,7 +204,7 @@
       </div>
 
       <div class="empty-cats" *ngIf="categoriasPadre.length === 0">
-        Aún no hay categorías. Agrega una categoría padre para comenzar.
+        Aún no hay categorías. Carga el Excel del área o agrega una categoría padre.
       </div>
 
       <div class="empty-cats" *ngIf="categoriasPadre.length > 0 && hayFiltroCategoria && coincidenciasCategoria === 0">

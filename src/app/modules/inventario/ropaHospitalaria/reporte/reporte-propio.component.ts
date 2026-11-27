@@ -30,6 +30,17 @@ interface ResumenReporte {
   mayorSobrante: { nombre: string; valor: number } | null;
 }
 
+interface FilaComparada {
+  unidad: string;
+  prenda: string;
+  fijoA: number;
+  fijoB: number;
+  encontradoA: number;
+  encontradoB: number;
+  faltanteA: number;
+  faltanteB: number;
+}
+
 @Component({
   selector: 'app-reporte-propio',
   standalone: true,
@@ -59,6 +70,17 @@ export class ReportePropioComponent implements OnInit {
   graficaFaltante: { labels: string[]; datasets: unknown[] } | null = null;
   graficaDona: { labels: string[]; datasets: unknown[] } | null = null;
   resumen: ResumenReporte | null = null;
+  panelComparar = false;
+  periodoComparar = '';
+  comparando = false;
+  comparacionActiva = false;
+  filasComparadas: FilaReportePropio[] = [];
+  resumenComparado: ResumenReporte | null = null;
+  filasVs: FilaComparada[] = [];
+  graficaVs: { labels: string[]; datasets: unknown[] } | null = null;
+  errorComparar = '';
+  private comparacionToken = 0;
+  private readonly meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   readonly opcionesFijo = {
     maintainAspectRatio: false,
     plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, color: '#6b7280', font: { size: 11 } } } },
@@ -190,6 +212,7 @@ export class ReportePropioComponent implements OnInit {
         this.consultaGeneral = !!resp.consulta_general;
         this.filas = resp.data ?? [];
         this.armarGraficas();
+        if (this.comparacionActiva) this.ejecutarComparacion();
       },
       error: (err: HttpErrorResponse) => {
         this.cargando = false;
@@ -197,8 +220,93 @@ export class ReportePropioComponent implements OnInit {
         this.filas = [];
         this.armarGraficas();
         this.error = err.error?.message || 'No se pudo consultar el reporte.';
+        if (this.comparacionActiva) this.ejecutarComparacion();
       }
     });
+  }
+
+  abrirComparar(): void {
+    if (!this.consultado || this.sucursalId === null) return;
+    this.panelComparar = true;
+    this.errorComparar = '';
+    if (!this.periodoComparar || this.periodoComparar === this.periodo) {
+      this.periodoComparar = this.mesAnterior(this.periodo);
+    }
+  }
+
+  ejecutarComparacion(): void {
+    if (this.sucursalId === null || !this.periodo || !this.periodoComparar || (this.sedes.length > 0 && this.sedeId === null)) {
+      return;
+    }
+    if (this.periodoComparar === this.periodo) {
+      this.comparacionActiva = false;
+      this.filasComparadas = [];
+      this.resumenComparado = null;
+      this.filasVs = [];
+      this.graficaVs = null;
+      this.errorComparar = 'Elija un periodo distinto al consultado.';
+      return;
+    }
+    const token = ++this.comparacionToken;
+    const periodo = this.periodoComparar;
+    this.comparando = true;
+    this.errorComparar = '';
+    this.service.reportePropio(this.sucursalId, this.sedeId, periodo, this.unidadId).subscribe({
+      next: resp => {
+        if (token !== this.comparacionToken || periodo !== this.periodoComparar) return;
+        this.comparando = false;
+        this.comparacionActiva = true;
+        this.filasComparadas = resp.data ?? [];
+        this.armarComparacion();
+      },
+      error: (err: HttpErrorResponse) => {
+        if (token !== this.comparacionToken) return;
+        this.comparando = false;
+        this.comparacionActiva = false;
+        this.filasComparadas = [];
+        this.resumenComparado = null;
+        this.filasVs = [];
+        this.graficaVs = null;
+        this.errorComparar = err.error?.message || 'No se pudo consultar el periodo a comparar.';
+      }
+    });
+  }
+
+  cerrarComparar(): void {
+    this.comparacionToken++;
+    this.panelComparar = false;
+    this.comparando = false;
+    this.comparacionActiva = false;
+    this.filasComparadas = [];
+    this.resumenComparado = null;
+    this.filasVs = [];
+    this.graficaVs = null;
+    this.errorComparar = '';
+  }
+
+  nombrePeriodo(periodo: string): string {
+    const [anio, mes] = periodo.split('-');
+    const indice = Number(mes) - 1;
+    if (!anio || indice < 0 || indice > 11) return periodo;
+    return `${this.meses[indice]} ${anio}`;
+  }
+
+  textoFaltante(valor: number): string {
+    if (valor < -0.001) return `+${this.formato(Math.abs(valor))}`;
+    return this.formato(valor);
+  }
+
+  deltaTexto(valor: number): string {
+    const texto = this.formato(Math.abs(valor));
+    if (valor > 0.001) return `+${texto}`;
+    if (valor < -0.001) return `-${texto}`;
+    return '0';
+  }
+
+  claseDelta(valor: number, mayorEsPeor: boolean): string {
+    if (Math.abs(valor) < 0.001) return 'rp-igual';
+    const sube = valor > 0;
+    return (mayorEsPeor ? sube : !sube) ? 'rp-peor' : 'rp-mejor';
   }
 
   alternar(indice: number): void {
@@ -357,6 +465,102 @@ export class ReportePropioComponent implements OnInit {
     return nombre.length > 22 ? `${nombre.slice(0, 20)}…` : nombre;
   }
 
+  private mesAnterior(periodo: string): string {
+    const [anio, mes] = periodo.split('-').map(Number);
+    if (!anio || !mes) return periodo;
+    const fecha = new Date(anio, mes - 2, 1);
+    return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  private armarComparacion(): void {
+    const actual = this.agrupar(this.filas);
+    const otro = this.agrupar(this.filasComparadas);
+    this.resumenComparado = this.resumir(this.filasComparadas);
+    const claves = new Set([...actual.keys(), ...otro.keys()]);
+    this.filasVs = [...claves].map(clave => {
+      const a = actual.get(clave);
+      const b = otro.get(clave);
+      return {
+        unidad: a?.unidad || b?.unidad || '',
+        prenda: a?.prenda || b?.prenda || '',
+        fijoA: a?.fijo ?? 0,
+        fijoB: b?.fijo ?? 0,
+        encontradoA: a?.cantidad ?? 0,
+        encontradoB: b?.cantidad ?? 0,
+        faltanteA: a?.faltante ?? 0,
+        faltanteB: b?.faltante ?? 0
+      };
+    }).sort((a, b) => Math.abs(b.faltanteA - b.faltanteB) - Math.abs(a.faltanteA - a.faltanteB));
+
+    const porPrenda = new Map<string, { nombre: string; faltanteA: number; faltanteB: number }>();
+    for (const fila of this.filasVs) {
+      const item = porPrenda.get(fila.prenda) ?? { nombre: fila.prenda, faltanteA: 0, faltanteB: 0 };
+      item.faltanteA += fila.faltanteA;
+      item.faltanteB += fila.faltanteB;
+      porPrenda.set(fila.prenda, item);
+    }
+    const top = [...porPrenda.values()]
+      .sort((a, b) => Math.abs(b.faltanteA - b.faltanteB) - Math.abs(a.faltanteA - a.faltanteB))
+      .slice(0, 10);
+    this.graficaVs = top.length === 0 ? null : {
+      labels: top.map(prenda => this.corto(prenda.nombre)),
+      datasets: [
+        { label: this.nombrePeriodo(this.periodo), data: top.map(prenda => prenda.faltanteA), backgroundColor: '#3b82f6', borderRadius: 8, maxBarThickness: 22 },
+        { label: this.nombrePeriodo(this.periodoComparar), data: top.map(prenda => prenda.faltanteB), backgroundColor: '#dbe4ff', borderRadius: 8, maxBarThickness: 22 }
+      ]
+    };
+  }
+
+  private agrupar(filas: FilaReportePropio[]): Map<string, { unidad: string; prenda: string; fijo: number; cantidad: number; faltante: number }> {
+    const mapa = new Map<string, { unidad: string; prenda: string; fijo: number; cantidad: number; faltante: number }>();
+    for (const fila of filas) {
+      const unidad = fila.unidad || 'Sin unidad';
+      const prenda = fila.prenda || 'Sin prenda';
+      const clave = `${unidad}\u0000${prenda}`;
+      const actual = mapa.get(clave) ?? { unidad, prenda, fijo: 0, cantidad: 0, faltante: 0 };
+      actual.fijo += this.aNumero(fila.fijo);
+      actual.cantidad += Number(fila.cantidad) || 0;
+      actual.faltante += this.aNumero(fila.faltante);
+      mapa.set(clave, actual);
+    }
+    return mapa;
+  }
+
+  private resumir(filas: FilaReportePropio[]): ResumenReporte | null {
+    const mapa = new Map<string, { nombre: string; fijo: number; cantidad: number; faltante: number }>();
+    for (const fila of filas) {
+      const nombre = fila.prenda || 'Sin prenda';
+      const actual = mapa.get(nombre) ?? { nombre, fijo: 0, cantidad: 0, faltante: 0 };
+      actual.fijo += this.aNumero(fila.fijo);
+      actual.cantidad += Number(fila.cantidad) || 0;
+      actual.faltante += this.aNumero(fila.faltante);
+      mapa.set(nombre, actual);
+    }
+    const todas = [...mapa.values()];
+    if (todas.length === 0) return null;
+    const fijo = todas.reduce((suma, prenda) => suma + prenda.fijo, 0);
+    const encontrado = todas.reduce((suma, prenda) => suma + prenda.cantidad, 0);
+    const faltante = todas.reduce((suma, prenda) => suma + Math.max(prenda.faltante, 0), 0);
+    const sobrante = todas.reduce((suma, prenda) => suma + Math.max(-prenda.faltante, 0), 0);
+    const mayorFaltante = [...todas].sort((a, b) => b.faltante - a.faltante)[0];
+    const mayorSobrante = [...todas].sort((a, b) => a.faltante - b.faltante)[0];
+    return {
+      fijo,
+      encontrado,
+      faltante,
+      sobrante,
+      cobertura: fijo > 0 ? (encontrado / fijo) * 100 : 0,
+      unidades: new Set(filas.map(fila => fila.unidad).filter(Boolean)).size,
+      prendas: todas.length,
+      mayorFaltante: mayorFaltante && mayorFaltante.faltante > 0
+        ? { nombre: mayorFaltante.nombre, valor: mayorFaltante.faltante }
+        : null,
+      mayorSobrante: mayorSobrante && mayorSobrante.faltante < 0
+        ? { nombre: mayorSobrante.nombre, valor: Math.abs(mayorSobrante.faltante) }
+        : null
+    };
+  }
+
   private limpiar(): void {
     this.filas = [];
     this.graficaFijo = null;
@@ -367,5 +571,6 @@ export class ReportePropioComponent implements OnInit {
     this.consultaGeneral = false;
     this.abierta = null;
     this.error = '';
+    this.cerrarComparar();
   }
 }
