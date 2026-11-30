@@ -12,8 +12,9 @@ export interface TeamsDestino {
   modo: ModoTeams;
   grupos: string[];
   intervalo_minutos: number;
-  programacion: 'intervalo' | 'hora';
+  programacion: 'intervalo' | 'hora' | 'dias';
   hora: string | null;
+  dias: number[];
   scheduled_task_id: number | null;
   omitir_si_vacio: boolean;
   tiene_webhook: boolean;
@@ -32,8 +33,9 @@ export interface TeamsDestinoPayload {
   modo: ModoTeams;
   grupos: string[];
   intervalo_minutos: number;
-  programacion: 'intervalo' | 'hora';
+  programacion: 'intervalo' | 'hora' | 'dias';
   hora?: string | null;
+  dias?: number[];
   omitir_si_vacio: boolean;
   webhook_url?: string;
   quitar_webhook?: boolean;

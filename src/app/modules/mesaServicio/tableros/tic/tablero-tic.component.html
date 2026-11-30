@@ -87,28 +87,40 @@
 
       <div class="filter-block">
         <span class="filter-label">Estado</span>
-        <p-dropdown
+        <p-multiSelect
           [options]="opcionesAlerta"
-          [(ngModel)]="alertaSeleccionada"
+          [(ngModel)]="alertasSeleccionadas"
+          optionLabel="label"
+          optionValue="value"
           placeholder="Todos"
           [showClear]="true"
           appendTo="body"
-          [style]="{ width: '100%' }">
-        </p-dropdown>
+          [maxSelectedLabels]="2"
+          selectedItemsLabel="{0} estados"
+          [style]="{ width: '100%' }"
+          styleClass="entidad-multiselect">
+        </p-multiSelect>
       </div>
 
       <div class="filter-block">
         <span class="filter-label">Grupo técnico</span>
-        <p-dropdown
+        <p-multiSelect
           [options]="opcionesGrupo"
-          [(ngModel)]="grupoSeleccionado"
+          [(ngModel)]="gruposSeleccionados"
+          optionLabel="label"
+          optionValue="value"
           placeholder="Todos"
           [showClear]="true"
           [filter]="true"
           filterBy="label"
+          filterPlaceHolder="Buscar grupo"
           appendTo="body"
-          [style]="{ width: '100%' }">
-        </p-dropdown>
+          [maxSelectedLabels]="1"
+          selectedItemsLabel="{0} grupos"
+          [style]="{ width: '100%' }"
+          styleClass="entidad-multiselect"
+          [panelStyle]="{ minWidth: '16rem' }">
+        </p-multiSelect>
       </div>
 
       <div class="filter-block">

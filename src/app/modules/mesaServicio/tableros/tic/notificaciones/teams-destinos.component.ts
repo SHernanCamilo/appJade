@@ -27,8 +27,9 @@ interface FormularioDestino {
   modo: ModoTeams;
   grupos: string[];
   intervalo_minutos: number;
-  programacion: 'intervalo' | 'hora';
+  programacion: 'intervalo' | 'hora' | 'dias';
   hora: string;
+  dias: number[];
   omitir_si_vacio: boolean;
   webhook_url: string;
   quitar_webhook: boolean;
@@ -76,6 +77,16 @@ export class TeamsDestinosComponent implements OnInit {
   readonly opcionesModo = [
     { label: 'Resumen por grupos', value: 'resumen' },
     { label: 'Casos del grupo', value: 'detalle' }
+  ];
+
+  readonly diasSemana = [
+    { label: 'Lun', nombre: 'lunes', value: 1 },
+    { label: 'Mar', nombre: 'martes', value: 2 },
+    { label: 'Mié', nombre: 'miércoles', value: 3 },
+    { label: 'Jue', nombre: 'jueves', value: 4 },
+    { label: 'Vie', nombre: 'viernes', value: 5 },
+    { label: 'Sáb', nombre: 'sábado', value: 6 },
+    { label: 'Dom', nombre: 'domingo', value: 0 }
   ];
 
   constructor(
@@ -175,8 +186,9 @@ export class TeamsDestinosComponent implements OnInit {
       modo: destino.modo,
       grupos: this.gruposLimpios(destino.grupos),
       intervalo_minutos: this.intervaloValido(destino.intervalo_minutos),
-      programacion: destino.programacion === 'hora' ? 'hora' : 'intervalo',
+      programacion: destino.programacion === 'hora' || destino.programacion === 'dias' ? destino.programacion : 'intervalo',
       hora: (destino.hora || '08:00').slice(0, 5),
+      dias: this.diasValidos(destino.dias),
       omitir_si_vacio: destino.omitir_si_vacio,
       webhook_url: '',
       quitar_webhook: false,
@@ -301,8 +313,13 @@ export class TeamsDestinosComponent implements OnInit {
 
     const intervalo = this.intervaloValido(Number(this.form.intervalo_minutos));
     const hora = (this.form.hora || '').slice(0, 5);
-    if (this.form.programacion === 'hora' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
+    const dias = this.diasValidos(this.form.dias);
+    if (this.form.programacion !== 'intervalo' && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(hora)) {
       this.avisar('warn', 'Elige la hora del aviso.');
+      return;
+    }
+    if (this.form.programacion === 'dias' && dias.length === 0) {
+      this.avisar('warn', 'Elige al menos un día.');
       return;
     }
 
@@ -314,7 +331,8 @@ export class TeamsDestinosComponent implements OnInit {
       grupos: this.gruposLimpios(this.form.grupos),
       intervalo_minutos: intervalo,
       programacion: this.form.programacion,
-      hora: this.form.programacion === 'hora' ? hora : null,
+      hora: this.form.programacion === 'intervalo' ? null : hora,
+      dias: this.form.programacion === 'dias' ? dias : [],
       omitir_si_vacio: this.form.omitir_si_vacio,
       team_id: this.form.chat_id ? null : (this.form.team_id || null),
       team_nombre: this.form.chat_id ? 'Chat' : (this.form.team_nombre || null),
@@ -410,12 +428,45 @@ export class TeamsDestinosComponent implements OnInit {
   }
 
   textoPrograma(destino: TeamsDestino): string {
+    if (destino.programacion === 'dias') {
+      const nombres = this.diasValidos(destino.dias)
+        .map((dia) => this.diasSemana.find((item) => item.value === dia)?.nombre)
+        .filter((nombre): nombre is string => !!nombre);
+      const lista = nombres.length <= 1
+        ? (nombres[0] ?? 'viernes')
+        : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+      return `los ${lista} a las ${destino.hora || '08:00'}`;
+    }
     if (destino.programacion === 'hora') {
       return `todos los días a las ${destino.hora || '08:00'}`;
     }
     return this.intervaloValido(destino.intervalo_minutos) === 60
       ? 'cada hora'
       : `cada ${this.intervaloValido(destino.intervalo_minutos)} min`;
+  }
+
+  alCambiarProgramacion(): void {
+    if (this.form.programacion === 'dias' && this.form.dias.length === 0) {
+      this.form.dias = [5];
+      if (!this.form.hora) {
+        this.form.hora = '08:00';
+      }
+    }
+  }
+
+  diaElegido(dia: number): boolean {
+    return this.form.dias.includes(dia);
+  }
+
+  alternarDia(dia: number): void {
+    this.form.dias = this.diaElegido(dia)
+      ? this.form.dias.filter((item) => item !== dia)
+      : this.diasValidos([...this.form.dias, dia]);
+  }
+
+  private diasValidos(dias: number[] | null | undefined): number[] {
+    const orden = this.diasSemana.map((dia) => dia.value);
+    return orden.filter((dia) => (dias ?? []).map(Number).includes(dia));
   }
 
   private intervaloValido(minutos: number): 5 | 15 | 30 | 60 {
@@ -468,6 +519,7 @@ export class TeamsDestinosComponent implements OnInit {
       intervalo_minutos: 30,
       programacion: 'intervalo',
       hora: '08:00',
+      dias: [],
       omitir_si_vacio: true,
       webhook_url: '',
       quitar_webhook: false,

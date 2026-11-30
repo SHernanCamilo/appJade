@@ -232,6 +232,44 @@
   align-items: end;
 }
 
+.dias {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.7rem;
+  margin-top: 0.15rem;
+}
+
+.dias > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.dias-opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.dias-opciones button {
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dias-opciones button.activo {
+  background: #4f63d2;
+  border-color: #4f63d2;
+  color: #fff;
+}
+
 .check {
   flex-direction: row !important;
   align-items: center;

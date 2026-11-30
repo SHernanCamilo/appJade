@@ -125,9 +125,10 @@
         <div class="fila">
           <label>
             Programación
-            <select [(ngModel)]="form.programacion" name="programacion">
+            <select [(ngModel)]="form.programacion" (ngModelChange)="alCambiarProgramacion()" name="programacion">
               <option value="intervalo">Cada cierto tiempo</option>
-              <option value="hora">A una hora</option>
+              <option value="hora">Todos los días a una hora</option>
+              <option value="dias">Días y hora</option>
             </select>
           </label>
           <label *ngIf="form.programacion === 'intervalo'">
@@ -139,7 +140,7 @@
               <option [ngValue]="60">Cada hora</option>
             </select>
           </label>
-          <label *ngIf="form.programacion === 'hora'">
+          <label *ngIf="form.programacion === 'hora' || form.programacion === 'dias'">
             Hora
             <input type="time" [(ngModel)]="form.hora" name="hora">
           </label>
@@ -152,6 +153,21 @@
             No enviar si no hay casos
           </label>
         </div>
+        <div class="dias" *ngIf="form.programacion === 'dias'">
+          <span>Días</span>
+          <div class="dias-opciones">
+            <button
+              type="button"
+              *ngFor="let dia of diasSemana"
+              [class.activo]="diaElegido(dia.value)"
+              (click)="alternarDia(dia.value)">
+              {{ dia.label }}
+            </button>
+          </div>
+        </div>
+        <p class="ayuda" *ngIf="form.programacion === 'dias'">
+          Por ejemplo, viernes a las 8:00, o lunes y viernes a las 8:00.
+        </p>
         <p class="ayuda">La cita queda en el programador de tareas y la ejecuta su worker.</p>
 
         <label>

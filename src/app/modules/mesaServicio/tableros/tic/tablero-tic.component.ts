@@ -5,7 +5,6 @@ import { RouterModule } from '@angular/router';
 
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
-import { DropdownModule } from 'primeng/dropdown';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { TagModule } from 'primeng/tag';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -55,7 +54,6 @@ interface RendimientoPanel {
     RouterModule,
     TableModule,
     ButtonModule,
-    DropdownModule,
     MultiSelectModule,
     TagModule,
     SkeletonModule,
@@ -71,9 +69,9 @@ export class TableroTicComponent implements OnInit, OnDestroy {
   isLoading = false;
   busqueda = '';
   entidadesSeleccionadas: string[] | null = null;
-  alertaSeleccionada: FiltroEstado | null = null;
+  alertasSeleccionadas: FiltroEstado[] | null = null;
   nivelSeleccionado: number | null = null;
-  grupoSeleccionado: string | null = null;
+  gruposSeleccionados: string[] | null = null;
   private refresco: ReturnType<typeof setInterval> | null = null;
 
   readonly nivelProveedor = 4;
@@ -232,12 +230,20 @@ export class TableroTicComponent implements OnInit, OnDestroy {
   }
 
   filtrarAlerta(alerta: FiltroEstado | null): void {
-    this.alertaSeleccionada = this.alertaSeleccionada === alerta ? null : alerta;
+    if (!alerta) {
+      this.alertasSeleccionadas = null;
+      return;
+    }
+    const actuales = this.alertasSeleccionadas ?? [];
+    const siguientes = actuales.includes(alerta)
+      ? actuales.filter((item) => item !== alerta)
+      : [...actuales, alerta];
+    this.alertasSeleccionadas = siguientes.length ? siguientes : null;
   }
 
   filtrarNivel(nivel: number | null): void {
     this.nivelSeleccionado = this.nivelSeleccionado === nivel ? null : nivel;
-    this.grupoSeleccionado = null;
+    this.gruposSeleccionados = null;
   }
 
   filtrarEntidad(nombre: string): void {
@@ -253,10 +259,11 @@ export class TableroTicComponent implements OnInit, OnDestroy {
   }
 
   kpiActivo(id: KpiCard['id']): boolean {
+    const alertas = this.alertasSeleccionadas ?? [];
     if (id === 'abiertos') {
-      return !this.alertaSeleccionada;
+      return alertas.length === 0;
     }
-    return this.alertaSeleccionada === id;
+    return alertas.includes(id);
   }
 
   seleccionarKpi(id: KpiCard['id']): void {
@@ -266,9 +273,9 @@ export class TableroTicComponent implements OnInit, OnDestroy {
   limpiarFiltros(): void {
     this.busqueda = '';
     this.entidadesSeleccionadas = null;
-    this.alertaSeleccionada = null;
+    this.alertasSeleccionadas = null;
     this.nivelSeleccionado = null;
-    this.grupoSeleccionado = null;
+    this.gruposSeleccionados = null;
   }
 
   exportarCsv(): void {
@@ -366,6 +373,12 @@ export class TableroTicComponent implements OnInit, OnDestroy {
     return 'Sin ANS';
   }
 
+  private coincideAlerta(ticket: GlpiTicketTic, alertas: FiltroEstado[]): boolean {
+    return alertas.some((alerta) =>
+      alerta === 'sin_asignar' ? this.esSinAsignar(ticket) : ticket.alerta === alerta
+    );
+  }
+
   private esSinAsignar(ticket: GlpiTicketTic): boolean {
     const tecnico = (ticket.tecnico ?? '').trim().toLowerCase();
     return tecnico === '' || tecnico === 'sin asignar';
@@ -382,16 +395,11 @@ export class TableroTicComponent implements OnInit, OnDestroy {
     const aplicarEntidad = opciones.entidad !== false;
     const aplicarGrupo = opciones.grupo !== false;
 
+    const alertas = this.alertasSeleccionadas ?? [];
+    const grupos = this.gruposSeleccionados ?? [];
+
     return tickets.filter((ticket) => {
-      if (opciones.alerta && this.alertaSeleccionada === 'sin_asignar' && !this.esSinAsignar(ticket)) {
-        return false;
-      }
-      if (
-        opciones.alerta
-        && this.alertaSeleccionada
-        && this.alertaSeleccionada !== 'sin_asignar'
-        && ticket.alerta !== this.alertaSeleccionada
-      ) {
+      if (opciones.alerta && alertas.length > 0 && !this.coincideAlerta(ticket, alertas)) {
         return false;
       }
       if (opciones.nivel && this.nivelSeleccionado && ticket.nivel !== this.nivelSeleccionado) {
@@ -401,7 +409,7 @@ export class TableroTicComponent implements OnInit, OnDestroy {
       if (aplicarEntidad && entidades.length > 0 && !entidades.includes(ticket.entidad)) {
         return false;
       }
-      if (aplicarGrupo && this.grupoSeleccionado && ticket.grupo_actual !== this.grupoSeleccionado) {
+      if (aplicarGrupo && grupos.length > 0 && !grupos.includes(ticket.grupo_actual)) {
         return false;
       }
       if (!q) {
