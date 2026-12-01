@@ -153,7 +153,7 @@
     <div class="form-perfil">
       <label class="campo">
         <span><i class="pi pi-users" aria-hidden="true"></i> Perfil de jornada <span class="badge-info">Informativo</span></span>
-        <p-dropdown [(ngModel)]="jornadaForm.id_perfil_jornada" [options]="perfilesOptions" optionLabel="label" optionValue="value" placeholder="Selecciona un perfil (opcional)" [showClear]="true" appendTo="body" (onChange)="aplicarPerfilDefaults($event.value)" styleClass="w-100"></p-dropdown>
+        <p-dropdown [(ngModel)]="jornadaForm.id_perfil" [options]="perfilesOptions" optionLabel="label" optionValue="value" placeholder="Selecciona un perfil (opcional)" [showClear]="true" appendTo="body" (onChange)="aplicarPerfilDefaults($event.value)" styleClass="w-100"></p-dropdown>
       </label>
       <p class="ayuda">Al elegir un perfil los campos de horas se rellenan con sus valores de referencia. Puedes ajustarlos antes de guardar.</p>
     </div>

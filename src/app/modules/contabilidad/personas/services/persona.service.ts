@@ -12,7 +12,7 @@ export interface Empleado {
   id: number;
   id_empresa: number;
   id_cargo: number | null;
-  id_perfil_jornada?: number | null;
+  id_perfil?: number | null;
   perfil_jornada?: PerfilJornadaOpcion | null;
   numero_identificacion: string;
   nombre: string;

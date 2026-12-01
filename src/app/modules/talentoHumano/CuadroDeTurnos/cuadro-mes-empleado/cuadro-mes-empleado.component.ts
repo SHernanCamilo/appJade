@@ -756,9 +756,14 @@ export class CuadroMesEmpleadoComponent implements OnInit {
       return;
     }
 
-    if (!confirm(`¿Estás seguro de que deseas eliminar el turno del ${this.editForm.fecha}?`)) {
-      return;
-    }
+    const okElim = await this.jadeConfirm.pedir({
+      titulo: 'Eliminar turno',
+      mensaje: `¿Eliminar el turno del ${this.editForm.fecha}?`,
+      detalle: 'Esta accion no se puede deshacer.',
+      tono: 'danger',
+      labelAceptar: 'Si, eliminar',
+    });
+    if (!okElim) return;
 
     this.isSavingDay = true;
     this.asignacionService.deleteAsignacion(this.editForm.idAsignacion).subscribe({
@@ -1034,11 +1039,16 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     }
 
     // Si ya existe un turno asignado y estamos cambiándolo → confirmar
-    if (this.editForm.idAsignacion && this.diaSeleccionado?.turno && !this.editForm.esDescanso) {
+    // Para 1 empleado: confirmar si ya existe un turno asignado
+    if (this.selectedEmpleados.length === 1 && this.editForm.idAsignacion && this.diaSeleccionado?.turno && !this.editForm.esDescanso) {
       const turnoActual = this.diaSeleccionado.turno.plantilla?.nombre || 'turno actual';
-      if (!confirm(`Ya existe el turno "${turnoActual}" en este día.\n\n¿Desea reemplazarlo con el nuevo turno seleccionado?`)) {
-        return;
-      }
+      const okRemp = await this.jadeConfirm.pedir({
+        titulo: 'Reemplazar turno existente',
+        mensaje: `¿Reemplazar el turno "${turnoActual}" con el nuevo seleccionado?`,
+        tono: 'warning',
+        labelAceptar: 'Sí, reemplazar',
+      });
+      if (!okRemp) return;
     }
 
     this.isSavingDay = true;
@@ -1584,36 +1594,14 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     }
 
     const nombres = this.nombresSeleccionados;
-    if (!confirm(`¿Estás seguro de que deseas eliminar todos los turnos de ${this.selectedMes}/${this.selectedAnio} para: ${nombres}?\n\nEsta acción no se puede deshacer.`)) {
-      return;
-    }
-
-    this.isLoading = true;
-    let completados = 0;
-    const total = this.selectedEmpleados.length;
-
-    this.selectedEmpleados.forEach(idEmpleado => {
-      this.calculoService
-        .deleteCuadroMesEmpleado(idEmpleado, this.selectedAnio, this.selectedMes)
-        .subscribe({
-          next: () => {
-            completados++;
-            if (completados === total) {
-              this.isLoading = false;
-              this.toastOk('Turnos eliminados correctamente');
-              this.cargarCuadro();
-            }
-          },
-          error: () => {
-            completados++;
-            if (completados === total) {
-              this.isLoading = false;
-              this.toastError('Error al eliminar algunos cuadros');
-              this.cargarCuadro();
-            }
-          }
-        });
+    const okDel = await this.jadeConfirm.pedir({
+      titulo: 'Eliminar todos los turnos',
+      mensaje: `¿Eliminar todos los turnos de ${this.selectedMes}/${this.selectedAnio} para: ${nombres}?`,
+      detalle: 'Esta acción no se puede deshacer.',
+      tono: 'danger',
+      labelAceptar: 'Sí, eliminar todo',
     });
+    if (!okDel) return;
   }
 
   // ═══════════════════════════════════════════════════════════
