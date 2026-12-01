@@ -1,58 +1,70 @@
-<div class="page-container">
+<div class="cfg-page">
 
-  <!-- Header unificado -->
-  <div class="page-header">
-    <button class="btn-back" routerLink="/talentoHumano/turnos/dashboard">
-      <i class="pi pi-arrow-left"></i> Volver
-    </button>
-    <div class="header-icon">
-      <i class="pi pi-cog"></i>
-    </div>
-    <div class="header-content">
-      <h1>Configuración de Turnos</h1>
-      <p>Parámetros de jornada, recargos y cierre del cuadro</p>
+  <header class="cfg-enc">
+    <a class="cfg-volver" routerLink="/talentoHumano" aria-label="Volver a Talento Humano">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Volver</span>
+    </a>
+
+    <div class="cfg-titulo">
+      <span class="cfg-icono"><i class="bi bi-sliders" aria-hidden="true"></i></span>
+      <div>
+        <h1>Configuración de Turnos</h1>
+        <p>Jornada, recargos, cierre del cuadro y festivos</p>
+      </div>
     </div>
 
-    <!-- Selector de empresa GLOBAL (aplica a los 3 tabs) -->
-    <div class="empresa-selector" *ngIf="empresasLoaded">
-      <span class="empresa-selector-label"><i class="pi pi-building"></i> Empresa</span>
-      <p-dropdown *ngIf="esAdmin"
-        [options]="empresasOptions"
-        [(ngModel)]="selectedEmpresa"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="Selecciona empresa"
-        (onChange)="onEmpresaChange()"
-        [style]="{'min-width':'240px'}">
-      </p-dropdown>
-      <span *ngIf="!esAdmin" class="empresa-selector-fijo">{{ getNombreEmpresaSel() }}</span>
+    <div class="cfg-herramientas">
+      @if (empresasLoaded) {
+        <div class="cfg-empresa" data-tour="config-empresa">
+          <span class="cfg-empresa-label"><i class="bi bi-building" aria-hidden="true"></i> Empresa</span>
+          @if (esAdmin) {
+            <p-dropdown [options]="empresasOptions" [(ngModel)]="selectedEmpresa" optionLabel="label" optionValue="value"
+                        placeholder="Selecciona empresa" (onChange)="onEmpresaChange()" [style]="{ 'min-width': '240px' }"></p-dropdown>
+          } @else {
+            <span class="cfg-empresa-fija">{{ getNombreEmpresaSel() }}</span>
+          }
+        </div>
+      }
+      <button type="button" class="btn-guia" (click)="iniciarGuia()" pTooltip="Recorrido guiado de esta pantalla" tooltipPosition="bottom">
+        <i class="bi bi-question-circle" aria-hidden="true"></i><span>Guía</span>
+      </button>
     </div>
-  </div>
+  </header>
 
-  <!-- Tabs: el selector de empresa de arriba se comparte con los 3 tabs vía [idEmpresa]. -->
+  <!-- Pestañas: la empresa elegida arriba se comparte con todas mediante [idEmpresa]. -->
   <p-tabView styleClass="config-tabs">
     <p-tabPanel>
       <ng-template pTemplate="header">
-        <i class="pi pi-clock tab-icon"></i>
-        <span>Parámetros de Jornada</span>
+        <i class="bi bi-clock-history tab-icon"></i>
+        <span>Jornada y recargos</span>
       </ng-template>
       <app-parametrizacion [idEmpresa]="selectedEmpresa"></app-parametrizacion>
     </p-tabPanel>
 
     <p-tabPanel>
       <ng-template pTemplate="header">
-        <i class="pi pi-lock tab-icon"></i>
-        <span>Cierre de Cuadro</span>
+        <i class="bi bi-lock tab-icon"></i>
+        <span>Cierre de cuadro</span>
       </ng-template>
       <app-cierre-cuadro [idEmpresa]="selectedEmpresa"></app-cierre-cuadro>
     </p-tabPanel>
+    <!-- Pestaña Conceptos oculta mientras se decide si se maneja:
 
     <p-tabPanel>
       <ng-template pTemplate="header">
-        <i class="pi pi-list tab-icon"></i>
-        <span>Conceptos Cuadro</span>
+        <i class="bi bi-calculator tab-icon"></i>
+        <span>Conceptos</span>
       </ng-template>
       <app-conceptos-cuadro [idEmpresa]="selectedEmpresa"></app-conceptos-cuadro>
+    </p-tabPanel>
+    -->
+
+    <p-tabPanel>
+      <ng-template pTemplate="header">
+        <i class="bi bi-calendar-event tab-icon"></i>
+        <span>Festivos</span>
+      </ng-template>
+      <app-festivos-cuadro></app-festivos-cuadro>
     </p-tabPanel>
   </p-tabView>
 

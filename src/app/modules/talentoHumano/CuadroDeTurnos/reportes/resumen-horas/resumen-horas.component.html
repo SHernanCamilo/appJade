@@ -1,0 +1,134 @@
+<section class="rh">
+
+  <!-- Herramientas -->
+  <div class="rh-tools" data-tour="rep-filtros">
+    <div class="rh-campo">
+      <label for="rh-unidad"><i class="pi pi-sitemap" aria-hidden="true"></i> Unidad funcional</label>
+      <p-dropdown inputId="rh-unidad" [options]="opcionesUnidad()" [group]="true" optionLabel="label" optionValue="value"
+                  [ngModel]="unidadId()" (ngModelChange)="cambiarUnidad($event)" [filter]="true" filterBy="label"
+                  [loading]="cargandoUnidades()" placeholder="Selecciona una unidad" appendTo="body" [style]="{ 'min-width': '300px' }"></p-dropdown>
+    </div>
+
+    <div class="rh-mes">
+      <button type="button" class="btn-ico" (click)="mover(-1)" aria-label="Mes anterior"><i class="pi pi-chevron-left"></i></button>
+      <span class="rh-mes-etiqueta">{{ etiquetaMes() }}</span>
+      <button type="button" class="btn-ico" (click)="mover(1)" aria-label="Mes siguiente"><i class="pi pi-chevron-right"></i></button>
+      <button type="button" class="btn-hoy" (click)="irHoy()">Hoy</button>
+    </div>
+
+    <button type="button" class="btn-excel" [disabled]="!hayDatos()" (click)="exportar()" data-tour="rep-exportar">
+      <i class="pi pi-file-excel" aria-hidden="true"></i> Exportar Excel
+    </button>
+  </div>
+
+  @if (error()) {
+    <div class="rh-estado error" role="alert"><i class="pi pi-exclamation-triangle"></i> {{ error() }}</div>
+  } @else if (!unidadId() && !cargandoUnidades()) {
+    <div class="rh-estado"><i class="bi bi-diagram-3"></i><h3>No tienes unidades asignadas</h3><p>Pide que te asignen una unidad funcional para ver sus reportes.</p></div>
+  } @else if (cargando() && !data()) {
+    <div class="rh-skeleton" aria-busy="true">
+      <div class="sk-kpis"><span class="sk"></span><span class="sk"></span><span class="sk"></span><span class="sk"></span></div>
+      <span class="sk sk-grande"></span>
+    </div>
+  } @else if (data() && !hayDatos()) {
+    <div class="rh-estado">
+      <i class="bi bi-calendar2-x"></i>
+      <h3>Aún no hay turnos para {{ etiquetaMes() }}</h3>
+      <p>Cuando se programen los turnos de esta unidad, aquí verás las horas por persona, los recargos estimados y la cobertura.</p>
+      <a class="btn-pri" routerLink="/talentoHumano/turnos/cuadro-empleado"><i class="pi pi-calendar-plus"></i> Ir al Cuadro de Turnos</a>
+    </div>
+  } @else if (data()) {
+    @let d = data()!;
+    <div [class.cargando]="cargando()">
+      <app-cuadro-kpis data-tour="rep-kpis" [items]="kpis()"></app-cuadro-kpis>
+
+      <div class="rh-graficas">
+        <article class="rh-card" data-tour="rep-dona">
+          <header><h3>Distribución de horas</h3><small>Por tipo de hora</small></header>
+          <div class="rh-chart"><p-chart type="doughnut" [data]="donaDatos()" [options]="donaOpciones" height="260px"></p-chart></div>
+        </article>
+
+        <article class="rh-card" data-tour="rep-cobertura">
+          <header>
+            <h3>Cobertura diaria</h3>
+            <small><span class="pt rojo"></span> sin personal · <span class="pt amarillo"></span> domingo o festivo · <span class="pt indigo"></span> con personal</small>
+          </header>
+          <div class="rh-chart"><p-chart type="bar" [data]="coberturaDatos()" [options]="coberturaOpciones" height="260px"></p-chart></div>
+        </article>
+      </div>
+
+      <article class="rh-card" data-tour="rep-tabla">
+        <header class="rh-tabla-cab">
+          <div><h3>Horas por persona</h3><small>Haz clic en un encabezado para ordenar</small></div>
+        </header>
+
+        <div class="rh-tabla-wrap">
+          <p-table [value]="d.personas" sortField="nombre" [sortOrder]="1" styleClass="rh-tabla" [tableStyle]="{ 'min-width': '60rem' }">
+            <ng-template pTemplate="header">
+              <tr>
+                <th pSortableColumn="nombre" class="izq">Persona <p-sortIcon field="nombre"></p-sortIcon></th>
+                <th pSortableColumn="dias_trabajados" class="num">Días <p-sortIcon field="dias_trabajados"></p-sortIcon></th>
+                <th pSortableColumn="normales" class="num">Normales <p-sortIcon field="normales"></p-sortIcon></th>
+                <th pSortableColumn="nocturnas" class="num">Nocturnas <p-sortIcon field="nocturnas"></p-sortIcon></th>
+                <th pSortableColumn="festivas" class="num">Festivas <p-sortIcon field="festivas"></p-sortIcon></th>
+                <th pSortableColumn="festivas_nocturnas" class="num">Fest. noct. <p-sortIcon field="festivas_nocturnas"></p-sortIcon></th>
+                <th pSortableColumn="total" class="num">Total <p-sortIcon field="total"></p-sortIcon></th>
+                <th pSortableColumn="horas_recargo" class="num" pTooltip="Horas equivalentes de recargo (estimación)" tooltipPosition="top">Con recargo <p-sortIcon field="horas_recargo"></p-sortIcon></th>
+                <th pSortableColumn="horas_extra" class="num" pTooltip="Horas por encima de la jornada semanal" tooltipPosition="top">Posibles extras <p-sortIcon field="horas_extra"></p-sortIcon></th>
+                <th class="est">Estado</th>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-p>
+              <tr>
+                <td class="izq">
+                  <div class="persona">
+                    <span class="avatar">{{ iniciales(p.nombre) }}</span>
+                    <span class="persona-datos"><strong>{{ p.nombre }}</strong><small>{{ p.cargo || 'Sin cargo' }}</small></span>
+                  </div>
+                </td>
+                <td class="num">{{ p.dias_trabajados }}</td>
+                <td class="num">{{ p.normales | number:'1.0-1' }}</td>
+                <td class="num">{{ p.nocturnas | number:'1.0-1' }}</td>
+                <td class="num">{{ p.festivas | number:'1.0-1' }}</td>
+                <td class="num">{{ p.festivas_nocturnas | number:'1.0-1' }}</td>
+                <td class="num total">{{ p.total | number:'1.0-1' }}</td>
+                <td class="num">{{ p.horas_recargo | number:'1.0-1' }}</td>
+                <td class="num" [class.extra]="p.horas_extra > 0">{{ p.horas_extra | number:'1.0-1' }}</td>
+                <td class="est">
+                  @if (p.semanas_exceso.length) {
+                    <span class="estado aviso" [pTooltip]="alerta(p)" tooltipPosition="left"><i class="pi pi-exclamation-triangle"></i> Supera jornada</span>
+                  } @else {
+                    <span class="estado ok"><i class="pi pi-check-circle"></i> Dentro de jornada</span>
+                  }
+                </td>
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="footer">
+              <tr class="pie">
+                <td class="izq">Total ({{ d.personas.length }} personas)</td>
+                <td class="num">{{ totales().dias }}</td>
+                <td class="num">{{ totales().normales | number:'1.0-1' }}</td>
+                <td class="num">{{ totales().nocturnas | number:'1.0-1' }}</td>
+                <td class="num">{{ totales().festivas | number:'1.0-1' }}</td>
+                <td class="num">{{ totales().festivas_nocturnas | number:'1.0-1' }}</td>
+                <td class="num total">{{ totales().total | number:'1.0-1' }}</td>
+                <td class="num">{{ totales().recargo | number:'1.0-1' }}</td>
+                <td class="num">{{ totales().extra | number:'1.0-1' }}</td>
+                <td></td>
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+
+        <p class="rh-nota">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <span>
+            <strong>Horas con recargo</strong> = nocturnas × {{ d.tarifas.nocturno }} % + festivas × {{ d.tarifas.dominical }} % + festivas nocturnas × ({{ d.tarifas.dominical }} % + {{ d.tarifas.nocturno }} %).
+            Los porcentajes @if (d.tarifas.origen === 'configurados') { vienen de <em>Configuración → Jornada y recargos</em> } @else { son los legales, porque aún no hay recargos configurados }.
+            <strong>Posibles extras</strong> son las horas de cada semana por encima de {{ d.jornada?.horas_max_semana }} h. Son estimaciones informativas: no reemplazan la liquidación de nómina.
+          </span>
+        </p>
+      </article>
+    </div>
+  }
+</section>

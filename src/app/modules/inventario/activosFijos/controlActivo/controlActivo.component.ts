@@ -1,9 +1,11 @@
-import { Component, OnInit, OnDestroy, HostListener, inject } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, ViewChild, inject } from '@angular/core';
 import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
+
+import { PlacaCameraComponent } from './placa-camera.component';
 
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
@@ -123,7 +125,8 @@ const TAB_LOCALIDADES = 2;
     TabViewModule,
     DropdownModule,
     AutoCompleteModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
+    PlacaCameraComponent
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './controlActivo.component.html',
@@ -133,6 +136,12 @@ export class ControlActivoComponent implements OnInit, OnDestroy {
   private readonly service = inject(ActivosFijosService);
   private readonly messages = inject(MessageService);
   private readonly confirmar = inject(ConfirmationService);
+
+  /** Cámara de OCR de placas (solo se muestra el botón en móvil/tablet). */
+  @ViewChild('placaCamera') placaCamera?: PlacaCameraComponent;
+
+  /** true en dispositivos con pantalla táctil pequeña (móvil/tablet). */
+  readonly esMovilOTablet: boolean = this.detectarMovilOTablet();
 
   /** Buscador de localizaciones con debounce (evita una petición por tecla). */
   private readonly localizacionBuscador$ = new Subject<string>();
@@ -355,6 +364,59 @@ export class ControlActivoComponent implements OnInit, OnDestroy {
         });
       }
     });
+  }
+
+  // =========================================================================
+  // CÁMARA / OCR DE PLACAS
+  // =========================================================================
+
+  /** Abre la cámara para escanear la placa del activo. */
+  escanearPlaca(): void {
+    // Al escanear siempre buscamos por placa.
+    this.campoBusqueda = 'placa';
+    this.placaCamera?.abrir();
+  }
+
+  /**
+   * Recibe el código leído por el OCR, lo pone en el buscador y dispara la
+   * consulta. El usuario puede corregirlo antes si la lectura no fue exacta.
+   */
+  onPlacaDetectada(codigo: string): void {
+    const limpio = (codigo ?? '').trim().toUpperCase();
+    if (!limpio) {
+      return;
+    }
+
+    this.campoBusqueda = 'placa';
+    this.valorBusqueda = limpio;
+
+    this.messages.add({
+      severity: 'success',
+      summary: 'Placa detectada',
+      detail: `Se leyó "${limpio}". Verifícala y ajusta si es necesario.`,
+      life: 4500
+    });
+
+    if (this.puedeBuscar) {
+      this.consultar();
+    }
+  }
+
+  /**
+   * Detección simple de móvil/tablet: ancho de pantalla reducido o soporte
+   * táctil. No usamos Angular CDK (no está instalado); basta con esto para
+   * decidir si mostrar el botón de cámara.
+   */
+  private detectarMovilOTablet(): boolean {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    const anchoPequeno = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 1024px)').matches
+      : false;
+    const tieneTactil = navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+    const uaMovil = /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent);
+    return (anchoPequeno && tieneTactil) || uaMovil;
   }
 
   seleccionar(activo: ActivoFijo): void {

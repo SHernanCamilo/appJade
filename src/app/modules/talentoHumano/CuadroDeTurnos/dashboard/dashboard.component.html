@@ -1,151 +1,211 @@
-<div class="page-container">
+﻿<div class="rep-page">
   <p-toast></p-toast>
   <p-confirmDialog></p-confirmDialog>
 
-  <!-- Header -->
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" routerLink="/talentoHumano">
-        <i class="pi pi-arrow-left"></i>
-        Volver
-      </button>
-    </div>
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="pi pi-file-export me-2"></i>
-          Reportes de Turnos
-        </h1>
-        <p class="page-subtitle-modern">Generación de reportes y gestión del cuadro de turnos</p>
+  <header class="rep-enc">
+    <a class="rep-volver" routerLink="/talentoHumano" aria-label="Volver a Talento Humano">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Volver</span>
+    </a>
+
+    <div class="rep-titulo">
+      <span class="rep-icono"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+      <div>
+        <h1>Reportes de Turnos</h1>
+        <p>Horas, recargos y cobertura de cada unidad funcional</p>
       </div>
     </div>
 
-    <!-- Tabs -->
-    <div class="tabs-nav">
-      <button class="tab-btn" [class.active]="activeTab === 'selector'" (click)="setTab('selector')">
-        <i class="pi pi-calendar me-2"></i>Selector
-      </button>
-    </div>
-  </div>
+    <button type="button" class="btn-guia" (click)="iniciarGuia()" pTooltip="Recorrido guiado de esta pantalla" tooltipPosition="bottom">
+      <i class="bi bi-question-circle" aria-hidden="true"></i><span>Guía</span>
+    </button>
+  </header>
+
+  <nav class="rep-tabs" role="tablist" aria-label="Tipo de reporte" data-tour="rep-tabs">
+    <button type="button" role="tab" [attr.aria-selected]="activeTab === 'resumen'" [class.activa]="activeTab === 'resumen'" (click)="setTab('resumen')">
+      <i class="bi bi-bar-chart-line" aria-hidden="true"></i> Resumen de horas
+    </button>
+    <button type="button" role="tab" [attr.aria-selected]="activeTab === 'matriz'" [class.activa]="activeTab === 'matriz'" (click)="setTab('matriz')">
+      <i class="pi pi-table" aria-hidden="true"></i> Matriz mensual
+    </button>
+  </nav>
 
   <div class="dashboard-content">
+    @if (activeTab === 'resumen') {
+      <app-resumen-horas></app-resumen-horas>
+    }
 
-    <!-- ===== Tab: Selector → REPORTES ===== -->
-    <ng-container *ngIf="activeTab === 'selector'">
-      <div class="section-card">
-        <div class="section-card-header">
-          <h2 class="section-card-title"><i class="pi pi-file-export me-2"></i>Generar Reporte de Turnos</h2>
+    <!-- ===== Matriz mensual (por empleado o por unidad) ===== -->
+    <ng-container *ngIf="activeTab === 'matriz'">
+      <section class="mx">
+        <div class="mx-tools">
+          <!-- Fila 1: modo tipo + modo período -->
+          <div class="mx-fila">
+            <div class="mx-modo" role="tablist" aria-label="Tipo de vista">
+              <button type="button" role="tab" [class.activa]="reportMode === 'personal' && !modoComparacion"
+                      (click)="reportMode = 'personal'; modoComparacion = false; reportData = null">
+                <i class="pi pi-user" aria-hidden="true"></i> Por empleado
+              </button>
+              <button type="button" role="tab" [class.activa]="reportMode === 'unidad' && !modoComparacion"
+                      (click)="reportMode = 'unidad'; modoComparacion = false; reportData = null">
+                <i class="pi pi-sitemap" aria-hidden="true"></i> Por unidad
+              </button>
+            </div>
+            <div class="mx-sep" aria-hidden="true"></div>
+            <div class="mx-modo mx-comparar-modo" role="tablist" aria-label="Período">
+              <button type="button" role="tab" [class.activa]="!modoComparacion"
+                      (click)="modoComparacion = false; reportData = null">
+                <i class="pi pi-calendar" aria-hidden="true"></i> Un mes
+              </button>
+              <button type="button" role="tab" [class.activa]="modoComparacion"
+                      (click)="modoComparacion = true; reportData = null">
+                <i class="pi pi-chart-line" aria-hidden="true"></i> Comparar meses
+              </button>
+            </div>
+          </div>
+
+          <!-- Fila 2: filtros comunes -->
+          <div class="mx-filtros">
+            <div class="mx-campo">
+              <label><i class="pi pi-building" aria-hidden="true"></i> Empresa / Clínica</label>
+              <p-dropdown [(ngModel)]="selectedEmpresa" [options]="empresasOptions" placeholder="Selecciona una empresa"
+                          [showClear]="true" [loading]="isLoadingEmpresas" (onChange)="onEmpresaChange()"
+                          appendTo="body" styleClass="w-100"></p-dropdown>
+            </div>
+            <div class="mx-campo">
+              <label><i class="pi pi-sitemap" aria-hidden="true"></i> Unidad funcional</label>
+              <p-dropdown [(ngModel)]="selectedUnidadFuncional" [options]="unidadesFuncionalesOptions" placeholder="Selecciona una unidad"
+                          [showClear]="true" [loading]="isLoadingUnidades" [disabled]="!selectedEmpresa"
+                          (onChange)="onUnidadFuncionalChange()" appendTo="body" styleClass="w-100"></p-dropdown>
+            </div>
+
+            <!-- Un mes: empleado (si personal) + selector de mes -->
+            <ng-container *ngIf="!modoComparacion">
+              <div class="mx-campo" *ngIf="reportMode === 'personal'">
+                <label><i class="pi pi-user" aria-hidden="true"></i> Empleado</label>
+                <p-dropdown [(ngModel)]="selectedEmpleado" [options]="empleadosOptions" placeholder="Todos"
+                            [showClear]="true" [loading]="isLoadingEmpleados" [disabled]="!selectedUnidadFuncional"
+                            [filter]="true" appendTo="body" styleClass="w-100"></p-dropdown>
+              </div>
+              <div class="mx-campo mx-campo-mes">
+                <label><i class="pi pi-calendar" aria-hidden="true"></i> Mes y año</label>
+                <p-calendar [(ngModel)]="selectedMesFecha" view="month" dateFormat="MM yy" [showIcon]="true"
+                            [readonlyInput]="true" placeholder="Selecciona mes/año" styleClass="w-100"
+                            panelStyleClass="calendar-mes-panel" (onSelect)="onMesFechaChange()"></p-calendar>
+              </div>
+            </ng-container>
+
+            <!-- Comparar meses: 3 selectores individuales + filtro empleado opcional -->
+            <ng-container *ngIf="modoComparacion">
+              <div class="mx-campo">
+                <label><i class="pi pi-user" aria-hidden="true"></i> Empleado (opcional — vacío = todos)</label>
+                <p-dropdown [(ngModel)]="empleadoComparacion" [options]="empleadosOptions" placeholder="Todos los empleados"
+                            [showClear]="true" [loading]="isLoadingEmpleados" [disabled]="!selectedUnidadFuncional"
+                            [filter]="true" appendTo="body" styleClass="w-100"></p-dropdown>
+              </div>
+              <div class="mx-meses-slots">
+                <span class="mx-slot-label"><i class="pi pi-calendar" aria-hidden="true"></i> Meses a comparar (mín. 2, máx. 3)</span>
+                <div class="mx-slots">
+                  <div class="mx-slot" [class.activo]="mesComp[0]">
+                    <span class="mx-slot-num">1</span>
+                    <p-calendar [(ngModel)]="mesComp[0]" view="month" dateFormat="MM yy" [showIcon]="true"
+                                [readonlyInput]="true" placeholder="Mes 1" appendTo="body"
+                                panelStyleClass="calendar-mes-panel" styleClass="w-100"></p-calendar>
+                  </div>
+                  <div class="mx-slot" [class.activo]="mesComp[1]">
+                    <span class="mx-slot-num">2</span>
+                    <p-calendar [(ngModel)]="mesComp[1]" view="month" dateFormat="MM yy" [showIcon]="true"
+                                [readonlyInput]="true" placeholder="Mes 2" appendTo="body"
+                                panelStyleClass="calendar-mes-panel" styleClass="w-100"></p-calendar>
+                  </div>
+                  <div class="mx-slot" [class.activo]="mesComp[2]">
+                    <span class="mx-slot-num">3 <span class="opcional">(opcional)</span></span>
+                    <p-calendar [(ngModel)]="mesComp[2]" view="month" dateFormat="MM yy" [showIcon]="true"
+                                [readonlyInput]="true" placeholder="Mes 3" appendTo="body"
+                                panelStyleClass="calendar-mes-panel" styleClass="w-100"></p-calendar>
+                  </div>
+                </div>
+                <!-- Chips de los meses seleccionados -->
+                <div class="mx-chips" *ngIf="mesComp[0] || mesComp[1] || mesComp[2]">
+                  <span *ngIf="mesComp[0]" class="mx-chip" (click)="mesComp[0] = null; reportData = null">
+                    <i class="pi pi-calendar-minus" aria-hidden="true"></i>
+                    {{ etiquetaMesComp(mesComp[0]) }} <i class="pi pi-times" aria-hidden="true"></i>
+                  </span>
+                  <span *ngIf="mesComp[1]" class="mx-chip mx-chip-2" (click)="mesComp[1] = null; reportData = null">
+                    <i class="pi pi-calendar-minus" aria-hidden="true"></i>
+                    {{ etiquetaMesComp(mesComp[1]) }} <i class="pi pi-times" aria-hidden="true"></i>
+                  </span>
+                  <span *ngIf="mesComp[2]" class="mx-chip mx-chip-3" (click)="mesComp[2] = null; reportData = null">
+                    <i class="pi pi-calendar-minus" aria-hidden="true"></i>
+                    {{ etiquetaMesComp(mesComp[2]) }} <i class="pi pi-times" aria-hidden="true"></i>
+                  </span>
+                </div>
+              </div>
+            </ng-container>
+
+            <div class="mx-acciones">
+              <button type="button" class="btn-pri" (click)="generarReporte()"
+                      [disabled]="cargandoMatriz || !selectedUnidadFuncional
+                        || (!modoComparacion && !selectedMesFecha)
+                        || (!modoComparacion && reportMode === 'personal' && !selectedEmpleado)
+                        || (modoComparacion && (!mesComp[0] || !mesComp[1]))">
+                <i class="pi pi-search" aria-hidden="true"></i>
+                {{ cargandoMatriz ? 'Generando…' : 'Generar' }}
+              </button>
+              <button type="button" class="btn-excel" (click)="exportarExcel()" [disabled]="!reportData">
+                <i class="pi pi-file-excel" aria-hidden="true"></i> Excel
+              </button>
+            </div>
+          </div>
         </div>
-        <div class="section-card-body">
 
-          <!-- Toggle modo: Personal vs Unidad Funcional -->
-          <div class="report-mode-toggle">
-            <button class="mode-btn" [class.active]="reportMode === 'personal'" (click)="reportMode = 'personal'; reportData = null">
-              <i class="pi pi-user"></i> Por Empleado
-            </button>
-            <button class="mode-btn" [class.active]="reportMode === 'unidad'" (click)="reportMode = 'unidad'; reportData = null">
-              <i class="pi pi-sitemap"></i> Por Unidad Funcional
-            </button>
+        @if (!reportData) {
+          <div class="mx-vacio">
+            <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>
+            <h3>Genera la matriz mensual</h3>
+            <p>Elige la empresa, la unidad funcional y el mes. Verás el turno de cada día y el total de horas por persona.</p>
           </div>
-
-          <div class="selector-grid">
-            <div class="selector-group">
-              <label class="selector-label">Empresa / Clínica</label>
-              <p-dropdown
-                [(ngModel)]="selectedEmpresa"
-                [options]="empresasOptions"
-                placeholder="Selecciona una empresa"
-                [showClear]="true"
-                [loading]="isLoadingEmpresas"
-                (onChange)="onEmpresaChange()"
-                appendTo="body"
-                styleClass="w-100">
-              </p-dropdown>
-            </div>
-
-            <div class="selector-group">
-              <label class="selector-label">Unidad Funcional</label>
-              <p-dropdown
-                [(ngModel)]="selectedUnidadFuncional"
-                [options]="unidadesFuncionalesOptions"
-                placeholder="Selecciona una unidad"
-                [showClear]="true"
-                [loading]="isLoadingUnidades"
-                [disabled]="!selectedEmpresa"
-                (onChange)="onUnidadFuncionalChange()"
-                appendTo="body"
-                styleClass="w-100">
-              </p-dropdown>
-            </div>
-
-            <div class="selector-group" *ngIf="reportMode === 'personal'">
-              <label class="selector-label">Empleado</label>
-              <p-dropdown
-                [(ngModel)]="selectedEmpleado"
-                [options]="empleadosOptions"
-                placeholder="Selecciona un empleado"
-                [showClear]="true"
-                [loading]="isLoadingEmpleados"
-                [disabled]="!selectedUnidadFuncional"
-                [filter]="true"
-                appendTo="body"
-                styleClass="w-100">
-              </p-dropdown>
-            </div>
-
-            <div class="selector-group">
-              <label class="selector-label">Mes y Año</label>
-              <p-calendar
-                [(ngModel)]="selectedMesFecha"
-                view="month"
-                dateFormat="MM yy"
-                [showIcon]="true"
-                [readonlyInput]="true"
-                [inline]="false"
-                placeholder="Selecciona mes/año"
-                styleClass="w-100"
-                panelStyleClass="calendar-mes-panel"
-                (onSelect)="onMesFechaChange()">
-              </p-calendar>
-            </div>
-
-            <div class="selector-actions">
-              <button pButton type="button" label="Generar Reporte" icon="pi pi-search"
-                class="p-button-primary" (click)="generarReporte()"
-                [disabled]="!selectedMesFecha || !selectedUnidadFuncional || (reportMode === 'personal' && !selectedEmpleado)">
-              </button>
-              <button pButton type="button" label="Exportar Excel" icon="pi pi-file-excel"
-                class="p-button-success" (click)="exportarExcel()"
-                [disabled]="!reportData">
-              </button>
-            </div>
-          </div>
-
-          <!-- GRILLA DE REPORTE -->
-          <div class="report-grilla" *ngIf="reportData">
-            <div class="report-grilla-header">
-              <h3>
-                <i class="pi pi-calendar"></i>
-                {{ reportData.titulo }}
-              </h3>
-              <span class="report-periodo">{{ reportData.periodo }}</span>
-            </div>
-
-            <div class="report-table-wrap">
-              <table class="report-table">
+        } @else {
+          <article class="mx-card">
+            <header class="mx-card-enc">
+              <div>
+                <h3><i class="pi pi-calendar" aria-hidden="true"></i> {{ reportData.titulo }}</h3>
+                <small>{{ reportData.filas.length }} {{ reportData.filas.length === 1 ? 'persona' : 'personas' }}</small>
+              </div>
+              <span class="mx-periodo">{{ reportData.periodo }}</span>
+            </header>
+            <div class="mx-scroll">
+              <table class="mx-tabla">
                 <thead>
-                  <tr>
-                    <th class="col-ident">Identificación</th>
-                    <th class="col-empleado">Nombre Completo</th>
-                    <th class="col-unidad">Unidad Funcional</th>
-                    <th class="col-sede">Sede</th>
-                    <th *ngFor="let d of reportData.dias" class="col-dia"
-                        [class.festivo]="d.esFestivo" [class.domingo]="d.esDomingo">
-                      <span class="dia-num">{{ d.numero }}</span>
-                      <span class="dia-letra">{{ d.letra }}</span>
-                    </th>
-                    <th class="col-total">Total h</th>
-                  </tr>
+                  @if (reportData.modoComparacion) {
+                    <tr>
+                      <th class="col-ident" rowspan="2">Identificación</th>
+                      <th class="col-empleado" rowspan="2">Nombre completo</th>
+                      <th class="col-unidad" rowspan="2">Unidad</th>
+                      <th class="col-sede" rowspan="2">Sede</th>
+                      <th *ngFor="let b of reportData.bloques" [attr.colspan]="b.dias.length" class="col-bloque">{{ b.label }}</th>
+                      <th class="col-total" rowspan="2">Total</th>
+                    </tr>
+                    <tr>
+                      <ng-container *ngFor="let b of reportData.bloques">
+                        <th *ngFor="let d of b.dias" class="col-dia" [class.festivo]="d.esFestivo" [class.domingo]="d.esDomingo">
+                          <span class="dia-num">{{ d.numero }}</span>
+                          <span class="dia-letra">{{ d.letra }}</span>
+                        </th>
+                      </ng-container>
+                    </tr>
+                  } @else {
+                    <tr>
+                      <th class="col-ident">Identificación</th>
+                      <th class="col-empleado">Nombre completo</th>
+                      <th class="col-unidad">Unidad funcional</th>
+                      <th class="col-sede">Sede</th>
+                      <th *ngFor="let d of reportData.dias" class="col-dia" [class.festivo]="d.esFestivo" [class.domingo]="d.esDomingo">
+                        <span class="dia-num">{{ d.numero }}</span>
+                        <span class="dia-letra">{{ d.letra }}</span>
+                      </th>
+                      <th class="col-total">Total h</th>
+                    </tr>
+                  }
                 </thead>
                 <tbody>
                   <tr *ngFor="let fila of reportData.filas">
@@ -153,26 +213,19 @@
                     <td class="col-empleado">{{ fila.nombre }}</td>
                     <td class="col-unidad">{{ fila.unidad || '—' }}</td>
                     <td class="col-sede">{{ fila.sede || '—' }}</td>
-                    <td *ngFor="let celda of fila.celdas" class="col-dia"
-                        [class.turno-celda]="celda.turno && !celda.esDescanso"
-                        [class.descanso-celda]="celda.esDescanso"
-                        [class.festivo]="celda.esFestivo"
-                        [style.background-color]="celda.color || ''"
-                        [pTooltip]="celda.tooltip" tooltipPosition="top">
-                      <span *ngIf="celda.codigo">{{ celda.codigo }}</span>
-                      <span *ngIf="celda.esDescanso">D</span>
+                    <td *ngFor="let celda of fila.celdas" class="col-dia celda"
+                        [class.festivo]="celda.esFestivo" [pTooltip]="celda.tooltip" tooltipPosition="top">
+                      <span *ngIf="celda.codigo" class="chip" [style.background-color]="celda.color || null">{{ celda.codigo }}</span>
+                      <span *ngIf="celda.esDescanso" class="chip descanso">D</span>
                     </td>
                     <td class="col-total">{{ fila.totalHoras }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-          </div>
-
-        </div>
-      </div>
+          </article>
+        }
+      </section>
     </ng-container>
-
   </div>
-
 </div>

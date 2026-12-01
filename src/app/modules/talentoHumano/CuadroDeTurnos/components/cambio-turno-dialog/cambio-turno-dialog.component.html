@@ -1,0 +1,78 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="abrirCambio($event)"
+  header="Cambio de turno"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '30rem' }">
+
+  <div class="cambio-form">
+    <div class="cambio-resumen">
+      <i class="pi pi-calendar"></i>
+      <div>
+        <strong>{{ origen()?.nombre }}</strong>
+        <small>
+          @if (fecha()) { {{ fecha() + 'T00:00:00' | date: "EEEE d 'de' MMMM" }} }
+        </small>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label>Tipo de cambio</label>
+      <p-selectButton
+        [options]="tipos"
+        [ngModel]="tipo()"
+        (ngModelChange)="tipo.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        ariaLabelledBy="Tipo de cambio">
+        <ng-template let-item pTemplate>
+          <i [class]="item.icono"></i>
+          <span class="ms-1">{{ item.label }}</span>
+        </ng-template>
+      </p-selectButton>
+      <small class="ayuda">{{ explicacion() }}</small>
+    </div>
+
+    <div class="campo">
+      <label for="cambio-destino">{{ tipo() === 'intercambio' ? 'Intercambia con' : 'Lo cubre' }}</label>
+      <p-dropdown
+        inputId="cambio-destino"
+        [options]="destinos()"
+        [ngModel]="idDestino()"
+        (ngModelChange)="idDestino.set($event)"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Selecciona una persona"
+        [filter]="true"
+        appendTo="body"
+        [style]="{ width: '100%' }" />
+    </div>
+
+    <div class="campo">
+      <label for="cambio-motivo">Motivo</label>
+      <textarea
+        id="cambio-motivo"
+        pInputTextarea
+        rows="3"
+        maxlength="255"
+        placeholder="Ej.: cita médica, calamidad doméstica, acuerdo entre compañeros"
+        [ngModel]="motivo()"
+        (ngModelChange)="motivo.set($event)"></textarea>
+      <small class="ayuda">Queda registrado en el historial junto con tu usuario.</small>
+    </div>
+
+    @if (error()) {
+      <div class="cambio-error" role="alert">
+        <i class="pi pi-exclamation-triangle"></i>
+        <span>{{ error() }}</span>
+      </div>
+    }
+  </div>
+
+  <ng-template pTemplate="footer">
+    <p-button label="Cancelar" [text]="true" (onClick)="visible.set(false)" />
+    <p-button label="Registrar cambio" icon="pi pi-check" [loading]="guardando()" [disabled]="!puedeGuardar()" (onClick)="guardar()" />
+  </ng-template>
+</p-dialog>

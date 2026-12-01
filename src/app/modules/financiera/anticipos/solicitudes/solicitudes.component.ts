@@ -333,7 +333,7 @@ export class SolicitudesAnticiposComponent implements OnInit, OnDestroy {
       if (!this.formularioViaje.motivo?.trim()) { this.toast('warn', 'Debe ingresar el motivo del viaje'); return; }
       this.crearSolicitudViaje();
     } else {
-      this.toast('info', 'Funcionalidad de otros conceptos en desarrollo');
+      this.toast('info', 'Otros conceptos estará disponible próximamente');
     }
   }
 

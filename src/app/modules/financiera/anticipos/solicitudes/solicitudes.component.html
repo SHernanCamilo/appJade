@@ -132,8 +132,11 @@
           <button class="btn-motivo" [class.active]="motivoSeleccionado === 'viaje'" (click)="seleccionarMotivo('viaje')">
             <i class="pi pi-map-marker me-2"></i>Viaje
           </button>
-          <button class="btn-motivo" [class.active]="motivoSeleccionado === 'otros'" (click)="seleccionarMotivo('otros')">
+          <button class="btn-motivo btn-motivo-disabled" disabled
+            pTooltip="Otros conceptos estará disponible próximamente. Actualmente los anticipos gestionan únicamente solicitudes de viaje."
+            tooltipPosition="top" tooltipZIndex="10000">
             <i class="pi pi-list me-2"></i>Otros Conceptos
+            <span class="badge-proximamente">Próximamente</span>
           </button>
         </div>
       </div>

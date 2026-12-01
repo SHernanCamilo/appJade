@@ -249,6 +249,16 @@ textarea.ti-input {
   background: #e5e7eb;
 }
 
+.ti-btn--camara {
+  background: #0ea5e9;
+  color: #fff;
+  border-color: #0ea5e9;
+}
+
+.ti-btn--camara:hover:not(:disabled) {
+  background: #0284c7;
+}
+
 .ti-btn--danger {
   background: #dc2626;
   color: #fff;

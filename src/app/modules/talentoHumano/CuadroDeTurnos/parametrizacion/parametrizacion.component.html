@@ -1,167 +1,242 @@
-<div class="page-container">
-  <p-toast></p-toast>
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
 
-  <!-- Header -->
-  <div class="page-header">
-    <button class="btn-back" routerLink="/talentoHumano/turnos/dashboard">
-      <i class="pi pi-arrow-left"></i> Volver
-    </button>
-    <div class="header-content">
-      <h1><i class="pi pi-cog"></i> Parametrización de Turnos</h1>
-      <p>Configura recargos, franjas horarias y jornada máxima laboral</p>
+<div class="param">
+  @if (idEmpresa == null) {
+    <div class="estado-vacio">
+      <i class="bi bi-building" aria-hidden="true"></i>
+      <h3>Selecciona una empresa</h3>
+      <p>Los parámetros de jornada se configuran por empresa.</p>
     </div>
-  </div>
-
-  <!-- ═══════════ SECCIÓN: PARÁMETROS DE JORNADA ═══════════ -->
-  <div class="section-card">
-    <div class="section-header">
-      <div class="section-title">
-        <i class="pi pi-clock"></i>
-        <span>Parámetros de Jornada</span>
-      </div>
-      <button pButton type="button" label="Nueva vigencia" icon="pi pi-plus"
-        class="p-button-sm p-button-outlined" [disabled]="idEmpresa == null"
-        (click)="abrirJornadaDialog()"></button>
+  } @else if (isLoading) {
+    <div class="param-grid" aria-busy="true">
+      <div class="card sk-card"><span class="sk sk-titulo"></span><div class="sk-tiles"><span class="sk sk-tile"></span><span class="sk sk-tile"></span><span class="sk sk-tile"></span></div><span class="sk sk-barra"></span></div>
+      <div class="card sk-card"><span class="sk sk-titulo"></span><span class="sk sk-barra"></span><span class="sk sk-barra"></span></div>
     </div>
+  } @else {
+    <div class="param-grid">
 
-    <!-- Skeleton de carga -->
-    <div *ngIf="isLoading" class="skeleton-card">
-      <div class="skeleton-line skeleton-badge"></div>
-      <div class="skeleton-grid">
-        <div class="skeleton-item" *ngFor="let i of [1,2,3,4,5,6]">
-          <div class="skeleton-line skeleton-label"></div>
-          <div class="skeleton-line skeleton-value"></div>
-        </div>
-      </div>
-    </div>
+      <!-- ═════════ Jornada ═════════ -->
+      @if (parametroVigente; as p) {
+        <section class="card" data-tour="param-vigente">
+          <header class="card-cab">
+            <div class="card-titulo">
+              <span class="card-icono"><i class="bi bi-clock-history" aria-hidden="true"></i></span>
+              <div>
+                <h3>Jornada vigente</h3>
+                <small>
+                  Rige desde {{ p.vigente_desde | date:'dd/MM/yyyy' }}@if (p.vigente_hasta) { hasta {{ p.vigente_hasta | date:'dd/MM/yyyy' }} }
+                </small>
+              </div>
+            </div>
+            <div class="card-acciones">
+              <button type="button" class="btn-sec" (click)="abrirJornadaDialog(p)"><i class="pi pi-pencil" aria-hidden="true"></i> Editar</button>
+              <button type="button" class="btn-pri" data-tour="param-nueva" (click)="abrirJornadaDialog()"><i class="pi pi-plus" aria-hidden="true"></i> Nueva vigencia</button>
+            </div>
+          </header>
 
-    <!-- Mensaje si la empresa no tiene parametros aun -->
-    <div *ngIf="!isLoading && !parametroVigente && idEmpresa != null" class="sin-parametros">
-      <i class="pi pi-info-circle"></i>
-      <span>Esta empresa aún no tiene parámetros de jornada. Crea una nueva vigencia.</span>
-    </div>
-
-    <!-- Vigente actual (card destacado) -->
-    <div *ngIf="!isLoading && parametroVigente" class="vigente-card">
-      <div class="vigente-badge">Vigente actual</div>
-      <div class="vigente-grid">
-        <div class="vigente-item">
-          <span class="vigente-label">Jornada máx. diaria</span>
-          <span class="vigente-value">{{ parametroVigente.horas_max_dia }}h</span>
-        </div>
-        <div class="vigente-item">
-          <span class="vigente-label">Jornada máx. semanal</span>
-          <span class="vigente-value">{{ parametroVigente.horas_max_semana }}h</span>
-        </div>
-        <div class="vigente-item">
-          <span class="vigente-label">Jornada máx. mensual</span>
-          <span class="vigente-value">{{ parametroVigente.horas_max_mes || '—' }}h</span>
-        </div>
-        <div class="vigente-item">
-          <span class="vigente-label">Diurna</span>
-          <span class="vigente-value">{{ parametroVigente.jornada_diurna_inicio }} - {{ parametroVigente.jornada_diurna_fin }}</span>
-        </div>
-        <div class="vigente-item">
-          <span class="vigente-label">Nocturna</span>
-          <span class="vigente-value">{{ parametroVigente.jornada_nocturna_inicio }} - {{ parametroVigente.jornada_nocturna_fin }}</span>
-        </div>
-        <div class="vigente-item">
-          <span class="vigente-label">Desde</span>
-          <span class="vigente-value">{{ parametroVigente.vigente_desde }}</span>
-        </div>
-      </div>
-      <div *ngIf="parametroVigente.observacion" class="vigente-obs">
-        <i class="pi pi-info-circle"></i> {{ parametroVigente.observacion }}
-      </div>
-      <div class="vigente-acciones">
-        <button pButton icon="pi pi-pencil" class="p-button-rounded p-button-text p-button-sm" 
-                pTooltip="Editar" tooltipPosition="top" (click)="abrirJornadaDialog(parametroVigente)"></button>
-        <button pButton icon="pi pi-trash" class="p-button-rounded p-button-text p-button-danger p-button-sm" 
-                pTooltip="Eliminar" tooltipPosition="top" (click)="eliminarJornada(parametroVigente)"></button>
-      </div>
-    </div>
-
-    <!-- Historial -->
-    <div *ngIf="parametrosJornada.length > 1" class="historial-section">
-      <h4>Historial de vigencias</h4>
-      <div class="historial-list">
-        <div *ngFor="let p of parametrosJornada" class="historial-item"
-             [class.vigente]="!p.vigente_hasta && p.activo">
-          <div class="historial-periodo">
-            {{ p.vigente_desde | date:'dd/MM/yyyy' }}
-            <span *ngIf="p.vigente_hasta"> → {{ p.vigente_hasta | date:'dd/MM/yyyy' }}</span>
-            <span *ngIf="!p.vigente_hasta" class="tag-vigente">actual</span>
+          <div class="grupo">
+            <h4>Jornada máxima</h4>
+            <p class="ayuda-h">Al asignar un turno, el cuadro avisa o bloquea el que supere estos límites.</p>
+            <div class="tiles">
+              <div class="tile"><span class="tile-et">Por día</span><span class="tile-val">{{ p.horas_max_dia | number:'1.0-2' }}<small>h</small></span></div>
+              <div class="tile"><span class="tile-et">Por semana</span><span class="tile-val">{{ p.horas_max_semana | number:'1.0-2' }}<small>h</small></span></div>
+              <div class="tile"><span class="tile-et">Por mes</span><span class="tile-val">{{ (p.horas_max_mes | number:'1.0-2') || '—' }}<small>h</small></span></div>
+            </div>
           </div>
-          <div class="historial-data">
-            {{ p.horas_max_semana }}h/sem | {{ p.jornada_nocturna_inicio }}-{{ p.jornada_nocturna_fin }}
-          </div>
-          <div class="historial-acciones">
-            <button pButton icon="pi pi-pencil" class="p-button-rounded p-button-text p-button-sm" 
-                    pTooltip="Editar" tooltipPosition="top" (click)="abrirJornadaDialog(p)"></button>
-            <button pButton icon="pi pi-trash" class="p-button-rounded p-button-text p-button-danger p-button-sm" 
-                    pTooltip="Eliminar" tooltipPosition="top" (click)="eliminarJornada(p)"></button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
-  <!-- ═══════════ DIALOG: PARÁMETRO JORNADA ═══════════ -->
-  <p-dialog [(visible)]="showJornadaDialog" [modal]="true" [style]="{width: '550px'}"
-            [header]="editandoJornada ? 'Editar Parámetro' : 'Nueva Vigencia de Jornada'">
-    <div class="form-grid">
-      <div class="form-row form-row-3">
-        <div class="form-field">
-          <label>Máx. día *</label>
-          <div class="input-with-suffix">
-            <input type="number" [(ngModel)]="jornadaForm.horas_max_dia" min="1" max="24" class="form-input">
-            <span class="input-suffix">h</span>
+          <div class="grupo" data-tour="param-franja">
+            <h4>Franja del día</h4>
+            <p class="ayuda-h">Las horas de un turno dentro de la franja nocturna se cuentan como nocturnas.</p>
+            <div class="franja" role="img" aria-label="Franja diurna y nocturna del día">
+              @for (t of tramosDia; track $index) {
+                <span class="tramo" [class.noche]="t.tipo === 'nocturna'" [style.left.%]="t.inicio" [style.width.%]="t.ancho" [attr.title]="(t.tipo === 'nocturna' ? 'Nocturna ' : 'Diurna ') + t.etiqueta">
+                  @if (t.ancho > 12) {
+                    <i class="bi" [class.bi-moon-stars-fill]="t.tipo === 'nocturna'" [class.bi-sun-fill]="t.tipo === 'diurna'" aria-hidden="true"></i>
+                  }
+                </span>
+              }
+            </div>
+            <div class="franja-marcas">
+              @for (h of marcasHora; track h) { <span [style.left.%]="h / 24 * 100">{{ h === 24 ? '24' : (h < 10 ? '0' + h : h) }}</span> }
+            </div>
+            <div class="franja-leyenda">
+              <span><i class="bi bi-sun-fill ic-sol"></i> Diurna <strong>{{ p.jornada_diurna_inicio | slice:0:5 }} – {{ p.jornada_diurna_fin | slice:0:5 }}</strong></span>
+              <span><i class="bi bi-moon-stars-fill ic-luna"></i> Nocturna <strong>{{ p.jornada_nocturna_inicio | slice:0:5 }} – {{ p.jornada_nocturna_fin | slice:0:5 }}</strong></span>
+            </div>
           </div>
-        </div>
-        <div class="form-field">
-          <label>Máx. semana *</label>
-          <div class="input-with-suffix">
-            <input type="number" [(ngModel)]="jornadaForm.horas_max_semana" min="1" max="168" class="form-input">
-            <span class="input-suffix">h</span>
+
+          <div class="grupo" data-tour="param-extras">
+            <h4>Horas extra y descansos</h4>
+            <div class="tiles tiles-4">
+              <div class="tile"><span class="tile-et">Extras por día</span><span class="tile-val">{{ (p.horas_extra_max_dia ?? 2) | number:'1.0-2' }}<small>h</small></span></div>
+              <div class="tile"><span class="tile-et">Extras por semana</span><span class="tile-val">{{ (p.horas_extra_max_semana ?? 12) | number:'1.0-2' }}<small>h</small></span></div>
+              <div class="tile"><span class="tile-et">Descanso entre turnos</span>
+                <span class="tile-val">@if (p.descanso_min_entre_turnos_horas) { {{ p.descanso_min_entre_turnos_horas | number:'1.0-2' }}<small>h</small> } @else { <small class="no-valida">No se valida</small> }</span>
+              </div>
+              <div class="tile"><span class="tile-et">Descanso semanal</span><span class="tile-val">{{ p.dias_descanso_min_semana ?? 1 }}<small>día(s)</small></span></div>
+            </div>
           </div>
-        </div>
-        <div class="form-field">
-          <label>Máx. mes</label>
-          <div class="input-with-suffix">
-            <input type="number" [(ngModel)]="jornadaForm.horas_max_mes" class="form-input">
-            <span class="input-suffix">h</span>
+
+          @if (p.observacion) {
+            <p class="nota"><i class="pi pi-info-circle" aria-hidden="true"></i> {{ p.observacion }}</p>
+          }
+        </section>
+      } @else {
+        <section class="card vacio-card" data-tour="param-vigente">
+          <span class="vacio-icono"><i class="bi bi-sliders" aria-hidden="true"></i></span>
+          <h3>Esta empresa aún no tiene parámetros de jornada</h3>
+          <p>Define la jornada máxima, la franja nocturna y los descansos. Con ellos el cuadro valida cada turno y clasifica las horas.</p>
+          <div class="vacio-acciones">
+            <button type="button" class="btn-pri" data-tour="param-nueva" (click)="abrirJornadaDialog()"><i class="pi pi-plus" aria-hidden="true"></i> Configurar jornada</button>
           </div>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-field">
-          <label>Diurna inicio</label>
-          <input type="time" [(ngModel)]="jornadaForm.jornada_diurna_inicio" class="form-input">
-        </div>
-        <div class="form-field">
-          <label>Diurna fin</label>
-          <input type="time" [(ngModel)]="jornadaForm.jornada_diurna_fin" class="form-input">
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="form-field">
-          <label>Nocturna inicio</label>
-          <input type="time" [(ngModel)]="jornadaForm.jornada_nocturna_inicio" class="form-input">
-        </div>
-        <div class="form-field">
-          <label>Nocturna fin</label>
-          <input type="time" [(ngModel)]="jornadaForm.jornada_nocturna_fin" class="form-input">
-        </div>
-      </div>
-      <div class="form-field">
-        <label>Observación</label>
-        <input type="text" [(ngModel)]="jornadaForm.observacion" placeholder="Ej: Ley 2101/2021" class="form-input">
-      </div>
+        </section>
+      }
+
+      <!-- ═════════ Recargos — temporalmente oculto ═════════ -->
+      <!-- La sección de recargos se reactivará cuando se defina el modelo de liquidación.
+           Los datos se conservan en BD y el servicio sigue disponible. -->
+      <!--
+      <section class="card" data-tour="param-recargos">
+        <header class="card-cab">
+          <div class="card-titulo">
+            <span class="card-icono acento"><i class="bi bi-percent" aria-hidden="true"></i></span>
+            <div>
+              <h3>Recargos</h3>
+              <small>Porcentajes sobre la hora ordinaria</small>
+            </div>
+          </div>
+          <div class="card-acciones">
+            <button type="button" class="btn-pri" (click)="abrirRecargoDialog()"><i class="pi pi-plus" aria-hidden="true"></i> Nuevo recargo</button>
+          </div>
+        </header>
+
+        <p class="ayuda-h sin-margen">Hoy se usan en <strong>Reportes</strong> para estimar las horas con recargo de cada persona. No afectan la validación del cuadro.</p>
+
+        @if (!tiposRecargo.length) {
+          <p class="vacio-linea"><i class="pi pi-info-circle" aria-hidden="true"></i> Aún no hay recargos. Agrega el primero con «Nuevo recargo».</p>
+        } @else {
+          <div class="recargos">
+            @for (r of tiposRecargo; track r.id) {
+              <article class="recargo" [class.inactivo]="!r.activo">
+                <div class="recargo-pct">{{ r.porcentaje | number:'1.0-2' }}<small>%</small></div>
+                <div class="recargo-info">
+                  <span class="recargo-nombre">{{ r.nombre }}</span>
+                  <span class="recargo-tags">
+                    <span class="chip">{{ r.codigo }}</span>
+                    @if (r.es_hora_extra) { <span class="chip chip-extra">Hora extra</span> }
+                    @if (r.aplica_dominical_festivo) { <span class="chip chip-fest">Dominical / festivo</span> }
+                    @if (!r.activo) { <span class="chip chip-off">Inactivo</span> }
+                  </span>
+                </div>
+                <div class="recargo-acc">
+                  <button type="button" class="btn-ico" aria-label="Editar recargo" pTooltip="Editar" (click)="abrirRecargoDialog(r)"><i class="pi pi-pencil"></i></button>
+                  @if (r.activo) {
+                    <button type="button" class="btn-ico peligro" aria-label="Desactivar recargo" pTooltip="Desactivar" (click)="desactivarRecargo(r)"><i class="pi pi-ban"></i></button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+      -->
     </div>
-    <ng-template pTemplate="footer">
-      <button pButton label="Cancelar" icon="pi pi-times" class="p-button-text" (click)="showJornadaDialog=false"></button>
-      <button pButton [label]="editandoJornada ? 'Actualizar' : 'Crear'" icon="pi pi-check"
-              [loading]="isSaving" (click)="guardarJornada()"></button>
-    </ng-template>
-  </p-dialog>
+  }
 </div>
+
+<!-- ═════════ Diálogo: vigencia de jornada ═════════ -->
+<p-dialog [(visible)]="showJornadaDialog" [modal]="true" [draggable]="false" [style]="{ width: '46rem', maxWidth: '96vw' }"
+          [header]="editandoJornada ? 'Editar vigencia' : 'Nueva vigencia de jornada'">
+  <div class="form">
+    <!-- ── Perfil de jornada (informativo) ── -->
+    <div class="form-perfil">
+      <label class="campo">
+        <span><i class="pi pi-users" aria-hidden="true"></i> Perfil de jornada <span class="badge-info">Informativo</span></span>
+        <p-dropdown [(ngModel)]="jornadaForm.id_perfil_jornada" [options]="perfilesOptions" optionLabel="label" optionValue="value" placeholder="Selecciona un perfil (opcional)" [showClear]="true" appendTo="body" (onChange)="aplicarPerfilDefaults($event.value)" styleClass="w-100"></p-dropdown>
+      </label>
+      <p class="ayuda">Al elegir un perfil los campos de horas se rellenan con sus valores de referencia. Puedes ajustarlos antes de guardar.</p>
+    </div>
+    <section class="form-sec">
+      <h4><i class="bi bi-calendar-check"></i> Desde cuándo rige</h4>
+      <div class="form-fila">
+        <label class="campo"><span>Vigente desde *</span><input type="date" [(ngModel)]="jornadaForm.vigente_desde" class="input"></label>
+        <label class="campo"><span>Hasta (opcional)</span><input type="date" [(ngModel)]="jornadaForm.vigente_hasta" class="input"></label>
+      </div>
+      <p class="ayuda">Al crear una vigencia nueva, la anterior se cierra el día previo. Cada turno se calcula con la vigencia de su fecha.</p>
+    </section>
+
+    <section class="form-sec">
+      <h4><i class="bi bi-hourglass-split"></i> Jornada máxima</h4>
+      <div class="form-fila f3">
+        <label class="campo"><span>Por día (h) *</span><input type="number" [(ngModel)]="jornadaForm.horas_max_dia" min="1" max="24" class="input"></label>
+        <label class="campo"><span>Por semana (h) *</span><input type="number" [(ngModel)]="jornadaForm.horas_max_semana" min="1" max="168" class="input"></label>
+        <label class="campo"><span>Por mes (h)</span><input type="number" [(ngModel)]="jornadaForm.horas_max_mes" class="input" placeholder="Automático"></label>
+      </div>
+    </section>
+
+    <section class="form-sec">
+      <h4><i class="bi bi-sun"></i> Franja del día</h4>
+      <div class="form-fila f4">
+        <label class="campo"><span>Diurna inicia</span><input type="time" [(ngModel)]="jornadaForm.jornada_diurna_inicio" class="input"></label>
+        <label class="campo"><span>Diurna termina</span><input type="time" [(ngModel)]="jornadaForm.jornada_diurna_fin" class="input"></label>
+        <label class="campo"><span>Nocturna inicia</span><input type="time" [(ngModel)]="jornadaForm.jornada_nocturna_inicio" class="input"></label>
+        <label class="campo"><span>Nocturna termina</span><input type="time" [(ngModel)]="jornadaForm.jornada_nocturna_fin" class="input"></label>
+      </div>
+      <div class="franja franja-mini" aria-hidden="true">
+        @for (t of tramosFormulario; track $index) {
+          <span class="tramo" [class.noche]="t.tipo === 'nocturna'" [style.left.%]="t.inicio" [style.width.%]="t.ancho"></span>
+        }
+      </div>
+    </section>
+
+    <section class="form-sec">
+      <h4><i class="bi bi-plus-circle"></i> Horas extra y descansos</h4>
+      <div class="form-fila f4">
+        <label class="campo"><span>Extras por día (h)</span><input type="number" [(ngModel)]="jornadaForm.horas_extra_max_dia" min="0" max="12" class="input"></label>
+        <label class="campo"><span>Extras por semana (h)</span><input type="number" [(ngModel)]="jornadaForm.horas_extra_max_semana" min="0" max="60" class="input"></label>
+        <label class="campo"><span>Descanso entre turnos (h)</span><input type="number" [(ngModel)]="jornadaForm.descanso_min_entre_turnos_horas" min="0" max="24" step="0.5" class="input" placeholder="Vacío = no validar"></label>
+        <label class="campo"><span>Descanso semanal (días)</span><input type="number" [(ngModel)]="jornadaForm.dias_descanso_min_semana" min="0" max="6" class="input"></label>
+      </div>
+    </section>
+
+    <label class="campo"><span>Observación</span><input type="text" [(ngModel)]="jornadaForm.observacion" placeholder="Ej.: Ley 2101 de 2021 y Ley 2466 de 2025" class="input"></label>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <button type="button" class="btn-sec" (click)="showJornadaDialog = false">Cancelar</button>
+    <button type="button" class="btn-pri" [disabled]="isSaving" (click)="guardarJornada()">
+      <i [class]="isSaving ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+      {{ editandoJornada ? 'Actualizar' : 'Crear vigencia' }}
+    </button>
+  </ng-template>
+</p-dialog>
+
+<!-- ═════════ Diálogo: recargo ═════════ -->
+<p-dialog [(visible)]="showRecargoDialog" [modal]="true" [draggable]="false" [style]="{ width: '32rem', maxWidth: '96vw' }"
+          [header]="editandoRecargo ? 'Editar recargo' : 'Nuevo recargo'">
+  <div class="form">
+    <div class="form-fila f2-1">
+      <label class="campo"><span>Nombre *</span><input type="text" [(ngModel)]="recargoForm.nombre" class="input" maxlength="100"></label>
+      <label class="campo"><span>Código *</span><input type="text" [(ngModel)]="recargoForm.codigo" class="input" maxlength="10"></label>
+    </div>
+    <div class="form-fila">
+      <label class="campo"><span>Porcentaje (%) *</span><input type="number" [(ngModel)]="recargoForm.porcentaje" min="0" max="999" step="0.5" class="input"></label>
+      <div class="campo"><span>&nbsp;</span>
+        <label class="check"><p-checkbox [(ngModel)]="recargoForm.activo" [binary]="true" inputId="rec-activo"></p-checkbox> Activo</label>
+      </div>
+    </div>
+    <div class="form-fila">
+      <label class="check"><p-checkbox [(ngModel)]="recargoForm.es_hora_extra" [binary]="true" inputId="rec-extra"></p-checkbox> Es hora extra</label>
+      <label class="check"><p-checkbox [(ngModel)]="recargoForm.aplica_dominical_festivo" [binary]="true" inputId="rec-fest"></p-checkbox> Aplica a dominicales y festivos</label>
+    </div>
+    <p class="ayuda">Los reportes buscan el código <strong>RNO</strong> (recargo nocturno) y <strong>DOM</strong> (dominical y festivo). Si no existen, usan los porcentajes legales.</p>
+  </div>
+  <ng-template pTemplate="footer">
+    <button type="button" class="btn-sec" (click)="showRecargoDialog = false">Cancelar</button>
+    <button type="button" class="btn-pri" [disabled]="isSaving" (click)="guardarRecargo()">
+      <i [class]="isSaving ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+      {{ editandoRecargo ? 'Actualizar' : 'Crear' }}
+    </button>
+  </ng-template>
+</p-dialog>

@@ -12,6 +12,8 @@ export interface Empleado {
   id: number;
   id_empresa: number;
   id_cargo: number | null;
+  id_perfil_jornada?: number | null;
+  perfil_jornada?: PerfilJornadaOpcion | null;
   numero_identificacion: string;
   nombre: string;
   email?: string | null;
@@ -45,6 +47,14 @@ export interface Empleado {
     id_cargo: number;
     nombre_cargo: string;
   };
+}
+
+export interface PerfilJornadaOpcion {
+  id: number;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  icono?: string;
 }
 
 export interface CargoOpcion {
@@ -330,6 +340,12 @@ export class PersonaService {
   cargos(): Observable<CargoOpcion[]> {
     return this.http.get<any>(`${this.empleadosUrl}/cargos`).pipe(
       map((response) => (Array.isArray(response?.data) ? response.data : []) as CargoOpcion[])
+    );
+  }
+
+  perfilesJornada(): Observable<PerfilJornadaOpcion[]> {
+    return this.http.get<any>(`${this.empleadosUrl}/cargos`).pipe(
+      map((response) => (Array.isArray(response?.perfiles) ? response.perfiles : []) as PerfilJornadaOpcion[])
     );
   }
 }

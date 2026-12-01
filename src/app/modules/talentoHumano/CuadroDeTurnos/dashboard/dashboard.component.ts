@@ -25,6 +25,9 @@ import { CalculoHorasService } from '../services/calculo-horas.service';
 import { UnidadFuncionalService } from '../../../organizacion/empresa/services/unidad-funcional.service';
 import { ContextoService } from '../../../../core/services/contexto.service';
 import { environment } from '../../../../environments/environment';
+import { TourService } from '../../../../core/services/tour.service';
+import { ResumenHorasComponent } from '../reportes/resumen-horas/resumen-horas.component';
+import { GUIA_REPORTES, pasosReportes } from '../tours/cuadro-turnos.tours';
 
 @Component({
   selector: 'app-dashboard-cuadro-turnos',
@@ -44,7 +47,8 @@ import { environment } from '../../../../environments/environment';
     DropdownModule,
     CalendarModule,
     TextareaModule,
-    SkeletonModule
+    SkeletonModule,
+    ResumenHorasComponent
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './dashboard.component.html',
@@ -52,7 +56,7 @@ import { environment } from '../../../../environments/environment';
 })
 export class DashboardCuadroDeTurnosComponent implements OnInit {
 
-  activeTab: 'selector' | 'gestionar' | 'configuracion' = 'selector';
+  activeTab: 'resumen' | 'matriz' = 'resumen';
 
   // Empresas
   empresas: any[] = [];
@@ -77,6 +81,13 @@ export class DashboardCuadroDeTurnosComponent implements OnInit {
   selectedEmpleado: number | null = null;
   isLoadingEmpleados = false;
 
+  // Comparar múltiples meses — 3 slots individuales
+  mesesSeleccionados: Date[] = [];      // legacy (mantener para multi-select fallback)
+  mesComp: [Date | null, Date | null, Date | null] = [null, null, null];
+  modoComparacion = false;
+  cargandoMatriz = false;
+  empleadoComparacion: number | null = null;  // null = todos; id = solo ese empleado
+
   // Gestionar
   cuadros: Cuadro[] = [];
   isLoadingCuadros = false;
@@ -89,8 +100,14 @@ export class DashboardCuadroDeTurnosComponent implements OnInit {
     private unidadFuncionalService: UnidadFuncionalService,
     private contextoService: ContextoService,
     private http: HttpClient,
-    private router: Router
+    private router: Router,
+    private tour: TourService
   ) {}
+
+  /** Recorrido guiado de la pantalla (Driver.js). */
+  iniciarGuia(): void {
+    this.tour.iniciar(pasosReportes(this.activeTab), { id: GUIA_REPORTES });
+  }
 
   ngOnInit(): void {
     this.loadEmpresas();
@@ -259,7 +276,14 @@ export class DashboardCuadroDeTurnosComponent implements OnInit {
     return map[estado] ?? 'info';
   }
 
-  setTab(tab: 'selector' | 'gestionar' | 'configuracion'): void {
+  private readonly MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  /** Etiqueta legible de un mes para los chips de comparación. */
+  etiquetaMesComp(d: Date | null): string {
+    if (!d) return '';
+    return `${this.MESES_ES[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  setTab(tab: 'resumen' | 'matriz'): void {
     this.activeTab = tab;
   }
 
@@ -278,11 +302,17 @@ export class DashboardCuadroDeTurnosComponent implements OnInit {
   reportData: any = null;
 
   generarReporte(): void {
-    if (!this.selectedMes || !this.selectedUnidadFuncional) return;
-    const mes = this.selectedMes.mes || (this.selectedMesFecha ? this.selectedMesFecha.getMonth() + 1 : null);
-    const year = this.selectedMes.anio || this.selectedMes.year || (this.selectedMesFecha ? this.selectedMesFecha.getFullYear() : null);
-    if (!mes || !year) return;
-
+    if (!this.selectedUnidadFuncional) return;
+    if (this.modoComparacion) {
+      const activos = this.mesComp.filter((d): d is Date => d !== null);
+      if (activos.length < 2) return;
+      this.mesesSeleccionados = activos;
+      this.generarReporteMultiMes();
+      return;
+    }
+    if (!this.selectedMesFecha) return;
+    const mes = this.selectedMesFecha.getMonth() + 1;
+    const year = this.selectedMesFecha.getFullYear();
     if (this.reportMode === 'personal') {
       if (!this.selectedEmpleado) return;
       this.generarReportePersonal(this.selectedEmpleado, year, mes);
@@ -454,6 +484,113 @@ export class DashboardCuadroDeTurnosComponent implements OnInit {
     return Math.floor((dia - 1 + offsetLunes) / 7) + 1;
   }
 
+
+  /** Genera una matriz con columnas de varios meses side by side. */
+  private generarReporteMultiMes(): void {
+    if (!this.selectedUnidadFuncional || !this.mesesSeleccionados.length) return;
+    this.cargandoMatriz = true;
+    this.reportData = null;
+    const periodos = this.mesesSeleccionados.map(d => ({ mes: d.getMonth() + 1, anio: d.getFullYear() }));
+    const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+    this.http.get<any>(`${environment.URL_SERVICIOS}/turnos/unidades-funcionales/${this.selectedUnidadFuncional}/empleados`).subscribe({
+      next: r => {
+        let empleadosUnidad: any[] = r.data || [];
+        // Filtrar por empleado si se eligió uno
+        if (this.empleadoComparacion !== null) {
+          empleadosUnidad = empleadosUnidad.filter((e: any) => e.id === this.empleadoComparacion);
+        }
+        if (!empleadosUnidad.length) {
+          this.messageService.add({ severity: 'info', summary: 'Sin empleados', detail: 'La unidad no tiene personal' });
+          this.cargandoMatriz = false; return;
+        }
+        // Para cada empleado × cada período
+        let pendientes = empleadosUnidad.length * periodos.length;
+        const filaMap = new Map<number, { emp: any; turnosPorPeriodo: Map<string, any[]> }>();
+        empleadosUnidad.forEach(emp => filaMap.set(emp.id, { emp, turnosPorPeriodo: new Map() }));
+
+        empleadosUnidad.forEach(emp => {
+          periodos.forEach(p => {
+            this.calculoService.getCuadroMesEmpleado(emp.id, p.anio, p.mes).subscribe({
+              next: data => {
+                filaMap.get(emp.id)!.turnosPorPeriodo.set(`${p.anio}-${p.mes}`, data.turnos || []);
+                if (--pendientes === 0) this.ensamblarMultiMes(filaMap, periodos, MESES);
+              },
+              error: () => {
+                filaMap.get(emp.id)!.turnosPorPeriodo.set(`${p.anio}-${p.mes}`, []);
+                if (--pendientes === 0) this.ensamblarMultiMes(filaMap, periodos, MESES);
+              }
+            });
+          });
+        });
+      },
+      error: () => { this.cargandoMatriz = false; this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar empleados' }); }
+    });
+  }
+
+  private ensamblarMultiMes(
+    filaMap: Map<number, { emp: any; turnosPorPeriodo: Map<string, any[]> }>,
+    periodos: { mes: number; anio: number }[],
+    MESES: string[]
+  ): void {
+    const unidad = this.unidadesFuncionales.find(u => u.id === this.selectedUnidadFuncional);
+    // Columnas: por cada período, los días de ese mes
+    const bloques: { label: string; dias: { numero: number; letra: string; esDomingo: boolean; esFestivo: boolean; fechaStr: string }[] }[] = [];
+    const letras = ['D','L','M','M','J','V','S'];
+    for (const p of periodos) {
+      const totalDias = new Date(p.anio, p.mes, 0).getDate();
+      const dias = [];
+      for (let d = 1; d <= totalDias; d++) {
+        const fecha = new Date(p.anio, p.mes - 1, d);
+        dias.push({
+          numero: d, letra: letras[fecha.getDay()],
+          esDomingo: fecha.getDay() === 0, esFestivo: fecha.getDay() === 0,
+          fechaStr: `${p.anio}-${String(p.mes).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+        });
+      }
+      bloques.push({ label: `${MESES[p.mes - 1]} ${p.anio}`, dias });
+    }
+
+    const filas = [...filaMap.values()].map(({ emp, turnosPorPeriodo }) => {
+      let totalMinutos = 0;
+      const celdas: any[] = [];
+      for (const p of periodos) {
+        const turnos = turnosPorPeriodo.get(`${p.anio}-${p.mes}`) || [];
+        const turnoMap = new Map<string, any>(turnos.map((t: any) => [t.fecha?.substring(0,10), t]));
+        const bloque = bloques.find(b => b.label.includes(MESES[p.mes - 1]))!;
+        bloque.dias.forEach(d => {
+          const turno = turnoMap.get(d.fechaStr);
+          if (turno && !turno.es_descanso && turno.plantilla) {
+            const hi = turno.hora_inicio || turno.plantilla?.hora_inicio || '';
+            const hf = turno.hora_fin || turno.plantilla?.hora_fin || '';
+            const [h1,m1] = (hi||'').split(':').map(Number);
+            const [h2,m2] = (hf||'').split(':').map(Number);
+            let mins = !isNaN(h1) && !isNaN(h2) ? (h2*60+m2)-(h1*60+m1) : 0;
+            if (mins < 0) mins += 1440;
+            totalMinutos += mins;
+            celdas.push({ turno: true, esDescanso: false, esFestivo: d.esFestivo, codigo: turno.plantilla.codigo || turno.plantilla.nombre?.substring(0,3) || 'T', color: (turno.plantilla.color_hex || '#6366f1') + '22', tooltip: turno.plantilla.nombre });
+          } else if (turno?.es_descanso) {
+            celdas.push({ turno: false, esDescanso: true, esFestivo: d.esFestivo, codigo: '', color: '', tooltip: 'Descanso' });
+          } else {
+            celdas.push({ turno: false, esDescanso: false, esFestivo: d.esFestivo, codigo: '', color: '', tooltip: d.esDomingo ? 'Domingo' : 'Sin turno' });
+          }
+        });
+      }
+      return { nombre: emp.nombre, identificacion: emp.numero_identificacion || '', unidad: unidad?.nombre || '', sede: unidad?.sede?.nombre || '', celdas, totalHoras: this.formatearHoras(totalMinutos), horasPorSemana: [] };
+    });
+
+    this.reportData = {
+      titulo: `Comparación · ${unidad?.nombre || 'Unidad'}`,
+      periodo: periodos.map(p => `${MESES[p.mes-1]} ${p.anio}`).join(' vs '),
+      dias: bloques.flatMap(b => b.dias),
+      bloques,          // ← para pintar separadores de mes en la tabla
+      filas,
+      totalSemanas: 0,
+      modoComparacion: true
+    };
+    this.cargandoMatriz = false;
+  }
+
   exportarExcel(): void {
     if (!this.reportData) return;
     import('exceljs').then(ExcelJS => {
@@ -531,7 +668,43 @@ export class DashboardCuadroDeTurnosComponent implements OnInit {
       // ── Estilos ──
       ws.getRow(1).font = { bold: true, size: 14 };
       ws.getRow(2).font = { italic: true, size: 11 };
-      ws.getRow(4).font = { bold: true }; // fila de cabecera de la grilla
+      // ── Estilo cabecera grilla ──
+      const BRAND_XL = '1e3a5f';
+      const hdrRow = ws.getRow(4);
+      hdrRow.height = 24;
+      hdrRow.eachCell((_cell) => {
+        _cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + BRAND_XL } };
+        _cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 9 };
+        _cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        _cell.border = { bottom: { style: 'medium', color: { argb: 'FF' + BRAND_XL } } };
+      });
+      // ── Resaltar domingos/festivos en la grilla ──
+      const primeraColDiaH = 5;
+      this.reportData.dias.forEach((d: any, i: number) => {
+        if (d.esDomingo || d.esFestivo) {
+          const colIdx = primeraColDiaH + i;
+          ws.getColumn(colIdx).eachCell({ includeEmpty: true }, (cell, rowNum) => {
+            if (rowNum >= 4) {
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
+              if (rowNum === 4) cell.font = { bold: true, color: { argb: 'FFDC2626' }, size: 9 };
+            }
+          });
+        }
+      });
+      // ── Columna total resaltada ──
+      const colTotalH = primeraColDiaH + this.reportData.dias.length;
+      ws.getColumn(colTotalH).eachCell({ includeEmpty: true }, (cell, rowNum) => {
+        if (rowNum >= 4) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
+        if (rowNum === 4) { cell.font = { bold: true, color: { argb: 'FF4338CA' }, size: 9 }; }
+      });
+      // ── Bordes en filas de datos ──
+      for (let r = 5; r <= 4 + this.reportData.filas.length; r++) {
+        ws.getRow(r).eachCell({ includeEmpty: true }, (cell) => {
+          cell.border = { bottom: { style: 'hair', color: { argb: 'FFF1F2F4' } } };
+          if (!cell.alignment) cell.alignment = { vertical: 'middle', horizontal: 'center' };
+        });
+      }
+      ws.getRow(4).font = { bold: true };
 
       // Anchos de las 4 columnas fijas de identidad
       ws.getColumn(1).width = 16; // Identificación

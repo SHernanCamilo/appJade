@@ -215,6 +215,31 @@ export interface CoberturaLocalidad {
   };
 }
 
+/** Recuadro de encuadre de la placa, en fracción 0..1 del frame. */
+export interface OcrRoi {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Respuesta del OCR de placas (endpoint /api/placa/frame del servicio Python).
+ *
+ * - `estable` es el código a usar; `confirmado=true` significa que ya se repitió
+ *   en varios frames y es fiable (hay que dejar de mandar frames).
+ * - `frame_code` es solo lo leído en ESE frame puntual (para depurar).
+ */
+export interface OcrPlacaResultado {
+  frame_code?: string | null;
+  estable?: string | null;
+  votos?: number;
+  ventana?: number;
+  confirmado?: boolean;
+  texto?: string[];
+  ms?: number;
+}
+
 interface ApiResponse<T> {
   success: boolean;
   data: T;
@@ -494,5 +519,29 @@ export class ActivosFijosService {
   toggleEstadoTipoInventario(id: number, activo?: boolean): Observable<ApiResponse<TipoInventario>> {
     const body = activo !== undefined ? { activo } : {};
     return this.http.patch<ApiResponse<TipoInventario>>(`${this.tiposUrl}/${id}/estado`, body);
+  }
+
+  // ── OCR de placas (proxy al servicio Python con EasyOCR) ─────────────────
+
+  /**
+   * Envía un frame de la cámara al OCR. El backend reenvía al servicio Python,
+   * que vota entre los frames de la misma sesión (`sid`). Mientras `confirmado`
+   * sea false hay que seguir mandando frames; cuando sea true se toma `estable`.
+   *
+   * @param image Frame en base64 (data URL).
+   * @param sid   Id de sesión de captura (el mismo durante toda la captura).
+   * @param roi   Recuadro de encuadre opcional (reduce falsos positivos).
+   */
+  ocrPlacaFrame(image: string, sid: string, roi?: OcrRoi): Observable<ApiResponse<OcrPlacaResultado>> {
+    const body: { image: string; sid: string; roi?: OcrRoi } = { image, sid };
+    if (roi) {
+      body.roi = roi;
+    }
+    return this.http.post<ApiResponse<OcrPlacaResultado>>(`${this.baseUrl}/ocr-placa`, body);
+  }
+
+  /** Reinicia la votación acumulada del OCR para una sesión de captura. */
+  ocrPlacaReset(sid: string): Observable<ApiResponse<unknown>> {
+    return this.http.post<ApiResponse<unknown>>(`${this.baseUrl}/ocr-placa/reset`, { sid });
   }
 }

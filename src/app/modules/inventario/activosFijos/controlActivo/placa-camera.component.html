@@ -1,0 +1,83 @@
+<!-- Modal de cámara OCR. Se monta solo cuando `abierta` es true. -->
+<div class="pc-overlay" *ngIf="abierta" role="dialog" aria-modal="true" aria-label="Escanear placa">
+  <div class="pc-modal">
+
+    <header class="pc-modal__head">
+      <span class="pc-title">
+        <i class="pi pi-camera"></i>
+        Escanear placa
+      </span>
+      <button type="button" class="pc-close" (click)="cerrarCamara()" aria-label="Cerrar cámara">
+        <i class="pi pi-times"></i>
+      </button>
+    </header>
+
+    <!-- Estado de error (sin cámara, permiso denegado, etc.) -->
+    <div class="pc-error" *ngIf="error && !stream">
+      <i class="pi pi-exclamation-triangle"></i>
+      <p>{{ error }}</p>
+      <button type="button" class="pc-btn pc-btn--primary" (click)="reintentar()">
+        <i class="pi pi-refresh"></i> Reintentar
+      </button>
+    </div>
+
+    <!-- Vista de cámara -->
+    <div class="pc-stage" *ngIf="!error || stream">
+      <video #video class="pc-video" playsinline muted autoplay></video>
+
+      <!-- Recuadro guía (ROI). Debe coincidir con el input `roi`. -->
+      <div
+        class="pc-roi"
+        [style.left.%]="roi.x * 100"
+        [style.top.%]="roi.y * 100"
+        [style.width.%]="roi.w * 100"
+        [style.height.%]="roi.h * 100"
+        [class.pc-roi--ok]="confirmado">
+        <span class="pc-roi__hint">Encuadra la placa aquí</span>
+      </div>
+
+      <!-- Indicador de procesamiento -->
+      <div class="pc-badge" *ngIf="procesando && !confirmado">
+        <i class="pi pi-spin pi-spinner"></i> Leyendo…
+      </div>
+    </div>
+
+    <!-- Lectura en vivo + votación -->
+    <div class="pc-readout" *ngIf="!error || stream">
+      <div class="pc-readout__row">
+        <span class="pc-readout__label">Detectado</span>
+        <span class="pc-readout__code" [class.pc-readout__code--ok]="confirmado">
+          {{ estable || lecturaActual || '—' }}
+        </span>
+      </div>
+      <div class="pc-readout__meta">
+        <span *ngIf="confirmado" class="pc-tag pc-tag--ok">
+          <i class="pi pi-check-circle"></i> Confirmado
+        </span>
+        <span *ngIf="!confirmado && votos > 0" class="pc-tag">
+          Coincidencias: {{ votos }}
+        </span>
+        <span *ngIf="!confirmado && votos === 0" class="pc-hint">
+          Acerca la cámara a la placa y mantenla firme.
+        </span>
+      </div>
+    </div>
+
+    <!-- Acciones -->
+    <footer class="pc-actions" *ngIf="!error || stream">
+      <button type="button" class="pc-btn" (click)="cerrarCamara()">
+        Cancelar
+      </button>
+      <button
+        type="button"
+        class="pc-btn pc-btn--ghost"
+        (click)="usarActual()"
+        [disabled]="!estable && !lecturaActual">
+        Usar lo detectado
+      </button>
+    </footer>
+  </div>
+
+  <!-- Canvas oculto para exportar los frames a base64. -->
+  <canvas #canvas class="pc-hidden-canvas"></canvas>
+</div>

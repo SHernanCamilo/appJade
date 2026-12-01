@@ -1,0 +1,96 @@
+<header class="enc">
+  <div class="enc-fila">
+    <a class="enc-volver" routerLink="/talentoHumano" aria-label="Volver a Talento Humano">
+      <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Volver</span>
+    </a>
+
+    <div class="enc-titulo">
+      <span class="enc-icono"><i class="pi pi-calendar" aria-hidden="true"></i></span>
+      <div>
+        <h1>Cuadro de Turnos</h1>
+        <p>Programa y revisa los turnos del personal</p>
+      </div>
+    </div>
+
+    <div class="enc-vistas" role="tablist" aria-label="Vista del cuadro" data-tour="cuadro-vistas">
+      <button type="button" role="tab" [attr.aria-selected]="vista() === 'equipo'" [class.activa]="vista() === 'equipo'"
+              (click)="cambiarVista.emit('equipo')">
+        <i class="bi bi-people" aria-hidden="true"></i> Equipo
+      </button>
+      <button type="button" role="tab" [attr.aria-selected]="vista() === 'calendario'" [class.activa]="vista() === 'calendario'"
+              (click)="cambiarVista.emit('calendario')">
+        <i class="bi bi-calendar3" aria-hidden="true"></i> Calendario
+      </button>
+    </div>
+
+    <button type="button" class="btn-guia" data-tour="cuadro-guia" (click)="guia.emit()" pTooltip="Recorrido guiado de esta pantalla" tooltipPosition="bottom">
+      <i class="bi bi-question-circle" aria-hidden="true"></i><span>Guía</span>
+    </button>
+  </div>
+
+  <div class="enc-fila enc-barra">
+    <button type="button" class="enc-unidad" data-tour="cuadro-unidad" (click)="abrirUnidades.emit()" aria-haspopup="dialog">
+      <span class="enc-unidad-icono"><i class="pi pi-sitemap" aria-hidden="true"></i></span>
+      @if (unidad(); as u) {
+        <span class="enc-unidad-texto">
+          <strong>{{ u.nombre }}</strong>
+          <small>{{ u.sucursal?.nombre || u.empresa?.nombre }}@if (u.sede?.nombre) { · {{ u.sede.nombre }} }</small>
+        </span>
+      } @else {
+        <span class="enc-unidad-texto vacio"><strong>Selecciona una unidad funcional</strong></span>
+      }
+      <i class="pi pi-chevron-down enc-flecha" aria-hidden="true"></i>
+    </button>
+
+    <div class="enc-mes" data-tour="cuadro-periodo">
+      <button type="button" class="btn-ico" (click)="mesAnterior.emit()" aria-label="Mes anterior" pTooltip="Mes anterior" tooltipPosition="bottom">
+        <i class="pi pi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="enc-mes-etiqueta" (click)="op.toggle($event)" aria-haspopup="dialog">
+        {{ etiquetaMes() }} <i class="pi pi-angle-down" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="btn-ico" (click)="mesSiguiente.emit()" aria-label="Mes siguiente" pTooltip="Mes siguiente" tooltipPosition="bottom">
+        <i class="pi pi-chevron-right" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="btn-hoy" (click)="irHoy.emit()">Hoy</button>
+
+      <p-overlayPanel #op styleClass="enc-panel-periodo">
+        <div class="periodo">
+          <p-dropdown [options]="meses" optionLabel="label" optionValue="value" [ngModel]="mes()" (ngModelChange)="cambiarMes($event)" appendTo="body" />
+          <p-dropdown [options]="anios()" optionLabel="label" optionValue="value" [ngModel]="anio()" (ngModelChange)="cambiarAnio($event)" appendTo="body" />
+        </div>
+      </p-overlayPanel>
+    </div>
+
+    @if (etiquetaEstado(); as e) {
+      <span class="enc-estado" data-tour="cuadro-estado" [class]="'estado-' + e.clase"><i [class]="e.icono" aria-hidden="true"></i> {{ e.texto }}</span>
+    }
+
+    <div class="enc-acciones" data-tour="cuadro-acciones">
+      @if (vista() === 'calendario') {
+        <button type="button" class="btn-accion" [disabled]="!hayEmpleadosSeleccionados()" (click)="resumen.emit()">
+          <i class="pi pi-clock" aria-hidden="true"></i><span>Resumen de horas</span>
+        </button>
+        <button type="button" class="btn-accion btn-accion-bulk" [disabled]="!hayEmpleadosSeleccionados() || bloqueado()"
+                (click)="bulk.emit()" pTooltip="Asignar o eliminar turnos en varios días a la vez" tooltipPosition="bottom">
+          <i class="pi pi-th-large" aria-hidden="true"></i><span>Asignación múltiple</span>
+        </button>
+      }
+      @if (puedeExportar()) {
+        <button type="button" class="btn-accion" [disabled]="!unidad()" (click)="descargar.emit()" pTooltip="Descargar el formato de Excel" tooltipPosition="bottom">
+          <i class="pi pi-download" aria-hidden="true"></i><span>Formato</span>
+        </button>
+      }
+      @if (puedeCargar()) {
+        <button type="button" class="btn-accion" [disabled]="!unidad() || bloqueado()" (click)="cargaMasiva.emit()" pTooltip="Cargar turnos desde Excel" tooltipPosition="bottom">
+          <i class="pi pi-upload" aria-hidden="true"></i><span>Carga masiva</span>
+        </button>
+      }
+      @if (puedeEliminar() && vista() === 'calendario') {
+        <button type="button" class="btn-accion peligro" [disabled]="!hayEmpleadosSeleccionados() || bloqueado()" (click)="eliminar.emit()" pTooltip="Eliminar los turnos del mes de la persona seleccionada" tooltipPosition="bottom">
+          <i class="pi pi-trash" aria-hidden="true"></i><span>Eliminar</span>
+        </button>
+      }
+    </div>
+  </div>
+</header>

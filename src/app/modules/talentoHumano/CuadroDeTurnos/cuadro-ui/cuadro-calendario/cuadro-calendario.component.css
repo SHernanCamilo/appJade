@@ -1,0 +1,65 @@
+:host { display: block; --borde: #e5e7eb; --primario: #4f46e5; }
+
+.cal { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 0.9rem; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05); }
+
+.cal-semana, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-semana { margin-bottom: 6px; }
+.cal-semana span { padding: 0.35rem 0; text-align: center; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #6b7280; }
+.cal-semana span.fin { color: #b45309; }
+
+/* ───── Celda ───── */
+.celda { position: relative; display: flex; flex-direction: column; gap: 4px; min-height: 92px; padding: 0.4rem 0.45rem; border: 1px solid var(--borde); border-radius: 10px; background: #fff; cursor: pointer; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.celda:hover:not(.fuera) { border-color: #a5b4fc; box-shadow: 0 6px 14px rgba(79, 70, 229, 0.12); transform: translateY(-2px); }
+.celda.fuera { background: #f9fafb; border-color: #f3f4f6; cursor: default; }
+.celda.fuera .num { color: #d1d5db; }
+.celda.libre { cursor: default; }
+.celda.festivo { background: #fde8e8; border-color: #fca5a5; }
+.celda.domingo { background: #fff3d1; border-color: #fcd34d; }
+.celda.sel { border-color: var(--primario); box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.18); }
+.celda.hoy .num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border-radius: 999px; background: var(--primario); color: #fff; }
+
+.celda-cab { display: flex; align-items: center; gap: 0.35rem; min-height: 1.6rem; }
+.num { font-size: 0.92rem; font-weight: 700; color: #111827; }
+.celda.festivo .num { color: #dc2626; }
+.celda.domingo .num { color: #b45309; }
+
+.festivo-tag { display: flex; align-items: center; gap: 0.25rem; min-width: 0; padding: 2px 6px; border-radius: 5px; background: rgba(220, 38, 38, 0.1); color: #b91c1c; font-size: 0.62rem; font-weight: 600; }
+.festivo-tag i { font-size: 0.55rem; }
+.festivo-tag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.btn-editar { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 0; border-radius: 7px; background: transparent; color: #9ca3af; cursor: pointer; opacity: 0; transition: opacity 0.15s, background 0.15s, color 0.15s; }
+.celda:hover .btn-editar, .btn-editar:focus-visible { opacity: 1; }
+.btn-editar:hover { background: #e0e7ff; color: var(--primario); }
+
+/* ───── Turno (un empleado) ───── */
+.turno { margin-top: auto; display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.4rem; border-radius: 8px; background: linear-gradient(135deg, var(--c, #6366f1), var(--c2, #4f46e5)); color: #fff; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.2); }
+.t-icono { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); }
+.t-icono i { font-size: 0.8rem; transition: transform 0.3s; }
+.turno:hover .t-icono i { transform: rotate(18deg) scale(1.2); }
+.t-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.t-texto b { font-size: 0.78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-texto small { font-size: 0.64rem; font-weight: 500; opacity: 0.92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.descanso { margin-top: auto; display: flex; align-items: center; justify-content: center; gap: 0.35rem; padding: 0.35rem; border: 1px solid #a7f3d0; border-radius: 8px; background: #ecfdf5; color: #047857; font-size: 0.72rem; font-weight: 600; }
+
+/* ───── Varios empleados ───── */
+.multi { margin-top: auto; display: flex; flex-direction: column; gap: 3px; }
+.mini { display: flex; align-items: center; gap: 0.3rem; padding: 2px 5px; border-radius: 6px; background: linear-gradient(135deg, var(--c, #6366f1), var(--c2, #4f46e5)); color: #fff; font-size: 0.68rem; }
+.mini b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini i.bi { font-size: 0.65rem; }
+.mini-desc { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+.ini { padding: 0 3px; border-radius: 3px; background: rgba(0, 0, 0, 0.2); font-size: 0.58rem; font-weight: 700; letter-spacing: 0.02em; }
+.mini-desc .ini { background: rgba(4, 120, 87, 0.15); }
+
+/* ───── Skeleton ───── */
+.celda.sk { cursor: default; border-color: #f3f4f6; background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 37%, #f3f4f6 63%); background-size: 400% 100%; animation: brillo 1.4s ease infinite; }
+@keyframes brillo { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+
+@media (max-width: 900px) {
+  .celda { min-height: 74px; }
+  .t-texto small, .festivo-tag span { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celda, .t-icono i, .celda.sk { transition: none; animation: none; }
+}

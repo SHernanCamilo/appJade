@@ -1,0 +1,109 @@
+<p-dialog
+  [(visible)]="visible"
+  (visibleChange)="cerrar()"
+  [modal]="true" [draggable]="false" [closable]="true"
+  [style]="{ width: '660px', maxWidth: '96vw' }"
+  styleClass="bulk-dialog"
+  header="">
+  <ng-template pTemplate="header">
+    <div class="bk-header">
+      <span class="bk-icono"><i class="pi pi-calendar-plus" aria-hidden="true"></i></span>
+      <div>
+        <h3>Asignación múltiple de turnos</h3>
+        <small>{{ nombrePersona }} &nbsp;·&nbsp; {{ mes }}</small>
+      </div>
+    </div>
+  </ng-template>
+
+  <div class="bk-body">
+    <!-- ── Selección rápida ── -->
+    <div class="bk-filtros">
+      <span class="bk-filtros-label">Selección rápida:</span>
+      <button type="button" class="bk-chip" [class.activo]="filtro==='todos'"      (click)="aplicarFiltro('todos')">Todos</button>
+      <button type="button" class="bk-chip" [class.activo]="filtro==='laborales'"  (click)="aplicarFiltro('laborales')">Días laborales</button>
+      <button type="button" class="bk-chip" [class.activo]="filtro==='fines'"      (click)="aplicarFiltro('fines')">Fines de semana</button>
+      <button type="button" class="bk-chip" [class.activo]="filtro==='festivos'"   (click)="aplicarFiltro('festivos')">Festivos</button>
+      <button type="button" class="bk-chip bk-chip-sec" *ngIf="seleccionados.size"
+              (click)="seleccionados.clear(); filtro='ninguno'">
+        <i class="pi pi-times" aria-hidden="true"></i> Limpiar
+      </button>
+    </div>
+
+    <!-- ── Cuadrícula de días ── -->
+    <div class="bk-dias" role="group" aria-label="Días del mes">
+      @for (d of dias; track d.fecha) {
+        <button type="button" class="bk-dia"
+                [class.sel]="seleccionados.has(d.fecha)"
+                [class.festivo]="d.esFestivo || d.esDomingo"
+                [class.tiene]="d.tieneAsignacion"
+                (click)="toggleDia(d.fecha)"
+                [pTooltip]="d.fecha + (d.esFestivo ? ' · Festivo' : '')"
+                tooltipPosition="top">
+          <span class="bk-dia-num">{{ d.numero }}</span>
+          <span class="bk-dia-letra">{{ d.letra }}</span>
+          @if (d.tieneAsignacion && d.codigoTurno) {
+            <span class="bk-dia-codigo" [style.background-color]="d.colorTurno || '#6366f1'">
+              {{ d.codigoTurno }}
+            </span>
+          }
+          @if (seleccionados.has(d.fecha)) {
+            <i class="pi pi-check bk-dia-check" aria-hidden="true"></i>
+          }
+        </button>
+      }
+    </div>
+
+    <div class="bk-sel-info" *ngIf="seleccionados.size">
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+      {{ seleccionados.size }} {{ seleccionados.size === 1 ? 'día seleccionado' : 'días seleccionados' }}
+    </div>
+
+    <!-- ── Qué turno aplicar ── -->
+    <div class="bk-turno-sel">
+      <div class="bk-turno-tabs">
+        <button type="button" class="bk-ttab" [class.activo]="!esDescanso" (click)="esDescanso=false">
+          <i class="pi pi-calendar-clock" aria-hidden="true"></i> Turno / Plantilla
+        </button>
+        <button type="button" class="bk-ttab" [class.activo]="esDescanso"  (click)="esDescanso=true; idPlantilla=null">
+          <i class="pi pi-moon" aria-hidden="true"></i> Día de descanso
+        </button>
+      </div>
+
+      @if (!esDescanso) {
+        <p-dropdown
+          [(ngModel)]="idPlantilla"
+          [options]="plantillaOptions"
+          optionLabel="label" optionValue="value"
+          placeholder="Selecciona una plantilla"
+          [showClear]="true" [filter]="true" appendTo="body"
+          styleClass="w-100">
+          <ng-template let-opt pTemplate="item">
+            <span class="plantilla-opt">
+              @if (opt.color) { <span class="plantilla-color-dot" [style.background-color]="opt.color"></span> }
+              @if (opt.icono) { <i class="bi plantilla-franja-icono" [ngClass]="opt.icono"></i> }
+              <span>{{ opt.label }}</span>
+            </span>
+          </ng-template>
+        </p-dropdown>
+      } @else {
+        <div class="bk-descanso-info">
+          <i class="pi pi-moon" aria-hidden="true"></i>
+          Los días seleccionados quedarán marcados como descanso
+        </div>
+      }
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="bk-footer">
+      <span class="bk-footer-info" *ngIf="seleccionados.size && puedeAplicar">
+        Se aplicará a <strong>{{ seleccionados.size }}</strong> {{ seleccionados.size===1?'día':'días' }}
+      </span>
+      <button type="button" class="btn-sec" (click)="cerrar()">Cancelar</button>
+      <button type="button" class="btn-pri" [disabled]="!puedeAplicar" (click)="confirmar()">
+        <i class="pi pi-check" aria-hidden="true"></i>
+        Aplicar turnos
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>

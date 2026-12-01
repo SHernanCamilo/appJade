@@ -1,13 +1,18 @@
 <div class="talentoHumano-container">
   <!-- Header -->
-  <div class="page-header">
-    <h1 class="page-title">
-      <i class="bi bi-person-rolodex me-2"></i>
-      Talento Humano
-    </h1>
-    <p class="page-subtitle">
-      Gestiona eventos, novedades y cuadro de turnos del personal
-    </p>
+  <div class="page-header th-cabecera">
+    <div class="th-titulo">
+      <h1 class="page-title">
+        <i class="bi bi-person-rolodex me-2"></i>
+        Talento Humano
+      </h1>
+      <p class="page-subtitle">
+        Gestiona eventos, novedades y cuadro de turnos del personal
+      </p>
+    </div>
+    <button type="button" class="btn-guia" data-tour="th-guia" (click)="iniciarGuia()">
+      <i class="bi bi-question-circle" aria-hidden="true"></i><span>Guía</span>
+    </button>
   </div>
 
   <!-- Dashboard Cards con PrimeNG -->
@@ -16,7 +21,7 @@
     <p>No tienes acceso a ningún módulo de Talento Humano.</p>
   </div>
 
-  <div class="dashboard-grid" *ngIf="dashboardCards.length > 0">
+  <div class="dashboard-grid" data-tour="th-tarjetas" *ngIf="dashboardCards.length > 0">
     <p-card *ngFor="let card of dashboardCards" [styleClass]="'dashboard-card card-' + card.color">
       <ng-template pTemplate="header">
         <div class="card-header-custom" [style.background]="card.headerStyle">

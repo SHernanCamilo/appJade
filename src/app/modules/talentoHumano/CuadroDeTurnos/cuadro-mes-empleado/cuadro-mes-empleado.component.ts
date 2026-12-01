@@ -1,3 +1,5 @@
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { Component, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +19,20 @@ import { OverlayPanelModule } from 'primeng/overlaypanel';
 import { CalendarModule } from 'primeng/calendar';
 import { MessageService } from 'primeng/api';
 
+import { JadeConfirmService } from '../../../../core/services/jade-confirm.service';
+import { TurnoBulkDialogComponent, DiaSeleccion, BulkPayload } from './turno-bulk-dialog/turno-bulk-dialog.component';
+import { CambioTurnoDialogComponent, PersonaTurno, ResultadoCambio } from '../components/cambio-turno-dialog/cambio-turno-dialog.component';
+import { franjaDeRangos } from '../utils/franja-turno.util';
+import { DiaCalendario, IndicadorKpi, RosterData, RosterPersona } from '../models/cuadro-turnos.models';
+import { RosterService } from '../services/roster.service';
+import { TourService } from '../../../../core/services/tour.service';
+import { GUIA_CUADRO, pasosCuadro } from '../tours/cuadro-turnos.tours';
+import { CeldaRoster, CuadroRosterComponent } from '../cuadro-ui/cuadro-roster/cuadro-roster.component';
+import { CuadroCalendarioComponent } from '../cuadro-ui/cuadro-calendario/cuadro-calendario.component';
+import { CuadroEncabezadoComponent, VistaCuadro } from '../cuadro-ui/cuadro-encabezado/cuadro-encabezado.component';
+import { CuadroKpisComponent } from '../cuadro-ui/cuadro-kpis/cuadro-kpis.component';
+import { EquipoPanelComponent } from '../cuadro-ui/equipo-panel/equipo-panel.component';
+import { UnidadSelectorComponent } from '../cuadro-ui/unidad-selector/unidad-selector.component';
 import { CalculoHorasService, CuadroMesEmpleado, DesgloseDia, Festivo } from '../services/calculo-horas.service';
 import { PlantillaService, Plantilla } from '../services/plantilla.service';
 import { AsignacionService } from '../services/asignacion.service';
@@ -32,19 +48,6 @@ interface Empleado {
   nombre: string;
 }
 
-interface DiaCalendario {
-  fecha: string;            // YYYY-MM-DD
-  numero: number;           // día del mes
-  esDelMes: boolean;        // false si es relleno (mes anterior/siguiente)
-  esHoy: boolean;
-  esDomingo: boolean;
-  esFestivo: boolean;
-  nombreFestivo?: string;
-  turno?: any;              // turno del primer empleado (compatibilidad con abrirEdicion)
-  turnosEmpleados?: { idEmpleado: number; nombre: string; turno: any }[]; // turnos de todos los seleccionados
-  desglose?: DesgloseDia;
-}
-
 @Component({
   selector: 'app-cuadro-mes-empleado',
   standalone: true,
@@ -52,7 +55,9 @@ interface DiaCalendario {
     CommonModule, FormsModule, RouterModule,
     ButtonModule, DropdownModule, DialogModule, InputTextModule,
     CheckboxModule, ToastModule, TooltipModule, TagModule, SkeletonModule, OverlayPanelModule, CalendarModule,
-    HasPermissionDirective
+    HasPermissionDirective, CambioTurnoDialogComponent, TurnoBulkDialogComponent,
+    CuadroEncabezadoComponent, CuadroKpisComponent, CuadroRosterComponent, CuadroCalendarioComponent,
+    EquipoPanelComponent, UnidadSelectorComponent
   ],
   providers: [MessageService],
   templateUrl: './cuadro-mes-empleado.component.html',
@@ -60,22 +65,12 @@ interface DiaCalendario {
 })
 export class CuadroMesEmpleadoComponent implements OnInit {
 
-  // ───── EMPRESAS ─────
-  empresas: any[] = [];
-  empresasOptions: any[] = [];
-  selectedEmpresa: number | null = null;
-
-  // ───── SUCURSALES ─────
-  sucursalesOptions: any[] = [];
-  selectedSucursal: number | null = null;
-
-  // ───── SEDES ─────
-  sedesOptions: any[] = [];
-  selectedSede: number | null = null;
-
-  // ───── UNIDADES FUNCIONALES ─────
+  // ───── SUCURSALES Y UNIDADES DEL USUARIO ─────
+  // Todo sale de /turnos/unidades-funcionales/del-usuario, que ya respeta el alcance
+  // (empresa, sucursal, sede y unidades a cargo) del usuario autenticado.
   unidadesResponsable: any[] = [];
-  unidadOptions: any[] = [];
+  sucursalesUsuario: { id: number; nombre: string; empresa: string; total: number }[] = [];
+  selectedSucursal: number | null = null;
   selectedUnidad: number | null = null;
   unidadActual: any = null;
 
@@ -109,8 +104,13 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   selectedAnio = new Date().getFullYear();
   mesAnioFecha: Date = new Date();
 
+  // ───── VISTA DE EQUIPO (roster) ─────
+  vista: VistaCuadro = (localStorage.getItem('cuadro_turnos_vista') as VistaCuadro) === 'calendario' ? 'calendario' : 'equipo';
+  roster: RosterData | null = null;
+  cargandoRoster = false;
+  estadoCuadro: string | null = null;
+
   // ───── Calendario ─────
-  diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   calendario: DiaCalendario[] = [];
   cuadro: CuadroMesEmpleado | null = null;
   festivosMes: Festivo[] = [];
@@ -121,6 +121,8 @@ export class CuadroMesEmpleadoComponent implements OnInit {
 
   // ───── Modal de edición ─────
   showEditDialog = false;
+  showBulkDialog = false;
+  diasBulk: DiaSeleccion[] = [];
   isSavingDay = false;
   plantillas: Plantilla[] = [];
   plantillaOptions: any[] = [];
@@ -157,51 +159,29 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     private cargaMasivaService: CargaMasivaService,
     private cierreCuadroService: CierreCuadroService,
     private permissionService: PermissionService,
+    private rosterService: RosterService,
+    private tour: TourService,
     private http: HttpClient,
-    private message: MessageService
+    private message: MessageService,
+    private jadeConfirm: JadeConfirmService
   ) {}
 
   ngOnInit(): void {
     const y = new Date().getFullYear();
     for (let i = y - 1; i <= y + 1; i++) this.anioOptions.push({ label: String(i), value: i });
 
-    this.cargarEmpresas();
+    this.cargarUnidadesUsuario();
     this.cargarPlantillas();
     this.cargarFestivosYConstruirCalendario();
   }
 
-  // ───── Control de acceso ─────
-  esTransversal = false;
-
   // ───── Selector de Unidad (overlay) ─────
   showSelectorUnidad = false;
-  busquedaUnidad = '';
-  busquedaEmpleado = '';
-  /** true cuando el usuario seleccionó manualmente una unidad — bloquea la auto-selección */
-  private _unidadManualmenteSeleccionada = false;
-
-  get unidadesFiltradas(): any[] {
-    if (!this.busquedaUnidad) return this.unidadesResponsable;
-    const term = this.busquedaUnidad.toLowerCase();
-    return this.unidadesResponsable.filter(u =>
-      u.nombre?.toLowerCase().includes(term) ||
-      u.empresa?.nombre?.toLowerCase().includes(term) ||
-      u.sucursal?.nombre?.toLowerCase().includes(term)
-    );
-  }
-
-  get empleadosFiltrados(): any[] {
-    if (!this.busquedaEmpleado) return this.empleados;
-    const term = this.busquedaEmpleado.toLowerCase();
-    return this.empleados.filter(e => e.nombre?.toLowerCase().includes(term));
-  }
 
   seleccionarUnidadDesdeTabla(u: any): void {
-    this._unidadManualmenteSeleccionada = true;  // ← bloquea auto-selección futura
     this.selectedUnidad = u.id;
     this.unidadActual = u;
     this.showSelectorUnidad = false;
-    this.busquedaUnidad = '';
     this.empleados = [];
     this.empleadoOptions = [];
     this.selectedEmpleados = [];
@@ -209,6 +189,8 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     this.cuadro = null;
     this.diaSeleccionado = null;
     this.idCuadroActual = null;
+    this.roster = null;
+    this.estadoCuadro = null;
     this.construirCalendario();
     this.cargarFestivosYConstruirCalendario();
     // Una sola peticion combinada (empleados + cuadro + bloqueo)
@@ -223,14 +205,14 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     const idx = this.selectedEmpleados.indexOf(emp.id);
     if (idx >= 0) {
       // Deseleccionar
-      this.selectedEmpleados.splice(idx, 1);
+      this.selectedEmpleados = this.selectedEmpleados.filter(id => id !== emp.id);
       this.cuadrosEmpleados.delete(emp.id);
     } else {
       if (this.selectedEmpleados.length >= 3) {
         this.toastWarn('Puedes seleccionar máximo 3 empleados');
         return;
       }
-      this.selectedEmpleados.push(emp.id);
+      this.selectedEmpleados = [...this.selectedEmpleados, emp.id];
       this.cargarCuadroEmpleado(emp.id);
     }
     // El calendario muestra el turno del primer seleccionado
@@ -242,205 +224,89 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     this.construirCalendario();
   }
 
-  getIniciales(nombre: string): string {
-    if (!nombre) return '??';
-    const partes = nombre.split(' ');
-    return (partes[0]?.[0] || '') + (partes[1]?.[0] || '');
-  }
-
   // ═══════════════════════════════════════════════════════════
   // CARGAR DATOS INICIALES — UN SOLO ENDPOINT
   // ═══════════════════════════════════════════════════════════
 
-  cargarEmpresas(): void {
-    // 1. Cargar unidades del usuario (respeta roles)
+  /**
+   * Carga las unidades a las que el usuario tiene acceso y deriva sus sucursales.
+   * - Una sola sucursal: se selecciona sola.
+   * - Varias sucursales: se muestra el selector para que el usuario elija.
+   */
+  cargarUnidadesUsuario(): void {
     this.http.get<any>(`${environment.URL_SERVICIOS}/turnos/unidades-funcionales/del-usuario`).subscribe({
       next: (response) => {
         this.unidadesResponsable = response.data || [];
-        const accessLevel = response.access_level;
-        this.esTransversal = (accessLevel === 'super_admin' || accessLevel === 'transversal');
+        this.sucursalesUsuario = this.derivarSucursales(this.unidadesResponsable);
 
-        // 2. Cargar empresas según el rol
-        this.http.get<any>(`${environment.URL_SERVICIOS}/contexto/empresas-disponibles`).subscribe({
-          next: (empResponse) => {
-            const empresasUsuario = empResponse.data || empResponse || [];
+        if (!this.unidadesResponsable.length) {
+          this.toastInfo('No tienes unidades funcionales asignadas');
+          return;
+        }
 
-            if (Array.isArray(empresasUsuario) && empresasUsuario.length > 0) {
-              // Usuario con empresas asignadas → mostrar sus empresas
-              this.empresas = empresasUsuario;
-              this.empresasOptions = empresasUsuario.map((e: any) => ({ label: e.nombre, value: e.id }));
-            } else if (this.esTransversal) {
-              // Transversal sin empresas → cargar todas
-              this.http.get<any>(`${environment.URL_SERVICIOS}/empresas-activas`).subscribe({
-                next: (r) => {
-                  this.empresas = r.data || [];
-                  this.empresasOptions = this.empresas.map((e: any) => ({ label: e.nombre, value: e.id }));
-                  this.autoSeleccionarEmpresa();
-                }
-              });
-              return;
-            }
-
-            this.autoSeleccionarEmpresa();
-          },
-          error: () => {
-            // Fallback: extraer empresas de unidades
-            const empresasMap = new Map<number, any>();
-            this.unidadesResponsable.forEach((u: any) => { if (u.empresa) empresasMap.set(u.empresa.id, u.empresa); });
-            this.empresas = Array.from(empresasMap.values());
-            this.empresasOptions = this.empresas.map(e => ({ label: e.nombre, value: e.id }));
-            this.autoSeleccionarEmpresa();
-          }
-        });
+        if (this.sucursalesUsuario.length === 1) {
+          this.onSucursalChange(this.sucursalesUsuario[0].id);
+        } else {
+          this.showSelectorUnidad = true;
+        }
       },
-      error: () => this.toastError('Error al cargar datos')
+      error: () => this.toastError('Error al cargar las unidades funcionales')
     });
   }
 
-  private autoSeleccionarEmpresa(): void {
-    if (this.empresasOptions.length >= 1) {
-      this.selectedEmpresa = this.empresasOptions[0].value;
-      this.onEmpresaChange();
+  private derivarSucursales(unidades: any[]): { id: number; nombre: string; empresa: string; total: number }[] {
+    const mapa = new Map<number, { id: number; nombre: string; empresa: string; total: number }>();
+    for (const u of unidades) {
+      const id = u.sucursal?.id ?? u.id_sucursal;
+      if (!id) continue;
+      const actual = mapa.get(id) ?? {
+        id,
+        nombre: u.sucursal?.nombre ?? `Sucursal ${id}`,
+        empresa: u.empresa?.nombre ?? '',
+        total: 0
+      };
+      actual.total++;
+      mapa.set(id, actual);
     }
+    return Array.from(mapa.values()).sort((a, b) => a.nombre.localeCompare(b.nombre));
   }
 
-  cargarUnidadesResponsable(): void { /* ya se cargan en cargarEmpresas */ }
+  get multiSucursal(): boolean {
+    return this.sucursalesUsuario.length > 1;
+  }
 
-  onEmpresaChange(): void {
-    if (!this.selectedEmpresa) return;
-    if (this._unidadManualmenteSeleccionada) return;
+  get sucursalOptions(): { label: string; value: number }[] {
+    return this.sucursalesUsuario.map(s => ({
+      label: `${s.nombre} (${s.total})`,
+      value: s.id
+    }));
+  }
 
-    this.selectedSucursal = null; this.sedesOptions = []; this.selectedSede = null;
-    this.unidadOptions = []; this.selectedUnidad = null;
-    this.empleados = []; this.empleadoOptions = []; this.selectedEmpleados = []; this.cuadrosEmpleados.clear();
+  get sucursalActual(): { id: number; nombre: string; empresa: string; total: number } | null {
+    return this.sucursalesUsuario.find(s => s.id === this.selectedSucursal) ?? null;
+  }
 
-    if (this.esTransversal) {
-      // Transversal: traer TODAS las sucursales de la empresa
-      this.http.get<any>(`${environment.URL_SERVICIOS}/sucursales-por-empresa/${this.selectedEmpresa}`).subscribe({
-        next: (r) => {
-          const sucursales = Array.isArray(r) ? r : (r.data || []);
-          this.sucursalesOptions = sucursales.map((s: any) => ({ label: s.nombre, value: s.id }));
-          if (this.sucursalesOptions.length >= 1) {
-            this.selectedSucursal = this.sucursalesOptions[0].value;
-            this.onSucursalChange();
-          }
-        }
-      });
+  /** Cambia la sucursal activa. Si solo tiene una unidad, la abre directamente. */
+  onSucursalChange(idSucursal: number | null): void {
+    this.selectedSucursal = idSucursal;
+    if (!idSucursal) return;
+
+    const unidades = this.unidadesResponsable.filter(u => (u.sucursal?.id ?? u.id_sucursal) === idSucursal);
+    if (unidades.length === 1) {
+      this.seleccionarUnidadDesdeTabla(unidades[0]);
     } else {
-      // Limitado: extraer sucursales de SUS unidades
-      const unidadesEmpresa = this.unidadesResponsable.filter(u => u.empresa?.id === this.selectedEmpresa);
-      const sucMap = new Map<number, any>();
-      unidadesEmpresa.forEach((u: any) => { if (u.sucursal) sucMap.set(u.sucursal.id, u.sucursal); });
-      this.sucursalesOptions = Array.from(sucMap.values()).map(s => ({ label: s.nombre, value: s.id }));
-      if (this.sucursalesOptions.length >= 1) {
-        this.selectedSucursal = this.sucursalesOptions[0].value;
-        this.onSucursalChange();
-      }
+      this.showSelectorUnidad = true;
     }
   }
 
-  onSucursalChange(): void {
-    if (!this.selectedSucursal || !this.selectedEmpresa) return;
-    if (this._unidadManualmenteSeleccionada) return;
-
-    this.selectedSede = null; this.unidadOptions = []; this.selectedUnidad = null;
-    this.empleados = []; this.empleadoOptions = []; this.selectedEmpleados = []; this.cuadrosEmpleados.clear();
-
-    if (this.esTransversal) {
-      // Transversal: traer TODAS las sedes de la sucursal
-      this.http.get<any>(`${environment.URL_SERVICIOS}/sedes-por-sucursal/${this.selectedSucursal}`).subscribe({
-        next: (r) => {
-          const sedes = Array.isArray(r) ? r : (r.data || []);
-          this.sedesOptions = sedes.map((s: any) => ({ label: s.nombre, value: s.id }));
-          if (this.sedesOptions.length >= 1) {
-            this.selectedSede = this.sedesOptions[0].value;
-            this.onSedeChange();
-          } else {
-            this.cargarUnidadesPorFiltro();
-          }
-        }
-      });
-    } else {
-      // Limitado: extraer sedes de SUS unidades
-      const unidadesSuc = this.unidadesResponsable.filter(u =>
-        u.empresa?.id === this.selectedEmpresa && u.sucursal?.id === this.selectedSucursal
-      );
-      const sedeMap = new Map<number, any>();
-      unidadesSuc.forEach((u: any) => { if (u.sede) sedeMap.set(u.sede.id, u.sede); });
-      this.sedesOptions = Array.from(sedeMap.values()).map(s => ({ label: s.nombre, value: s.id }));
-      if (this.sedesOptions.length >= 1) {
-        this.selectedSede = this.sedesOptions[0].value;
-        this.onSedeChange();
-      } else {
-        // Sin sedes: mostrar unidades directamente
-        this.cargarUnidadesFiltradas(unidadesSuc);
-      }
-    }
-  }
-
-  onSedeChange(): void {
-    if (!this.selectedSede) return;
-    if (this._unidadManualmenteSeleccionada) return;
-
-    if (this.esTransversal) {
-      this.cargarUnidadesPorFiltro();
-    } else {
-      const unidadesSede = this.unidadesResponsable.filter(u =>
-        u.empresa?.id === this.selectedEmpresa
-        && u.sucursal?.id === this.selectedSucursal
-        && u.sede?.id === this.selectedSede
-      );
-      this.cargarUnidadesFiltradas(unidadesSede);
-    }
-  }
-
-  private cargarUnidadesPorFiltro(): void {
-    if (this._unidadManualmenteSeleccionada) return;
-
-    const params: any = { id_empresa: this.selectedEmpresa };
-    if (this.selectedSucursal) params.id_sucursal = this.selectedSucursal;
-    if (this.selectedSede) params.id_sede = this.selectedSede;
-
-    this.http.get<any>(`${environment.URL_SERVICIOS}/turnos/unidades-funcionales`, { params }).subscribe({
-      next: (response) => {
-        this.cargarUnidadesFiltradas(response.data || []);
-      },
-      error: () => {
-        this.unidadOptions = [];
-      }
-    });
-  }
-
-  private cargarUnidadesFiltradas(unidades: any[]): void {
-    this.unidadOptions = unidades.map(u => ({ label: u.nombre, value: u.id, data: u }));
-
-    // Si el usuario ya eligió una unidad manualmente, no resetear ni auto-seleccionar
-    if (this._unidadManualmenteSeleccionada) return;
-
-    this.selectedUnidad = null; this.unidadActual = null;
-    this.empleados = []; this.empleadoOptions = []; this.selectedEmpleados = []; this.cuadrosEmpleados.clear(); this.cuadro = null;
-
-    if (this.unidadOptions.length >= 1) {
-      this.selectedUnidad = this.unidadOptions[0].value;
-      this.onUnidadChange();
-    }
-  }
-
-  onUnidadChange(): void {
-    if (!this.selectedUnidad) return;
-    const op = this.unidadOptions.find(u => u.value === this.selectedUnidad);
-    this.unidadActual = op?.data || null;
-    this.empleados = []; this.empleadoOptions = []; this.selectedEmpleados = []; this.cuadrosEmpleados.clear();
-    this.cuadro = null; this.diaSeleccionado = null; this.idCuadroActual = null;
-    if (!this.unidadActual) return;
-    // Una sola peticion combinada (empleados + cuadro + bloqueo)
-    this.cargarContextoCuadro();
-  }
-
-  private asegurarCuadroUnidad(): void {
+  private asegurarCuadroUnidad(despues?: () => void): void {
     if (!this.unidadActual) return;
     this.calculoService.ensureCuadroUnidad(this.unidadActual.id, this.selectedAnio, this.selectedMes).subscribe({
-      next: (r) => { this.idCuadroActual = r.data.id_cuadro; },
+      next: (r) => {
+        this.idCuadroActual = r.data.id_cuadro;
+        this.estadoCuadro = (r.data as any).estado ?? this.estadoCuadro;
+        despues?.();
+      },
       error: () => this.toastError('No se pudo preparar el cuadro')
     });
     // Verificar si el cuadro está bloqueado
@@ -482,9 +348,13 @@ export class CuadroMesEmpleadoComponent implements OnInit {
         this.empleadoOptions = this.empleados.map((e: any) => ({ label: e.nombre, value: e.id }));
         if (!this.empleados.length) this.toastInfo(`No hay empleados en ${unidad.nombre}`);
         // Cuadro asegurado (igual que asegurarCuadroUnidad)
-        if (data.cuadro) this.idCuadroActual = data.cuadro.id_cuadro;
+        if (data.cuadro) {
+          this.idCuadroActual = data.cuadro.id_cuadro;
+          this.estadoCuadro = data.cuadro.estado ?? null;
+        }
         // Estado de bloqueo (igual que verificar)
         this.cuadroBloqueado = !!data.bloqueado;
+        if (this.vista === 'equipo') this.cargarRoster(); else this.programarGuiaInicial();
       },
       error: () => this.toastError('Error al cargar la unidad')
     });
@@ -502,7 +372,8 @@ export class CuadroMesEmpleadoComponent implements OnInit {
           ...this.plantillas.map(p => ({
             label: this.formatPlantillaLabel(p),
             value: p.id,
-            color: p.color_hex || '#6366f1'
+            color: p.color_hex || '#6366f1',
+            icono: franjaDeRangos(this.rangosDePlantilla(p), this.nocturnoInicio).icono
           }))
         ];
       },
@@ -526,10 +397,15 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     // Construir calendario inmediatamente (sin festivos)
     this.construirCalendario();
     
-    // Cargar festivos en background y re-renderizar
-    this.calculoService.getFestivos(this.selectedAnio).subscribe({
-      next: festivos => {
-        this.festivosMes = festivos || [];
+    // Cargar festivos en background y re-renderizar.
+    // En enero y diciembre el calendario muestra dias del anio vecino: se piden ambos anios.
+    const anios = [this.selectedAnio];
+    if (this.selectedMes === 1) anios.push(this.selectedAnio - 1);
+    if (this.selectedMes === 12) anios.push(this.selectedAnio + 1);
+
+    forkJoin(anios.map(a => this.calculoService.getFestivos(a).pipe(catchError(() => of([] as Festivo[]))))).subscribe({
+      next: listas => {
+        this.festivosMes = listas.flat();
         this.construirCalendario();
       },
       error: () => {
@@ -625,16 +501,25 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   }
 
   onMesAnioChange(): void {
-    // Re-asegurar cuadro de unidad con nuevo mes/año
+    // El cuadro es por unidad y mes: al cambiar de periodo se vuelve a asegurar y, con su id, se recarga todo.
+    this.idCuadroActual = null;
+    this.roster = null;
+    this.diaSeleccionado = null;
+
+    const recargar = () => {
+      if (this.vista === 'equipo') this.cargarRoster();
+      if (this.selectedEmpleados.length) {
+        this.cuadrosEmpleados.clear();
+        this.selectedEmpleados.forEach(id => this.cargarCuadroEmpleado(id));
+      } else {
+        this.cargarFestivosYConstruirCalendario();
+      }
+    };
+
     if (this.selectedUnidad) {
-      this.asegurarCuadroUnidad();
-    }
-    // Recargar cuadros de todos los empleados seleccionados
-    if (this.selectedEmpleados.length) {
-      this.cuadrosEmpleados.clear();
-      this.selectedEmpleados.forEach(id => this.cargarCuadroEmpleado(id));
+      this.asegurarCuadroUnidad(recargar);
     } else {
-      this.cargarFestivosYConstruirCalendario();
+      recargar();
     }
   }
 
@@ -643,6 +528,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   // ═══════════════════════════════════════════════════════════
 
   cargarCuadro(): void {
+    if (this.vista === 'equipo') this.cargarRoster();
     if (!this.selectedEmpleados.length) {
       this.cuadro = null;
       this.diaSeleccionado = null;
@@ -663,7 +549,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     const primerDia = new Date(anio, mes - 1, 1);
     const ultimoDia = new Date(anio, mes, 0);
     const diasEnMes = ultimoDia.getDate();
-    const diaInicioSemana = primerDia.getDay();
+    const diaInicioSemana = (primerDia.getDay() + 6) % 7; // semana de lunes a domingo
 
     // ── Festivos ──
     const festivos = new Map<string, string>();
@@ -864,7 +750,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   /**
    * ELIMINAR TURNO DEL DÍA INDIVIDUAL
    */
-  eliminarTurnoDelDia(): void {
+  async eliminarTurnoDelDia(): Promise<void> {
     if (!this.editForm.idAsignacion) {
       this.toastWarn('No hay turno para eliminar en este día');
       return;
@@ -907,7 +793,6 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     this.selectedEmpleados = [];
     this.cuadrosEmpleados.clear();
     this.cuadro = null;
-    this.idCuadroActual = null;
     this.diaSeleccionado = null;
     this.showResumenModal = false;
     this.construirCalendario();
@@ -1121,7 +1006,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   // GUARDAR DÍA
   // ═══════════════════════════════════════════════════════════
 
-  guardarDia(): void {
+  async guardarDia(): Promise<void> {
     if (!this.selectedEmpleados.length || !this.editForm.fecha) return;
 
     if (!this.editForm.esDescanso && !this.editForm.idPlantilla) {
@@ -1131,7 +1016,14 @@ export class CuadroMesEmpleadoComponent implements OnInit {
 
     // Si hay frecuencia configurada → generar turnos recurrentes
     if (this.frecuenciaForm.tipo_frecuencia && this.frecuenciaForm.tipo_frecuencia !== 'sin_programacion') {
-      if (!confirm('¿Desea programar los turnos con la frecuencia configurada?\n\nLos turnos existentes en las fechas programadas serán reemplazados.')) return;
+      const okFrec = await this.jadeConfirm.pedir({
+        titulo: 'Programar turnos por frecuencia',
+        mensaje: '¿Desea programar los turnos con la frecuencia configurada?',
+        detalle: 'Los turnos existentes en las fechas programadas serán reemplazados.',
+        tono: 'warning',
+        labelAceptar: 'Programar',
+      });
+      if (!okFrec) return;
       this.guardarConFrecuencia();
       return;
     }
@@ -1275,7 +1167,8 @@ export class CuadroMesEmpleadoComponent implements OnInit {
       : this.asignacionService.createAsignacion(payload);
 
     obs$.subscribe({
-      next: () => {
+      next: (resp: any) => {
+        this.mostrarAdvertencias(resp?.advertencias ?? resp?.data?.advertencias ?? resp?.advertencias);
         // Sincronizar hora extra (crear / modificar / quitar) tras guardar el turno
         this.sincronizarHoraExtra();
       },
@@ -1344,6 +1237,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   canUpload(): boolean { return this.permissionService.hasPermission('talhum-turnos-carga-masiva'); }
   canPublish(): boolean { return this.permissionService.hasPermission('talhum-turnos-publicar'); }
   canClose(): boolean { return this.permissionService.hasPermission('talhum-turnos-cerrar'); }
+  canChangeShift(): boolean { return this.permissionService.hasPermission('talhum-turnos-cambio'); }
 
   // ── Jornada ────────────────────────────────────────────────
   /** Calcula el porcentaje de progreso de la jornada (total / max * 100) */
@@ -1475,6 +1369,206 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     return (f || '').substring(0, 10);
   }
 
+  // ═══════════════════════════════════════════════════════════
+  // FRANJA NOCTURNA VIGENTE (parametros de jornada)
+  // ═══════════════════════════════════════════════════════════
+
+  /** Inicio de la jornada nocturna vigente (parametros de la empresa; 19:00 por defecto). */
+  get nocturnoInicio(): string {
+    const j: any = this.roster?.jornada ?? this.cuadro?.jornada_max;
+    return (j?.jornada_nocturna_inicio as string | undefined)?.substring(0, 5) || '19:00';
+  }
+
+  private rangosDePlantilla(p: Plantilla): { inicio: string; fin: string }[] {
+    const r = [{ inicio: p.hora_inicio, fin: p.hora_fin }];
+    if (p.hora_inicio_2 && p.hora_fin_2) r.push({ inicio: p.hora_inicio_2, fin: p.hora_fin_2 });
+    return r;
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // CAMBIO DE TURNO (intercambio / cobertura)
+  // ═══════════════════════════════════════════════════════════
+
+  showCambioDialog = false;
+
+  /** Solo con un empleado seleccionado y un turno (no descanso) en la fecha que se edita. */
+  get puedeCambiarTurno(): boolean {
+    return this.selectedEmpleados.length === 1 && !!this.idCuadroActual && !!this.editForm.idAsignacion && !this.cuadroBloqueado;
+  }
+
+  get origenCambio(): PersonaTurno | null {
+    const emp = this.empleados.find(e => e.id === this.selectedEmpleado);
+    return emp ? { id: emp.id, nombre: emp.nombre } : null;
+  }
+
+  get personasUnidad(): PersonaTurno[] {
+    return this.empleados.map(e => ({ id: e.id, nombre: e.nombre }));
+  }
+
+  abrirCambioTurno(): void {
+    this.showEditDialog = false;
+    this.showCambioDialog = true;
+  }
+
+  onCambioRegistrado(r: ResultadoCambio): void {
+    this.toastOk(r.mensaje);
+    this.mostrarAdvertencias(r.advertencias);
+    this.selectedEmpleados.forEach(id => this.cuadrosEmpleados.delete(id));
+    this.cargarCuadro();
+  }
+
+  /** Muestra las advertencias de jornada que devuelve el backend (no bloquean el guardado). */
+  private mostrarAdvertencias(avisos?: string[] | null): void {
+    (avisos ?? []).forEach(a => this.toastWarn(a));
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // VISTA DE EQUIPO (roster) E INTERACCION
+  // ═══════════════════════════════════════════════════════════
+
+  cambiarVista(v: VistaCuadro): void {
+    if (this.vista === v) return;
+    this.vista = v;
+    localStorage.setItem('cuadro_turnos_vista', v);
+    if (v === 'equipo') {
+      this.cargarRoster();
+    } else if (this.selectedEmpleados.length === 0 && this.empleados.length > 0) {
+      // Para que el calendario no aparezca vacio, se abre con el primer miembro.
+      this.seleccionarEmpleado(this.empleados[0]);
+    }
+  }
+
+  cargarRoster(): void {
+    if (!this.idCuadroActual) return;
+    const idCuadro = this.idCuadroActual;
+    this.cargandoRoster = true;
+    this.rosterService.obtener(idCuadro).subscribe({
+      next: data => {
+        // Ignora respuestas de un cuadro anterior (cambio rapido de unidad o mes).
+        if (idCuadro !== this.idCuadroActual) return;
+        this.roster = data;
+        this.estadoCuadro = data.cuadro.estado;
+        this.cargandoRoster = false;
+        this.programarGuiaInicial();
+      },
+      error: () => {
+        this.cargandoRoster = false;
+        this.toastError('No se pudo cargar el equipo');
+      }
+    });
+  }
+
+  irHoy(): void {
+    const hoy = new Date();
+    if (hoy.getFullYear() === this.selectedAnio && hoy.getMonth() + 1 === this.selectedMes) return;
+    this.elegirPeriodo({ mes: hoy.getMonth() + 1, anio: hoy.getFullYear() });
+  }
+
+  elegirPeriodo(p: { mes: number; anio: number }): void {
+    this.selectedMes = p.mes;
+    this.selectedAnio = p.anio;
+    this.mesAnioFecha = new Date(p.anio, p.mes - 1, 1);
+    this.onMesAnioChange();
+  }
+
+  /** Clic en una celda del equipo: carga el mes de esa persona y abre el editor del dia. */
+  abrirDesdeRoster(ev: CeldaRoster): void {
+    if (!this.idCuadroActual) {
+      this.toastWarn('El cuadro del periodo aun no esta listo. Intenta de nuevo en un momento.');
+      return;
+    }
+    const { persona, dia } = ev;
+    this.selectedEmpleados = [persona.id];
+    this.cuadrosEmpleados.clear();
+
+    this.calculoService.getCuadroMesEmpleado(persona.id, this.selectedAnio, this.selectedMes).subscribe({
+      next: data => {
+        this.cuadrosEmpleados.set(persona.id, { idCuadro: this.idCuadroActual, cuadro: data });
+        this.cuadro = data;
+        this.festivosMes = data.festivos || this.festivosMes;
+        this.construirCalendario();
+        const celda = this.calendario.find(x => x.esDelMes && x.fecha === dia.fecha);
+        if (celda) this.abrirEdicion(celda);
+      },
+      error: () => this.toastError('No se pudieron cargar los turnos de la persona')
+    });
+  }
+
+  /** Clic en el nombre dentro del equipo: abre su calendario del mes. */
+  verCalendarioDe(persona: RosterPersona): void {
+    this.vista = 'calendario';
+    localStorage.setItem('cuadro_turnos_vista', 'calendario');
+    this.selectedEmpleados = [];
+    const emp = this.empleados.find(e => e.id === persona.id) ?? { id: persona.id, nombre: persona.nombre };
+    this.seleccionarEmpleado(emp);
+  }
+
+  /** Celda del equipo resaltada mientras se edita. */
+  get seleccionRoster(): { id: number; fecha: string } | null {
+    return this.showEditDialog && this.selectedEmpleado && this.editForm.fecha
+      ? { id: this.selectedEmpleado, fecha: this.editForm.fecha }
+      : null;
+  }
+
+  private fmtHoras(n: number): string {
+    return (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' h';
+  }
+
+  /** Indicadores de la franja superior segun la vista. */
+  get kpis(): IndicadorKpi[] {
+    if (!this.unidadActual) return [];
+
+    if (this.vista === 'equipo') {
+      const r = this.roster;
+      if (!r) return [];
+      const habiles = r.dias.filter(d => !d.es_domingo && !d.es_festivo).length;
+      return [
+        { icono: 'bi bi-people', etiqueta: 'Personas', valor: String(r.resumen.personas), detalle: this.unidadActual.nombre, tono: 'info' },
+        { icono: 'bi bi-clock-history', etiqueta: 'Horas programadas', valor: this.fmtHoras(r.resumen.horas_totales), detalle: 'Total del mes', tono: 'neutro' },
+        {
+          icono: 'bi bi-calendar-check', etiqueta: 'Días sin cobertura', valor: String(r.resumen.dias_sin_cobertura),
+          detalle: `de ${habiles} días hábiles`, tono: r.resumen.dias_sin_cobertura ? 'aviso' : 'ok'
+        },
+        {
+          icono: 'bi bi-exclamation-triangle', etiqueta: 'Alertas de jornada', valor: String(r.resumen.con_exceso),
+          detalle: r.resumen.con_exceso ? 'Personas sobre la jornada semanal' : 'Sin excesos', tono: r.resumen.con_exceso ? 'alerta' : 'ok'
+        }
+      ];
+    }
+
+    const t = this.cuadro?.totales;
+    if (!t) return [];
+    const festivas = t.festivas + t.festivas_nocturnas;
+    return [
+      { icono: 'bi bi-clock-history', etiqueta: 'Total del mes', valor: this.fmtHoras(t.total), detalle: this.nombresSeleccionados, tono: 'info' },
+      { icono: 'bi bi-sun', etiqueta: 'Normales', valor: this.fmtHoras(t.normales), tono: 'neutro' },
+      { icono: 'bi bi-moon-stars', etiqueta: 'Nocturnas', valor: this.fmtHoras(t.nocturnas), tono: 'neutro' },
+      { icono: 'bi bi-flag', etiqueta: 'Dominicales y festivas', valor: this.fmtHoras(festivas), tono: festivas ? 'aviso' : 'neutro' }
+    ];
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // GUIA INTERACTIVA (Driver.js)
+  // ═══════════════════════════════════════════════════════════
+
+  private guiaProgramada = false;
+
+  /** Abre el recorrido guiado desde el boton «Guía». */
+  iniciarGuia(): void {
+    if (!this.tour.iniciar(pasosCuadro(this.vista), { id: GUIA_CUADRO })) {
+      this.toastInfo('Selecciona una unidad funcional para ver la guía completa.');
+    }
+  }
+
+  /** La primera vez que la persona entra con una unidad cargada, se muestra la guia. */
+  private programarGuiaInicial(): void {
+    if (this.guiaProgramada) return;
+    this.guiaProgramada = true;
+    setTimeout(() => {
+      if (!this.showSelectorUnidad) this.tour.iniciarSiPrimeraVez(GUIA_CUADRO, pasosCuadro(this.vista));
+    }, 900);
+  }
+
   refrescarPagina(): void {
     window.location.reload();
   }
@@ -1483,7 +1577,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   // ELIMINAR CUADRO COMPLETO
   // ═══════════════════════════════════════════════════════════
 
-  eliminarCuadroCompleto(): void {
+  async eliminarCuadroCompleto(): Promise<void> {
     if (!this.selectedEmpleados.length) {
       this.toastWarn('Selecciona al menos un empleado primero');
       return;
@@ -1526,8 +1620,15 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   // SINCRONIZAR FESTIVOS
   // ═══════════════════════════════════════════════════════════
 
-  sincronizarFestivos(): void {
-    if (!confirm('¿Desea sincronizar los festivos desde la API externa? Esto puede tomar unos segundos.')) {
+  async sincronizarFestivos(): Promise<void> {
+    const okFest = await this.jadeConfirm.pedir({
+      titulo: 'Sincronizar festivos',
+      mensaje: '¿Sincronizar los festivos desde la API externa?',
+      detalle: 'Esto puede tomar unos segundos.',
+      tono: 'info',
+      labelAceptar: 'Sincronizar',
+    });
+    if (!okFest) {
       return;
     }
 
@@ -1553,9 +1654,9 @@ export class CuadroMesEmpleadoComponent implements OnInit {
       .subscribe({
         next: (response) => {
           if (response.success) {
-            this.toastOk('✅ Conexión exitosa con API de festivos');
+            this.toastOk('Conexión exitosa con API de festivos');
           } else {
-            this.toastError('❌ ' + response.message);
+            this.toastError(response.message);
           }
         },
         error: (err) => {
@@ -1823,4 +1924,76 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     this.archivoSeleccionado = null;
     this.resultadoImportacion = null;
   }
+  // ═══════════════════════════════════════════════════════
+  // ASIGNACIÓN MÚLTIPLE (BULK)
+  // ═══════════════════════════════════════════════════════
+
+  abrirBulkDialog(): void {
+    if (!this.selectedEmpleados.length) {
+      this.toastWarn('Selecciona al menos un empleado');
+      return;
+    }
+    // Construir lista de días del mes con estado actual
+    const empId = this.selectedEmpleados[0];
+    const cuadro = this.cuadrosEmpleados.get(empId);
+    const LETRAS = ['Do','Lu','Ma','Mi','Ju','Vi','Sa'];
+    this.diasBulk = this.calendario.filter(d => d.esDelMes).map(d => {
+      const cuadroEmp = this.cuadrosEmpleados.get(empId);
+      const cuadroArr: any[] = cuadroEmp ? (Array.isArray(cuadroEmp) ? cuadroEmp : cuadroEmp.cuadro ?? []) : [];
+      const turno = cuadroArr.find((tt: any) => tt.fecha === d.fecha);
+      const dow = new Date(d.fecha + 'T00:00:00').getDay();
+      return {
+        fecha: d.fecha,
+        numero: d.numero,
+        letra: LETRAS[dow],
+        esFestivo: d.esFestivo,
+        esDomingo: d.esDomingo,
+        tieneAsignacion: !!(turno && (turno.idAsignacion || turno.esDescanso)),
+        codigoTurno: turno?.plantilla?.codigo ?? (turno?.esDescanso ? 'D' : undefined),
+        colorTurno: turno?.plantilla?.color_hex ?? undefined,
+      } as DiaSeleccion;
+    });
+    this.showBulkDialog = true;
+  }
+
+  async aplicarBulk(payload: BulkPayload): Promise<void> {
+    if (!payload.fechas.length) return;
+    this.showBulkDialog = false;
+    const empIds = this.selectedEmpleados;
+    const ok = await this.jadeConfirm.pedir({
+      titulo: 'Confirmar asignación múltiple',
+      mensaje: `¿Aplicar ${payload.esDescanso ? 'descanso' : 'turno seleccionado'} a ${payload.fechas.length} día(s) para ${empIds.length} persona(s)?`,
+      detalle: 'Los turnos existentes en esos días serán reemplazados.',
+      tono: 'warning',
+      labelAceptar: 'Aplicar',
+    });
+    if (!ok) return;
+    this.isLoading = true;
+    let pendientes = payload.fechas.length * empIds.length;
+    let errores = 0;
+    for (const idEmpleado of empIds) {
+      for (const fecha of payload.fechas) {
+        const body: any = {
+          id_empleado: idEmpleado,
+          fecha,
+          id_cuadro: this.idCuadroActual,
+          es_descanso: payload.esDescanso,
+          id_plantilla: payload.esDescanso ? null : payload.idPlantilla,
+        };
+        this.asignacionService.createAsignacion(body).subscribe({
+          next: () => { pendientes--; if (pendientes === 0) this.onBulkDone(errores); },
+          error: () => { errores++; pendientes--; if (pendientes === 0) this.onBulkDone(errores); },
+        });
+      }
+    }
+  }
+
+  private onBulkDone(errores: number): void {
+    this.isLoading = false;
+    if (errores > 0) this.toastWarn(`Aplicado con ${errores} errores`);
+    else this.toastOk('Turnos aplicados correctamente');
+    this.selectedEmpleados.forEach(id => this.cargarCuadroEmpleado(id));
+  }
+
+
 }

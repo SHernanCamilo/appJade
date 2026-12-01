@@ -1,130 +1,42 @@
-.page-container { padding: 1.5rem; max-width: 1200px; margin: 0 auto; }
+:host { display: block; --borde: #e5e7eb; --texto: #111827; --suave: #6b7280; --primario: #4f46e5; }
 
-.page-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1.5rem;
-  background: #fff;
-  border-radius: 10px;
-  padding: 1.25rem 1.5rem;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-}
+/* Misma anchura y espaciado que el Cuadro de Turnos, para aprovechar toda la pantalla */
+.cfg-page { max-width: 1680px; margin: 0 auto; padding: 1.25rem 1.5rem 2rem; }
 
-.btn-back {
-  background: none;
-  border: none;
-  color: #6b7280;
-  cursor: pointer;
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  flex-shrink: 0;
-}
-.btn-back:hover { color: #10b981; }
+/* ───── Encabezado ───── */
+.cfg-enc { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 1rem 1.15rem; background: #fff; border: 1px solid var(--borde); border-radius: 14px; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05); }
+.cfg-volver { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.6rem; border-radius: 8px; color: var(--suave); font-size: 0.82rem; text-decoration: none; transition: background 0.15s, color 0.15s; }
+.cfg-volver:hover { background: #f3f4f6; color: var(--texto); }
+.cfg-titulo { display: flex; align-items: center; gap: 0.8rem; margin-right: auto; }
+.cfg-icono { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; font-size: 1.2rem; box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3); }
+.cfg-titulo h1 { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--texto); line-height: 1.2; }
+.cfg-titulo p { margin: 0; font-size: 0.8rem; color: var(--suave); }
 
-.header-icon {
-  width: 40px;
-  height: 40px;
-  background: #f0fdf4;
-  border: 1.5px solid #bbf7d0;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #10b981;
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
+.cfg-herramientas { display: inline-flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.cfg-empresa { display: flex; align-items: center; gap: 0.6rem; padding: 0.3rem 0.4rem 0.3rem 0.8rem; border: 1px solid var(--borde); border-radius: 11px; background: #fafafa; }
+.cfg-empresa-label { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 700; color: #374151; }
+.cfg-empresa-label i { color: var(--primario); }
+.cfg-empresa-fija { padding: 0.35rem 0.8rem; border-radius: 8px; background: #fff; font-size: 0.88rem; font-weight: 700; color: var(--texto); }
 
-.header-content h1 {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 800;
-  color: #1f2937;
-}
-.header-content p {
-  margin: 0.15rem 0 0;
-  color: #6b7280;
-  font-size: 0.82rem;
-}
+.btn-guia { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.85rem; border: 1px solid #c7d2fe; border-radius: 10px; background: #eef2ff; color: #3730a3; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+.btn-guia:hover { background: #e0e7ff; }
 
-/* Tabs */
-:host ::ng-deep .config-tabs .p-tabview-nav {
-  border-bottom: 2px solid #f0f0f0;
-  padding: 0 0.5rem;
-  gap: 0.5rem;
-}
+/* ───── Pestañas ───── (p-tabview renderiza p-tablist / p-tab / p-tablist-active-bar) */
+:host ::ng-deep .config-tabs .p-tablist-tab-list { gap: 0.25rem; padding: 0 0.25rem; border: 0; border-bottom: 2px solid #eef0f3; background: transparent; }
+:host ::ng-deep .config-tabs .p-tab { display: flex; align-items: center; gap: 0.45rem; padding: 0.8rem 1.1rem; border: 0; background: transparent; font-size: 0.86rem; font-weight: 600; color: var(--suave); transition: color 0.15s, background 0.15s; }
+:host ::ng-deep .config-tabs .p-tab:hover { background: #f9fafb; color: #374151; border-radius: 8px 8px 0 0; }
+:host ::ng-deep .config-tabs .p-tab.p-tab-active,
+:host ::ng-deep .config-tabs .p-tab.p-tab-active .tab-icon { color: var(--primario) !important; background: transparent; }
+:host ::ng-deep .config-tabs .p-tablist-active-bar { height: 3px; background: var(--primario) !important; }
+:host ::ng-deep .config-tabs .p-tabpanels { padding: 0; background: transparent; }
+.tab-icon { font-size: 1rem; }
 
-:host ::ng-deep .config-tabs .p-tabview-nav li .p-tabview-nav-link {
-  padding: 0.75rem 1.25rem;
-  border: none;
-  border-bottom: 3px solid transparent;
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: #6b7280;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  transition: all 0.2s;
-}
+/* Los componentes hijos ya no llevan su propio encabezado ni su ancho fijo */
+:host ::ng-deep app-cierre-cuadro .page-container,
+:host ::ng-deep app-parametrizacion .page-container { max-width: none; padding: 0; }
 
-:host ::ng-deep .config-tabs .p-tabview-nav li .p-tabview-nav-link:hover {
-  color: #374151;
-  background: #f9fafb;
-  border-radius: 6px 6px 0 0;
-}
-
-:host ::ng-deep .config-tabs .p-tabview-nav li.p-highlight .p-tabview-nav-link {
-  color: #10b981;
-  border-bottom-color: #10b981;
-  background: transparent;
-}
-
-:host ::ng-deep .config-tabs .p-tabview-panels {
-  padding: 0;
-}
-
-.tab-icon {
-  font-size: 0.9rem;
-}
-
-/* Quitar headers internos de los sub-componentes */
-:host ::ng-deep app-parametrizacion .page-container,
-:host ::ng-deep app-cierre-cuadro .page-container {
-  padding: 0;
-  max-width: none;
-}
-
-:host ::ng-deep app-parametrizacion .page-header,
-:host ::ng-deep app-cierre-cuadro .page-header {
-  display: none;
-}
-
-/* ═══════════ SELECTOR DE EMPRESA GLOBAL (header) ═══════════ */
-.empresa-selector {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-left: auto;
-}
-.empresa-selector-label {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #374151;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-.empresa-selector-label i { color: #6366f1; }
-.empresa-selector-fijo {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #1f2937;
-  background: #f3f4f6;
-  padding: 0.4rem 0.95rem;
-  border-radius: 8px;
+@media (max-width: 900px) {
+  .cfg-page { padding: 1rem; }
+  .cfg-herramientas { width: 100%; }
+  .cfg-empresa { flex: 1; }
 }

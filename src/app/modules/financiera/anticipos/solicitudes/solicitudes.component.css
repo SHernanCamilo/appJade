@@ -71,6 +71,9 @@
 .btn-motivo i { font-size: 0.875rem; }
 .btn-motivo:hover { border-color: #a855f7; color: #a855f7; background: #faf5ff; }
 .btn-motivo.active { border-color: #a855f7; background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%); color: white; }
+.btn-motivo-disabled { position: relative; cursor: not-allowed; opacity: 0.7; background: #f9fafb; }
+.btn-motivo-disabled:hover { border-color: #e5e7eb; color: #6b7280; background: #f9fafb; }
+.badge-proximamente { background: #f3f4f6; color: #6b7280; font-size: 0.65rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 10px; margin-left: 0.5rem; text-transform: uppercase; letter-spacing: 0.03em; }
 
 /* Cantidad */
 .cantidad-control { display: flex; align-items: center; border: 1px solid #d1d5db; border-radius: 6px; overflow: hidden; background: white; height: 1.75rem; }

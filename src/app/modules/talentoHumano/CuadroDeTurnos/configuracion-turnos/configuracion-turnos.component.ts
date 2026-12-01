@@ -5,13 +5,17 @@ import { RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { TabViewModule } from 'primeng/tabview';
 import { DropdownModule } from 'primeng/dropdown';
+import { TooltipModule } from 'primeng/tooltip';
 
 import { ParametrizacionComponent } from '../parametrizacion/parametrizacion.component';
 import { CierreCuadroComponent } from '../cierre-cuadro/cierre-cuadro.component';
 import { ConceptosCuadroComponent } from '../conceptos-cuadro/conceptos-cuadro.component';
+import { FestivosCuadroComponent } from '../festivos-cuadro/festivos-cuadro.component';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
 import { PermissionService } from '../../../../core/services/permission.service';
 import { environment } from '../../../../environments/environment';
+import { TourService } from '../../../../core/services/tour.service';
+import { GUIA_CONFIG_TURNOS, pasosConfiguracion } from '../tours/cuadro-turnos.tours';
 
 @Component({
   selector: 'app-configuracion-turnos',
@@ -22,9 +26,11 @@ import { environment } from '../../../../environments/environment';
     RouterModule,
     TabViewModule,
     DropdownModule,
+    TooltipModule,
     ParametrizacionComponent,
     CierreCuadroComponent,
     ConceptosCuadroComponent,
+    FestivosCuadroComponent,
     HasPermissionDirective
   ],
   templateUrl: './configuracion-turnos.component.html',
@@ -40,7 +46,8 @@ export class ConfiguracionTurnosComponent implements OnInit {
 
   constructor(
     public permissionService: PermissionService,
-    private http: HttpClient
+    private http: HttpClient,
+    private tour: TourService
   ) {}
 
   ngOnInit(): void {
@@ -65,6 +72,11 @@ export class ConfiguracionTurnosComponent implements OnInit {
       },
       error: () => { this.empresasLoaded = true; }
     });
+  }
+
+  /** Recorrido guiado de la pantalla (Driver.js). */
+  iniciarGuia(): void {
+    this.tour.iniciar(pasosConfiguracion(), { id: GUIA_CONFIG_TURNOS });
   }
 
   onEmpresaChange(): void {

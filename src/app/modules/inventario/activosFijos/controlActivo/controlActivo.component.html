@@ -70,6 +70,18 @@
             {{ buscando ? 'Consultando...' : 'Consultar' }}
           </button>
 
+          <!-- Escanear placa con la cámara (solo móvil/tablet) -->
+          <button
+            type="button"
+            class="ti-btn ti-btn--camara"
+            *ngIf="esMovilOTablet"
+            (click)="escanearPlaca()"
+            pTooltip="Escanear la placa con la cámara"
+            tooltipPosition="top">
+            <i class="pi pi-camera"></i>
+            Escanear placa
+          </button>
+
           <button
             type="button"
             class="ti-btn ti-btn--secondary"
@@ -80,6 +92,12 @@
           </button>
         </div>
       </section>
+
+      <!-- Cámara de OCR de placas (modal; se activa con "Escanear placa") -->
+      <app-placa-camera
+        #placaCamera
+        (detectado)="onPlacaDetectada($event)">
+      </app-placa-camera>
 
       <!-- ── Estado vacío ──────────────────────────────────────────── -->
       <div class="ti-vacio" *ngIf="!activo && resultados.length === 0 && !buscando && !sinResultados && !mostrarFormExterno">

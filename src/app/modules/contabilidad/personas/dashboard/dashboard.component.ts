@@ -22,6 +22,7 @@ import {
   CargoOpcion,
   Empleado,
   PersonaPayload,
+  PerfilJornadaOpcion,
   PersonaService,
   UsuarioLookup
 } from '../services/persona.service';
@@ -52,6 +53,8 @@ import {
 export class DashboardPersonasComponent implements OnInit, OnDestroy {
   form!: FormGroup;
   cargos: CargoOpcion[] = [];
+  perfilesJornada: PerfilJornadaOpcion[] = [];
+  perfilesOptions: { label: string; value: number; icono: string }[] = [];
   empresasOptions: { label: string; value: number }[] = [];
 
   esTransversal = false;
@@ -130,6 +133,7 @@ export class DashboardPersonasComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.cargarEmpresasDisponibles();
     this.cargarCargos();
+    this.cargarPerfiles();
     this.subs.push(
       this.documento$.pipe(
         debounceTime(450),
@@ -443,6 +447,20 @@ export class DashboardPersonasComponent implements OnInit, OnDestroy {
         this.isLoadingEmpresas = false;
         this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar las empresas disponibles' });
       }
+    });
+  }
+
+  private cargarPerfiles(): void {
+    this.personaService.perfilesJornada().subscribe({
+      next: (perfiles) => {
+        this.perfilesJornada = perfiles;
+        this.perfilesOptions = perfiles.map(p => ({
+          label: p.nombre,
+          value: p.id,
+          icono: p.icono ?? 'pi pi-users',
+        }));
+      },
+      error: () => { this.perfilesJornada = []; }
     });
   }
 

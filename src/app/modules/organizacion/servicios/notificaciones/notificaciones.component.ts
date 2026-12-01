@@ -311,7 +311,10 @@ export class NotificacionesComponent implements OnInit {
       identificacion: this.busqueda || undefined,
       fecha_desde: this.fechaDesde ? this.formatDate(this.fechaDesde) : undefined,
       fecha_hasta: this.fechaHasta ? this.formatDate(this.fechaHasta) : undefined,
-      per_page: 100,
+      // Paginas grandes = menos peticiones para el mismo mes. Antes 100 (p.ej.
+      // 5.000 correos = 50 peticiones en rafaga, que disparaban el rate limit).
+      // Con 500 son 10 peticiones, y ademas espaciadas (ver el setTimeout abajo).
+      per_page: 500,
       page: 1
     };
 
@@ -324,7 +327,9 @@ export class NotificacionesComponent implements OnInit {
           todosLosEmails.push(...res.data);
 
           if (page < res.meta.last_page) {
-            cargarPagina(page + 1);
+            // Espaciar 250 ms entre paginas: evita la rafaga que dispara el
+            // rate limit y reparte la carga del backend.
+            setTimeout(() => cargarPagina(page + 1), 250);
           } else {
             // Todas las páginas cargadas — filtrar por clínica si aplica y generar Excel
             let data = todosLosEmails;

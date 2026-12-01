@@ -111,10 +111,6 @@ export class MicrosoftAuthService {
             // que basta aceptar `window.location.origin` y cualquier subdominio
             // propio de medilaser (jade, jade-api, etc.) o un tunel de desarrollo.
             //
-            // Antes habia una lista fija con 'jade.medilaser.com.co' que NO incluia
-            // 'jade-api.medilaser.com.co': el mensaje de exito se descartaba en
-            // silencio y el popup quedaba pegado en "Procesando autenticacion..."
-            // aunque el backend ya habia respondido OK.
             let originHost = '';
             try { originHost = new URL(event.origin).hostname; } catch { originHost = ''; }
 

@@ -1,4 +1,4 @@
-import { Festivo, TurnoEmpleado } from '../services/calculo-horas.service';
+import { DesgloseDia, Festivo, TurnoEmpleado } from '../services/calculo-horas.service';
 import { Plantilla } from '../services/plantilla.service';
 
 export interface UnidadFuncionalTurno {
@@ -88,6 +88,92 @@ export const EMPTY_TURNO_EDIT_FORM: TurnoEditForm = {
   eventoFin: ''
 };
 
+// ───────────────────────── Calendario mensual ─────────────────────────
+
+/** Un dia de la cuadricula mensual (incluye los dias de relleno del mes anterior y siguiente). */
+export interface DiaCalendario {
+  fecha: string;            // YYYY-MM-DD
+  numero: number;           // día del mes
+  esDelMes: boolean;        // false si es relleno (mes anterior/siguiente)
+  esHoy: boolean;
+  esDomingo: boolean;
+  esFestivo: boolean;
+  nombreFestivo?: string;
+  turno?: any;              // turno del primer empleado seleccionado
+  turnosEmpleados?: { idEmpleado: number; nombre: string; turno: any }[]; // turnos de todos los seleccionados
+  desglose?: DesgloseDia;
+}
+
+// ───────────────────────── Vista de equipo (roster) ─────────────────────────
+
+export interface RosterTurno {
+  id: number;
+  fecha: string;
+  es_descanso: boolean;
+  hora_inicio: string | null;
+  hora_fin: string | null;
+  hora_inicio_2: string | null;
+  hora_fin_2: string | null;
+  rangos: { inicio: string; fin: string }[];
+  plantilla: { id: number; codigo: string; nombre: string; color_hex: string } | null;
+  observacion: string | null;
+}
+
+export interface RosterDia {
+  fecha: string;
+  dia: number;
+  dow: number;
+  letra: string;
+  es_domingo: boolean;
+  es_festivo: boolean;
+  nombre_festivo: string | null;
+}
+
+export interface RosterTotales {
+  total: number;
+  normales: number;
+  nocturnas: number;
+  festivas: number;
+  festivas_nocturnas: number;
+}
+
+export interface RosterPersona {
+  id: number;
+  nombre: string;
+  documento: string | null;
+  cargo: string | null;
+  tipo: 'empleado' | 'tercero';
+  es_responsable: boolean;
+  turnos: Record<string, RosterTurno>;
+  dias_trabajados: number;
+  descansos: number;
+  totales: RosterTotales;
+  semanas_exceso: { semana: string; horas: number }[];
+}
+
+export interface RosterData {
+  cuadro: { id: number; estado: string; anio: number; mes: number; id_unidad_funcional: number | null };
+  dias: RosterDia[];
+  personas: RosterPersona[];
+  cobertura: Record<string, number>;
+  jornada: {
+    horas_max_dia: number;
+    horas_max_semana: number;
+    horas_max_mes: number | null;
+    jornada_nocturna_inicio: string;
+    jornada_nocturna_fin: string;
+  };
+  resumen: { personas: number; horas_totales: number; con_exceso: number; dias_sin_cobertura: number };
+}
+
+/** Indicador del resumen superior (tarjetas KPI). */
+export interface IndicadorKpi {
+  icono: string;       // clase de icono (pi pi-* o bi bi-*)
+  etiqueta: string;
+  valor: string;
+  detalle?: string;
+  tono?: 'neutro' | 'ok' | 'aviso' | 'alerta' | 'info';
+}
 export function buildUnidadLabel(u: UnidadFuncionalTurno): string {
   return `${u.nombre} (${u.empresa?.nombre ?? 'Sin empresa'} - ${u.sede?.nombre ?? 'Sin sede'})`;
 }

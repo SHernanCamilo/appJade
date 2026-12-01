@@ -1,0 +1,133 @@
+<section class="roster">
+  <!-- Barra de herramientas -->
+  <div class="roster-tools" data-tour="roster-filtros">
+    <label class="roster-buscar">
+      <i class="pi pi-search" aria-hidden="true"></i>
+      <input type="search" placeholder="Buscar persona o documento" aria-label="Buscar persona"
+             [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
+    </label>
+
+    <button type="button" class="chip-filtro" [class.activo]="soloAlertas()"
+            (click)="soloAlertas.set(!soloAlertas())" [disabled]="!cantidadAlertas()"
+            pTooltip="Personas que superan la jornada semanal" tooltipPosition="top">
+      <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+      Con alertas <strong>{{ cantidadAlertas() }}</strong>
+    </button>
+
+    <ul class="leyenda" aria-label="Leyenda">
+      <li><i class="bi bi-sun-fill ic-dia"></i> Día</li>
+      <li><i class="bi bi-sunset-fill ic-tarde"></i> Tarde</li>
+      <li><i class="bi bi-moon-stars-fill ic-noche"></i> Noche</li>
+      <li><i class="bi bi-cup-hot-fill ic-descanso"></i> Descanso</li>
+      <li><span class="muestra muestra-festivo"></span> Festivo</li>
+      <li><span class="muestra muestra-domingo"></span> Domingo</li>
+    </ul>
+  </div>
+
+  @if (cargando() && !data()) {
+    <div class="roster-skeleton" aria-busy="true">
+      @for (f of skeletonFilas; track f) {
+        <div class="sk-fila"><span class="sk sk-avatar"></span><span class="sk sk-linea"></span><span class="sk sk-barra"></span></div>
+      }
+    </div>
+  } @else if (data()) {
+    @let d = data()!;
+    @if (!d.personas.length) {
+      <div class="roster-vacio">
+        <i class="bi bi-people" aria-hidden="true"></i>
+        <h3>Esta unidad aún no tiene personal asignado</h3>
+        <p>Asigna personas a la unidad funcional desde Organización para programar sus turnos.</p>
+      </div>
+    } @else {
+      <div class="roster-scroll" [class.cargando]="cargando()">
+        <table class="roster-tabla" [style.--dias]="columnas()">
+          <thead>
+            <tr>
+              <th class="col-persona enc" scope="col">Persona <span class="cuenta">{{ personas().length }}</span></th>
+              <th class="col-horas enc" scope="col">Horas</th>
+              @for (dia of d.dias; track dia.fecha) {
+                <th scope="col" class="col-dia enc"
+                    [class.festivo]="dia.es_festivo" [class.domingo]="dia.es_domingo && !dia.es_festivo"
+                    [class.hoy]="dia.fecha === hoy"
+                    [pTooltip]="dia.nombre_festivo ? 'Festivo: ' + dia.nombre_festivo : (dia.es_domingo ? 'Domingo' : '')"
+                    tooltipPosition="top">
+                  <span class="dia-letra">{{ dia.letra }}</span>
+                  <span class="dia-num">{{ dia.dia }}</span>
+                  @if (dia.es_festivo) { <i class="pi pi-flag-fill dia-bandera" aria-label="Festivo"></i> }
+                </th>
+              }
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (p of personas(); track p.id; let primera = $first) {
+              <tr>
+                <th scope="row" class="col-persona fila-persona">
+                  <button type="button" class="persona" (click)="personaClick.emit(p)"
+                          pTooltip="Ver su calendario del mes" tooltipPosition="right">
+                    <span class="avatar" [class.jefe]="p.es_responsable">{{ iniciales(p.nombre) }}</span>
+                    <span class="persona-datos">
+                      <span class="persona-nombre">{{ p.nombre }}</span>
+                      <span class="persona-cargo">
+                        @if (p.es_responsable) { <i class="pi pi-star-fill" aria-label="Responsable"></i> }
+                        {{ p.cargo || (p.tipo === 'tercero' ? 'Tercero' : 'Sin cargo') }}
+                      </span>
+                    </span>
+                  </button>
+                </th>
+
+                <td class="col-horas fila-horas" [attr.data-tour]="primera ? 'roster-horas' : null">
+                  <span class="horas-valor">{{ horas(p.totales.total) }}<small>h</small></span>
+                  <span class="horas-detalle">{{ p.dias_trabajados }} d</span>
+                  @if (p.semanas_exceso.length) {
+                    <i class="pi pi-exclamation-triangle horas-alerta" [pTooltip]="alertaTooltip(p)" tooltipPosition="top"
+                       aria-label="Supera la jornada semanal"></i>
+                  }
+                </td>
+
+                @for (dia of d.dias; track dia.fecha; let k = $index) {
+                  @let t = turnoDe(p, dia);
+                  <td class="celda" [class.festivo]="dia.es_festivo" [class.domingo]="dia.es_domingo && !dia.es_festivo"
+                      [class.hoy]="dia.fecha === hoy" [class.sel]="esSeleccionada(p, dia)">
+                    <button type="button" class="turno" [attr.data-tour]="primera && k === 1 ? 'roster-celda' : null"
+                            [class.trabajo]="esTrabajo(t)" [class.descanso]="t?.es_descanso" [class.vacio]="!t"
+                            [disabled]="soloLectura()"
+                            [style.--c]="t && esTrabajo(t) ? color(t) : null"
+                            [style.--c2]="t && esTrabajo(t) ? colorOscuro(t) : null"
+                            [pTooltip]="tooltip(p, dia, t)" tooltipPosition="top"
+                            [attr.aria-label]="tooltip(p, dia, t)"
+                            (click)="clic(p, dia)">
+                      @if (t && esTrabajo(t)) {
+                        <i class="bi" [class]="franja(t).icono" aria-hidden="true"></i>
+                        <b>{{ codigo(t) }}</b>
+                      } @else if (t && t.es_descanso) {
+                        <i class="bi bi-cup-hot-fill" aria-hidden="true"></i>
+                      } @else {
+                        <i class="pi pi-plus" aria-hidden="true"></i>
+                      }
+                    </button>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="d.dias.length + 2" class="sin-resultados">Ninguna persona coincide con el filtro.</td></tr>
+            }
+          </tbody>
+
+          <tfoot>
+            <tr data-tour="roster-cobertura">
+              <th class="col-persona pie" scope="row">Cobertura diaria</th>
+              <td class="col-horas pie"></td>
+              @for (dia of d.dias; track dia.fecha) {
+                <td class="pie celda-cob" [class.festivo]="dia.es_festivo" [class.domingo]="dia.es_domingo && !dia.es_festivo">
+                  <span class="cob" [class.cero]="coberturaDe(dia) === 0 && !dia.es_domingo && !dia.es_festivo"
+                        [class.lleno]="coberturaDe(dia) > 0">{{ coberturaDe(dia) || '·' }}</span>
+                </td>
+              }
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    }
+  }
+</section>

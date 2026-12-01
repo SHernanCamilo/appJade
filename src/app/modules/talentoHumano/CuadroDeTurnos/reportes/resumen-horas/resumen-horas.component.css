@@ -1,0 +1,71 @@
+:host { display: block; --borde: #e5e7eb; --texto: #111827; --suave: #6b7280; --primario: #4f46e5; }
+
+.rh-tools { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; padding: 0.9rem 1rem; background: #fff; border: 1px solid var(--borde); border-radius: 14px; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05); }
+.rh-campo { display: flex; flex-direction: column; gap: 0.3rem; }
+.rh-campo label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.74rem; font-weight: 600; color: #374151; }
+.rh-campo label i { color: var(--primario); }
+
+.rh-mes { display: inline-flex; align-items: center; gap: 0.3rem; margin-left: 0.25rem; }
+.rh-mes-etiqueta { min-width: 9.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--borde); border-radius: 9px; background: #fff; text-align: center; font-size: 0.92rem; font-weight: 700; color: var(--texto); }
+.btn-ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--borde); border-radius: 9px; background: #fff; color: #4b5563; cursor: pointer; transition: all 0.15s; }
+.btn-ico:hover { border-color: #a5b4fc; color: var(--primario); background: #eef2ff; }
+.btn-hoy { padding: 0.45rem 0.8rem; border: 1px solid #c7d2fe; border-radius: 9px; background: #eef2ff; color: #3730a3; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+.btn-hoy:hover { background: #e0e7ff; }
+.btn-excel { display: inline-flex; align-items: center; gap: 0.45rem; margin-left: auto; padding: 0.55rem 1rem; border: 1px solid #a7f3d0; border-radius: 10px; background: #ecfdf5; color: #047857; font-size: 0.84rem; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+.btn-excel:hover:not(:disabled) { background: #d1fae5; }
+.btn-excel:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-pri { display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.5rem; padding: 0.55rem 1rem; border-radius: 10px; background: var(--primario); color: #fff; font-size: 0.84rem; font-weight: 600; text-decoration: none; box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25); }
+.btn-pri:hover { background: #4338ca; }
+
+.cargando { opacity: 0.55; pointer-events: none; transition: opacity 0.2s; }
+
+/* ───── Graficas ───── */
+.rh-graficas { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); gap: 1rem; margin-bottom: 1rem; }
+@media (max-width: 1000px) { .rh-graficas { grid-template-columns: 1fr; } }
+.rh-card { background: #fff; border: 1px solid var(--borde); border-radius: 14px; padding: 1rem 1.15rem; box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05); }
+.rh-card header { margin-bottom: 0.6rem; }
+.rh-card h3 { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--texto); }
+.rh-card small { color: var(--suave); font-size: 0.76rem; }
+.rh-chart { position: relative; height: 260px; }
+.pt { display: inline-block; width: 0.6rem; height: 0.6rem; margin: 0 0.15rem 0 0.4rem; border-radius: 3px; }
+.pt.rojo { background: #fca5a5; } .pt.amarillo { background: #fcd34d; } .pt.indigo { background: #818cf8; }
+
+/* ───── Tabla ───── */
+.rh-tabla-wrap { overflow-x: auto; }
+:host ::ng-deep .rh-tabla .p-datatable-thead > tr > th { padding: 0.65rem 0.75rem; background: #f9fafb; border-color: #eef0f3; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: #4b5563; white-space: nowrap; }
+:host ::ng-deep .rh-tabla .p-datatable-tbody > tr > td { padding: 0.55rem 0.75rem; border-color: #f1f2f4; font-size: 0.86rem; }
+:host ::ng-deep .rh-tabla .p-datatable-tbody > tr:hover > td { background: #f9fafb; }
+:host ::ng-deep .rh-tabla .p-datatable-tfoot > tr > td { padding: 0.65rem 0.75rem; background: #f9fafb; border-color: #eef0f3; font-weight: 700; }
+.izq { text-align: left !important; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.num.total { font-weight: 700; color: var(--texto); }
+.num.extra { color: #b45309; font-weight: 700; }
+.est { text-align: center !important; white-space: nowrap; }
+
+.persona { display: flex; align-items: center; gap: 0.65rem; }
+.avatar { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, #818cf8, #6366f1); color: #fff; font-size: 0.7rem; font-weight: 700; }
+.persona-datos { display: flex; flex-direction: column; line-height: 1.25; min-width: 0; }
+.persona-datos strong { font-size: 0.85rem; color: var(--texto); }
+.persona-datos small { font-size: 0.72rem; color: var(--suave); }
+
+.estado { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+.estado.ok { background: #d1fae5; color: #065f46; }
+.estado.aviso { background: #fef3c7; color: #92400e; cursor: help; }
+
+.rh-nota { display: flex; gap: 0.5rem; margin: 0.9rem 0 0; padding: 0.7rem 0.9rem; border-radius: 10px; background: #f3f4f6; color: #4b5563; font-size: 0.78rem; line-height: 1.5; }
+.rh-nota i { margin-top: 0.15rem; color: #6b7280; }
+
+/* ───── Estados ───── */
+.rh-estado { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; padding: 3.5rem 1rem; background: #fff; border: 1px dashed #c7d2fe; border-radius: 14px; text-align: center; color: var(--suave); }
+.rh-estado i { font-size: 2.2rem; color: #a5b4fc; }
+.rh-estado h3 { margin: 0.25rem 0 0; font-size: 1.05rem; color: var(--texto); }
+.rh-estado p { max-width: 30rem; margin: 0 0 0.5rem; font-size: 0.86rem; }
+.rh-estado.error { flex-direction: row; justify-content: center; border-color: #fecaca; background: #fef2f2; color: #991b1b; padding: 1rem; }
+.rh-estado.error i { font-size: 1rem; color: #b91c1c; }
+
+.rh-skeleton { display: flex; flex-direction: column; gap: 1rem; }
+.sk-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; }
+.sk { display: block; height: 78px; border-radius: 12px; background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 37%, #f3f4f6 63%); background-size: 400% 100%; animation: brillo 1.4s ease infinite; }
+.sk.sk-grande { height: 280px; }
+@keyframes brillo { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }

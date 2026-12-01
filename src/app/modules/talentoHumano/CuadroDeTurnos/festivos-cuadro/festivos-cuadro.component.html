@@ -1,0 +1,191 @@
+<p-toast />
+<p-confirmDialog />
+
+<!-- ═════════ Festivos del año ═════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-title">
+      <i class="pi pi-calendar"></i>
+      <span>Festivos y domingos</span>
+    </div>
+    <div class="section-actions">
+      <div class="anio-nav">
+        <button type="button" class="btn-icon" (click)="cambiarAnio(-1)" pTooltip="Año anterior" aria-label="Año anterior">
+          <i class="pi pi-chevron-left"></i>
+        </button>
+        <strong>{{ anio() }}</strong>
+        <button type="button" class="btn-icon" (click)="cambiarAnio(1)" pTooltip="Año siguiente" aria-label="Año siguiente">
+          <i class="pi pi-chevron-right"></i>
+        </button>
+      </div>
+      <p-button label="Generar año con reglas" icon="pi pi-sync" size="small" [outlined]="true"
+        [loading]="guardando()" (onClick)="generarAnio()"
+        pTooltip="Crea los festivos del año a partir de las reglas. No sobrescribe los editados a mano." />
+      <p-button label="Agregar festivo" icon="pi pi-plus" size="small" (onClick)="abrirFestivo()" />
+    </div>
+  </div>
+
+  <p class="nota">
+    Los domingos se tratan siempre como día de recargo dominical. Aquí se administran los festivos adicionales.
+    {{ activos() }} festivos activos en {{ anio() }}.
+  </p>
+
+  @if (cargando()) {
+    <div class="estado-vacio"><i class="pi pi-spin pi-spinner"></i> Cargando festivos...</div>
+  } @else if (!festivos().length) {
+    <div class="estado-vacio">
+      <i class="pi pi-info-circle"></i>
+      No hay festivos para {{ anio() }}. Usa "Generar año con reglas".
+    </div>
+  } @else {
+    <div class="festivos-lista">
+      @for (f of festivos(); track f.id) {
+        <div class="festivo-item" [class.inactivo]="!f.estado">
+          <div class="festivo-fecha">
+            <span class="festivo-dia">{{ f.fecha.substring(8, 10) }}</span>
+            <span class="festivo-mes">{{ f.fecha | date: 'MMM' }}</span>
+          </div>
+          <div class="festivo-info">
+            <span class="festivo-nombre">{{ f.nombre }}</span>
+            <small>{{ diaSemana(f.fecha) }}</small>
+          </div>
+          <p-tag [value]="f.origen === 'regla' ? 'Regla' : 'Manual'" [severity]="f.origen === 'regla' ? 'info' : 'warn'" />
+          @if (!f.estado) { <p-tag value="Inactivo" severity="danger" /> }
+          <div class="festivo-acciones">
+            <button type="button" class="btn-icon" (click)="abrirFestivo(f)" pTooltip="Editar" aria-label="Editar festivo">
+              <i class="pi pi-pencil"></i>
+            </button>
+            <button type="button" class="btn-icon" (click)="alternarFestivo(f)"
+              [pTooltip]="f.estado ? 'Desactivar' : 'Activar'" [attr.aria-label]="f.estado ? 'Desactivar festivo' : 'Activar festivo'">
+              <i class="pi" [class.pi-eye-slash]="f.estado" [class.pi-eye]="!f.estado"></i>
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<!-- ═════════ Reglas parametrizables ═════════ -->
+<div class="section-card">
+  <div class="section-header">
+    <div class="section-title">
+      <i class="pi pi-sliders-h"></i>
+      <span>Reglas de festivos</span>
+    </div>
+    <p-button label="Nueva regla" icon="pi pi-plus" size="small" [outlined]="true" (onClick)="abrirRegla()" />
+  </div>
+  <p class="nota">
+    Cada regla define cómo se calcula un festivo cada año: fecha fija, relativa a Semana Santa y, si aplica, traslado al lunes (Ley 51 de 1983).
+  </p>
+
+  <div class="reglas-grid">
+    @for (r of reglas(); track r.id) {
+      <div class="regla-card" [class.inactivo]="!r.activo">
+        <div class="regla-cabecera">
+          <span class="regla-nombre">{{ r.nombre }}</span>
+          <div class="festivo-acciones">
+            <button type="button" class="btn-icon" (click)="abrirRegla(r)" pTooltip="Editar" aria-label="Editar regla">
+              <i class="pi pi-pencil"></i>
+            </button>
+            @if (r.activo) {
+              <button type="button" class="btn-icon btn-peligro" (click)="desactivarRegla(r)" pTooltip="Desactivar" aria-label="Desactivar regla">
+                <i class="pi pi-ban"></i>
+              </button>
+            }
+          </div>
+        </div>
+        <span class="regla-detalle">{{ descripcionRegla(r) }}</span>
+        <small class="regla-vigencia">
+          Desde {{ r.vigente_desde_anio }}{{ r.vigente_hasta_anio ? ' hasta ' + r.vigente_hasta_anio : '' }}
+        </small>
+      </div>
+    }
+  </div>
+</div>
+
+<!-- ═════════ Diálogo: festivo ═════════ -->
+<p-dialog [visible]="dialogFestivo()" (visibleChange)="dialogFestivo.set($event)"
+  [header]="festivoEditandoId ? 'Editar festivo' : 'Agregar festivo'"
+  [modal]="true" [style]="{ width: '28rem' }" [draggable]="false">
+  <div class="form-grid">
+    <div class="form-field">
+      <label for="fest-fecha">Fecha</label>
+      <input id="fest-fecha" type="date" pInputText [(ngModel)]="festivoForm.fecha" />
+    </div>
+    <div class="form-field">
+      <label for="fest-nombre">Nombre</label>
+      <input id="fest-nombre" type="text" pInputText maxlength="150" [(ngModel)]="festivoForm.nombre" />
+    </div>
+    <div class="form-field">
+      <label for="fest-desc">Descripción (opcional)</label>
+      <input id="fest-desc" type="text" pInputText [(ngModel)]="festivoForm.descripcion" />
+    </div>
+  </div>
+  <ng-template pTemplate="footer">
+    <p-button label="Cancelar" [text]="true" (onClick)="dialogFestivo.set(false)" />
+    <p-button label="Guardar" icon="pi pi-check" [loading]="guardando()" (onClick)="guardarFestivo()" />
+  </ng-template>
+</p-dialog>
+
+<!-- ═════════ Diálogo: regla ═════════ -->
+<p-dialog [visible]="dialogRegla()" (visibleChange)="dialogRegla.set($event)"
+  [header]="reglaForm.id ? 'Editar regla' : 'Nueva regla'"
+  [modal]="true" [style]="{ width: '32rem' }" [draggable]="false">
+  <div class="form-grid">
+    <div class="form-field">
+      <label for="reg-nombre">Nombre del festivo</label>
+      <input id="reg-nombre" type="text" pInputText maxlength="150" [(ngModel)]="reglaForm.nombre" />
+    </div>
+    <div class="form-field">
+      <label for="reg-base">Cómo se calcula</label>
+      <p-dropdown inputId="reg-base" [options]="bases" optionLabel="label" optionValue="value"
+        [(ngModel)]="reglaForm.base" appendTo="body" />
+    </div>
+
+    @if (reglaForm.base === 'fecha') {
+      <div class="form-row">
+        <div class="form-field">
+          <label for="reg-mes">Mes</label>
+          <p-dropdown inputId="reg-mes" [options]="meses" optionLabel="label" optionValue="value"
+            [(ngModel)]="reglaForm.mes" appendTo="body" placeholder="Mes" />
+        </div>
+        <div class="form-field">
+          <label for="reg-dia">Día</label>
+          <p-inputNumber inputId="reg-dia" [(ngModel)]="reglaForm.dia" [min]="1" [max]="31" [showButtons]="false" />
+        </div>
+      </div>
+    } @else {
+      <div class="form-field">
+        <label for="reg-pascua">Días desde el domingo de Pascua</label>
+        <p-inputNumber inputId="reg-pascua" [(ngModel)]="reglaForm.dias_desde_pascua" [min]="-60" [max]="100" [showButtons]="true" />
+        <small>Negativo = antes de Pascua (Viernes Santo = −2).</small>
+      </div>
+    }
+
+    <label class="check-linea">
+      <p-checkbox [(ngModel)]="reglaForm.traslada_lunes" [binary]="true" inputId="reg-lunes" />
+      <span>Si no cae lunes, pasa al lunes siguiente</span>
+    </label>
+
+    <div class="form-row">
+      <div class="form-field">
+        <label for="reg-desde">Vigente desde (año)</label>
+        <p-inputNumber inputId="reg-desde" [(ngModel)]="reglaForm.vigente_desde_anio" [useGrouping]="false" [min]="1983" [max]="2100" />
+      </div>
+      <div class="form-field">
+        <label for="reg-hasta">Hasta (año, opcional)</label>
+        <p-inputNumber inputId="reg-hasta" [(ngModel)]="reglaForm.vigente_hasta_anio" [useGrouping]="false" [min]="1983" [max]="2100" />
+      </div>
+    </div>
+
+    <label class="check-linea">
+      <p-checkbox [(ngModel)]="reglaForm.activo" [binary]="true" inputId="reg-activo" />
+      <span>Regla activa</span>
+    </label>
+  </div>
+  <ng-template pTemplate="footer">
+    <p-button label="Cancelar" [text]="true" (onClick)="dialogRegla.set(false)" />
+    <p-button label="Guardar" icon="pi pi-check" [loading]="guardando()" (onClick)="guardarRegla()" />
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,50 @@
+:host { display: block; }
+
+.section-card { background: #fff; border-radius: 12px; padding: 1.25rem; margin-bottom: 1.25rem; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06); border: 1px solid #f0f0f0; }
+.section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
+.section-title { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 700; color: #1f2937; }
+.section-title i { color: #6366f1; }
+.section-actions { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.nota { margin: 0 0 1rem; color: #6b7280; font-size: 0.82rem; }
+
+.anio-nav { display: flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.35rem; border: 1.5px solid #e5e7eb; border-radius: 8px; font-size: 0.9rem; }
+.anio-nav strong { min-width: 3rem; text-align: center; color: #1f2937; }
+
+.btn-icon { background: none; border: none; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #6366f1; cursor: pointer; transition: background 0.15s; }
+.btn-icon:hover { background: #eef2ff; }
+.btn-icon.btn-peligro { color: #ef4444; }
+.btn-icon.btn-peligro:hover { background: #fee2e2; }
+
+.estado-vacio { display: flex; align-items: center; gap: 0.5rem; padding: 1.5rem; color: #6b7280; font-size: 0.9rem; justify-content: center; }
+
+.festivos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.6rem; }
+.festivo-item { display: flex; align-items: center; gap: 0.75rem; padding: 0.55rem 0.75rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; }
+.festivo-item.inactivo { background: #f9fafb; border-color: #e5e7eb; opacity: 0.65; }
+.festivo-fecha { display: flex; flex-direction: column; align-items: center; min-width: 2.6rem; line-height: 1.1; }
+.festivo-dia { font-size: 1.15rem; font-weight: 800; color: #dc2626; }
+.festivo-mes { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: #991b1b; }
+.festivo-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.festivo-nombre { font-weight: 600; color: #1f2937; font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.festivo-info small { color: #6b7280; text-transform: capitalize; }
+.festivo-acciones { display: flex; gap: 0.1rem; }
+
+.reglas-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.75rem; }
+.regla-card { display: flex; flex-direction: column; gap: 0.2rem; background: #f9fafb; border: 1.5px solid #e5e7eb; border-radius: 10px; padding: 0.75rem; transition: border-color 0.2s; }
+.regla-card:hover { border-color: #6366f1; }
+.regla-card.inactivo { opacity: 0.5; }
+.regla-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.regla-nombre { font-weight: 700; color: #1f2937; font-size: 0.88rem; }
+.regla-detalle { font-size: 0.8rem; color: #374151; }
+.regla-vigencia { color: #9ca3af; }
+
+.form-grid { display: flex; flex-direction: column; gap: 0.85rem; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.form-field { display: flex; flex-direction: column; gap: 0.25rem; }
+.form-field label { font-size: 0.78rem; font-weight: 600; color: #374151; }
+.form-field small { color: #6b7280; font-size: 0.72rem; }
+.check-linea { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: #374151; cursor: pointer; }
+
+@media (max-width: 640px) {
+  .form-row { grid-template-columns: 1fr; }
+  .section-actions { width: 100%; }
+}

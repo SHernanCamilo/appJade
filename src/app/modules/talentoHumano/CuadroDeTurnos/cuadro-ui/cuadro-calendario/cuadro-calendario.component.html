@@ -1,0 +1,72 @@
+<section class="cal" aria-label="Calendario de turnos">
+  <div class="cal-semana" aria-hidden="true">
+    @for (d of semana; track d) { <span [class.fin]="$index >= 5">{{ d }}</span> }
+  </div>
+
+  @if (cargando()) {
+    <div class="cal-grid" aria-busy="true">
+      @for (i of skeleton; track i) { <div class="celda sk"></div> }
+    </div>
+  } @else {
+    <div class="cal-grid">
+      @for (dia of dias(); track dia.fecha) {
+        <div class="celda"
+             [class.fuera]="!dia.esDelMes"
+             [class.hoy]="dia.esHoy"
+             [class.festivo]="dia.esDelMes && !!dia.nombreFestivo"
+             [class.domingo]="dia.esDomingo && dia.esDelMes && !dia.nombreFestivo"
+             [class.sel]="diaSeleccionado() === dia.fecha"
+             [class.libre]="!hayEmpleados()"
+             [pTooltip]="tituloDia(dia)" tooltipPosition="top"
+             (click)="clic(dia)" (dblclick)="doble(dia)">
+
+          <div class="celda-cab">
+            <span class="num">{{ dia.numero }}</span>
+            @if (dia.esDelMes && hayEmpleados() && !soloLectura()) {
+              <button type="button" class="btn-editar" [attr.aria-label]="'Editar turno del día ' + dia.numero"
+                      (click)="$event.stopPropagation(); editar.emit(dia)">
+                <i class="pi pi-pencil" aria-hidden="true"></i>
+              </button>
+            }
+          </div>
+
+          @if (dia.esDelMes && dia.nombreFestivo) {
+            <span class="festivo-tag"><i class="pi pi-flag-fill" aria-hidden="true"></i><span>{{ dia.nombreFestivo }}</span></span>
+          }
+
+          @if (dia.esDelMes) {
+            @if (!multiple()) {
+              @if (dia.turno && !dia.turno.es_descanso) {
+                <div class="turno" [style.--c]="color(dia.turno)" [style.--c2]="colorOscuro(dia.turno)"
+                     [pTooltip]="tooltip(dia.turno)" tooltipPosition="top">
+                  <span class="t-icono"><i class="bi" [class]="franja(dia.turno).icono" aria-hidden="true"></i></span>
+                  <span class="t-texto"><b>{{ codigo(dia.turno) }}</b><small>{{ horario(dia.turno) }}</small></span>
+                </div>
+              } @else if (dia.turno?.es_descanso) {
+                <div class="descanso"><i class="bi bi-cup-hot-fill" aria-hidden="true"></i> Descanso</div>
+              }
+            } @else {
+              <div class="multi">
+                @for (te of dia.turnosEmpleados ?? []; track te.idEmpleado) {
+                  @if (!te.turno.es_descanso) {
+                    <div class="mini" [style.--c]="color(te.turno)" [style.--c2]="colorOscuro(te.turno)"
+                         [pTooltip]="tooltip(te.turno, te.nombre)" tooltipPosition="top">
+                      <span class="ini">{{ iniciales(te.nombre) }}</span>
+                      <i class="bi" [class]="franja(te.turno).icono" aria-hidden="true"></i>
+                      <b>{{ codigo(te.turno) }}</b>
+                    </div>
+                  } @else {
+                    <div class="mini mini-desc" [pTooltip]="te.nombre + ': Descanso'" tooltipPosition="top">
+                      <span class="ini">{{ iniciales(te.nombre) }}</span>
+                      <i class="bi bi-cup-hot-fill" aria-hidden="true"></i>
+                    </div>
+                  }
+                }
+              </div>
+            }
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,219 @@
+.pc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.72);
+  padding: 1rem;
+}
+
+.pc-modal {
+  width: 100%;
+  max-width: 520px;
+  background: #fff;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+
+.pc-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.1rem;
+  background: #1976d2;
+  color: #fff;
+}
+
+.pc-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.pc-close {
+  background: transparent;
+  border: 0;
+  color: #fff;
+  font-size: 1.05rem;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0.25rem;
+  border-radius: 6px;
+}
+.pc-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Área de video */
+.pc-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.pc-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Recuadro guía donde se encuadra la placa */
+.pc-roi {
+  position: absolute;
+  border: 2px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  transition: border-color 0.2s ease;
+}
+.pc-roi--ok {
+  border-color: #22c55e;
+  border-style: solid;
+}
+.pc-roi__hint {
+  position: absolute;
+  top: -1.55rem;
+  left: 0;
+  font-size: 0.72rem;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 0.12rem 0.45rem;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.pc-badge {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.78rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Lectura */
+.pc-readout {
+  padding: 0.9rem 1.1rem 0.4rem;
+}
+.pc-readout__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.pc-readout__label {
+  font-size: 0.8rem;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pc-readout__code {
+  font-family: "Courier New", monospace;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #0f172a;
+}
+.pc-readout__code--ok {
+  color: #16a34a;
+}
+.pc-readout__meta {
+  margin-top: 0.5rem;
+  min-height: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.pc-tag {
+  font-size: 0.74rem;
+  background: #e2e8f0;
+  color: #334155;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.pc-tag--ok {
+  background: #dcfce7;
+  color: #166534;
+}
+.pc-hint {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+
+/* Error */
+.pc-error {
+  padding: 1.6rem 1.2rem;
+  text-align: center;
+  color: #b91c1c;
+}
+.pc-error i {
+  font-size: 1.8rem;
+}
+.pc-error p {
+  margin: 0.6rem 0 1rem;
+  color: #334155;
+}
+
+/* Botones */
+.pc-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.8rem 1.1rem 1.1rem;
+}
+.pc-btn {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.pc-btn:hover {
+  background: #f1f5f9;
+}
+.pc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.pc-btn--primary {
+  background: #1976d2;
+  border-color: #1976d2;
+  color: #fff;
+}
+.pc-btn--primary:hover {
+  background: #1565c0;
+}
+.pc-btn--ghost {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+.pc-btn--ghost:hover:not(:disabled) {
+  background: #dbeafe;
+}
+
+.pc-hidden-canvas {
+  display: none;
+}

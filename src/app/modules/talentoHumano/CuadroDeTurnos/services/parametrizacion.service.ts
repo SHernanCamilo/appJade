@@ -16,13 +16,41 @@ export interface TipoRecargo {
   activo: boolean;
 }
 
+/** Perfil de jornada — catálogo informativo. Los defaults pre-rellenan el formulario. */
+export interface PerfilJornada {
+  id: number;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  icono?: string;
+  id_empresa?: number | null;
+  activo: boolean;
+  defaults: {
+    horas_max_dia: number;
+    horas_max_semana: number;
+    horas_extra_max_dia: number;
+    horas_extra_max_semana: number;
+    descanso_min_entre_turnos_horas: number;
+    dias_descanso_min_semana: number;
+  };
+}
+
 export interface ParametroJornada {
   id?: number;
   id_empresa?: number | null;
+  id_perfil_jornada?: number | null;
+  perfil?: PerfilJornada | null;
   empresa?: { id: number; nombre: string } | null;
   horas_max_dia: number;
   horas_max_semana: number;
   horas_max_mes: number | null;
+  /** Tope legal de horas extras por dia y por semana. */
+  horas_extra_max_dia?: number;
+  horas_extra_max_semana?: number;
+  /** Horas minimas entre el fin de un turno y el inicio del siguiente (null = no validar). */
+  descanso_min_entre_turnos_horas?: number | null;
+  /** Dias de descanso minimos por semana (0 = no validar). */
+  dias_descanso_min_semana?: number;
   jornada_diurna_inicio: string;
   jornada_diurna_fin: string;
   jornada_nocturna_inicio: string;
@@ -90,6 +118,28 @@ export class ParametrizacionService {
   actualizarParametroJornada(id: number, data: Partial<ParametroJornada>): Observable<any> {
     return this.http.put<any>(`${this.apiUrl}/parametros-jornada/${id}`, data);
   }
+
+  // ─── Perfiles de Jornada (catálogo informativo) ─────────────────────────
+  private cachePerfiles: PerfilJornada[] | null = null;
+
+  getPerfilesJornada(idEmpresa?: number | null, forzar = false): Observable<PerfilJornada[]> {
+    if (!forzar && this.cachePerfiles) return of(this.cachePerfiles);
+    let params: Record<string, string> = {};
+    if (idEmpresa != null) params['id_empresa'] = String(idEmpresa);
+    return this.http.get<{ data: PerfilJornada[] }>(`${this.apiUrl}/perfiles-jornada`, { params }).pipe(
+      map(r => r.data),
+      tap(d => this.cachePerfiles = d)
+    );
+  }
+
+  crearPerfilJornada(data: Partial<PerfilJornada>): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/perfiles-jornada`, data).pipe(tap(() => this.cachePerfiles = null));
+  }
+
+  actualizarPerfilJornada(id: number, data: Partial<PerfilJornada>): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/perfiles-jornada/${id}`, data).pipe(tap(() => this.cachePerfiles = null));
+  }
+
   eliminarParametroJornada(id: number): Observable<any> {
     return this.http.delete<any>(`${this.apiUrl}/parametros-jornada/${id}`);
   }

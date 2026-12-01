@@ -86,3 +86,7 @@
   0% { background-position: 100% 50%; }
   100% { background-position: 0 50%; }
 }
+
+/* Contenido dentro de una pestaña: sin encabezado propio (lo da la pagina Configuración) */
+.tab-contenido { display: block; padding-top: 1rem; }
+.tab-descripcion { margin: 0 0 1rem; color: #6b7280; font-size: 0.85rem; }

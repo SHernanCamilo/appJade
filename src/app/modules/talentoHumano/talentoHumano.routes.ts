@@ -45,7 +45,7 @@ export const TALENTOHUMANO_ROUTES: Routes = [
         loadComponent: () => import('./CuadroDeTurnos/dashboard/dashboard.component')
           .then(m => m.DashboardCuadroDeTurnosComponent),
         canActivate: [moduleGuard],
-        data: { moduleCode: 'TUR', title: 'Cuadro de Turnos - Reportes' }
+        data: { moduleCode: 'TUR_CUA', title: 'Cuadro de Turnos - Reportes' }
       },
       //modulo de grilla
       {
@@ -61,7 +61,7 @@ export const TALENTOHUMANO_ROUTES: Routes = [
         loadComponent: () => import('./CuadroDeTurnos/cuadro-mes-empleado/cuadro-mes-empleado.component')
           .then(m => m.CuadroMesEmpleadoComponent),
         canActivate: [moduleGuard],
-        data: { moduleCode: 'TUR_CUA', title: 'Cuadro de Turno por Empleado' }
+        data: { moduleCode: 'TUR_CDT', title: 'Cuadro de Turno por Empleado' }
       },
       //modulo de plantillas
       {
@@ -89,7 +89,7 @@ export const TALENTOHUMANO_ROUTES: Routes = [
         loadComponent: () => import('./CuadroDeTurnos/configuracion-turnos/configuracion-turnos.component')
           .then(m => m.ConfiguracionTurnosComponent),
         canActivate: [moduleGuard],
-        data: { moduleCode: 'TUR_CFG', title: 'Configuración de Turnos' }
+        data: { moduleCode: 'TUR_HORAS', title: 'Configuración de Turnos' }
       },
       { path: 'parametrizacion', redirectTo: 'configuracion', pathMatch: 'full' },
       { path: 'cierre-cuadro', redirectTo: 'configuracion', pathMatch: 'full' }

@@ -1,300 +1,102 @@
-<div class="page-container">
+<div class="cuadro-page">
   <p-toast></p-toast>
 
-  <!-- HEADER -->
-  <div class="page-header-simple">
-    <button class="btn-back-simple" routerLink="/talentoHumano">
-      <i class="pi pi-arrow-left"></i> Volver
-    </button>
-    <div class="header-icon-cuadro">
-      <i class="pi pi-th-large"></i>
-    </div>
-    <div class="header-content">
-      <h1 class="page-title-simple">
-        Cuadro de Turnos
-      </h1>
-      <p class="page-subtitle-simple">Gestiona y visualiza los turnos del personal</p>
-    </div>
-  </div>
+  <app-cuadro-encabezado
+    [unidad]="unidadActual"
+    [vista]="vista"
+    [mes]="selectedMes"
+    [anio]="selectedAnio"
+    [estado]="estadoCuadro"
+    [bloqueado]="cuadroBloqueado"
+    [hayEmpleadosSeleccionados]="selectedEmpleados.length > 0"
+    [puedeExportar]="canExport()"
+    [puedeCargar]="canUpload()"
+    [puedeEliminar]="canDelete()"
+    (abrirUnidades)="showSelectorUnidad = true"
+    (cambiarVista)="cambiarVista($event)"
+    (mesAnterior)="mesAnterior()"
+    (mesSiguiente)="mesSiguiente()"
+    (irHoy)="irHoy()"
+    (elegirPeriodo)="elegirPeriodo($event)"
+    (descargar)="descargarFormatoExcel()"
+    (cargaMasiva)="showCargaMasivaDialog = true"
+    (resumen)="abrirResumenModal()"
+    (bulk)="abrirBulkDialog()"
+    (eliminar)="eliminarCuadroCompleto()"
+    (guia)="iniciarGuia()">
+  </app-cuadro-encabezado>
 
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!-- SELECTOR DE UNIDAD FUNCIONAL (reemplaza dropdowns)      -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <div class="selector-unidad-bar">
-    <div class="selector-unidad-label" (click)="showSelectorUnidad = !showSelectorUnidad">
-      <i class="pi pi-sitemap"></i>
-      <span *ngIf="unidadActual">{{ unidadActual.nombre }}</span>
-      <span *ngIf="!unidadActual" class="placeholder-text">Seleccione unidad funcional</span>
-      <i class="pi pi-chevron-down"></i>
+  @if (cuadroBloqueado) {
+    <div class="banner-bloqueo" role="status">
+      <i class="pi pi-lock" aria-hidden="true"></i>
+      <div>
+        <strong>Cuadro cerrado</strong>
+        <span>No se permiten modificaciones en {{ mesOptions[selectedMes - 1].label }} {{ selectedAnio }}.</span>
+      </div>
     </div>
+  }
 
-    <!-- Mes y Año -->
-    <div class="filtro-mes-anio">
-      <button class="btn-mes-prev" (click)="mesAnterior()">
-        <i class="pi pi-chevron-left"></i>
+  <app-cuadro-kpis data-tour="cuadro-kpis" [items]="kpis"></app-cuadro-kpis>
+
+  @if (!unidadActual) {
+    <div class="sin-unidad">
+      <i class="bi bi-diagram-3" aria-hidden="true"></i>
+      <h2>Elige una unidad funcional</h2>
+      <p>Selecciona la unidad para ver y programar los turnos de su personal.</p>
+      <button type="button" class="btn-primario" (click)="showSelectorUnidad = true">
+        <i class="pi pi-sitemap" aria-hidden="true"></i> Seleccionar unidad
       </button>
-      <p-calendar
-        [(ngModel)]="mesAnioFecha"
-        view="month"
-        dateFormat="MM yy"
-        [readonlyInput]="true"
-        [showIcon]="false"
-        (onSelect)="onMesAnioCalendarChange()"
-        styleClass="mes-anio-calendar">
-      </p-calendar>
-      <button class="btn-mes-next" (click)="mesSiguiente()">
-        <i class="pi pi-chevron-right"></i>
-      </button>
     </div>
+  } @else if (vista === 'equipo') {
+    <app-cuadro-roster
+      [data]="roster"
+      [cargando]="cargandoRoster"
+      [soloLectura]="cuadroBloqueado"
+      [seleccion]="seleccionRoster"
+      (celdaClick)="abrirDesdeRoster($event)"
+      (personaClick)="verCalendarioDe($event)">
+    </app-cuadro-roster>
+  } @else {
+    <div class="vista-calendario">
+      <app-cuadro-calendario
+        data-tour="calendario"
+        [dias]="calendario"
+        [hayEmpleados]="selectedEmpleados.length > 0"
+        [multiple]="selectedEmpleados.length > 1"
+        [soloLectura]="cuadroBloqueado"
+        [diaSeleccionado]="diaSeleccionado?.fecha ?? null"
+        [nocturnoInicio]="nocturnoInicio"
+        [cargando]="isLoading"
+        (seleccionar)="seleccionarDia($event)"
+        (editar)="abrirEdicion($event)">
+      </app-cuadro-calendario>
 
-    <!-- Acciones -->
-    <div class="filtro-acciones">
-      <button pButton type="button" icon="pi pi-download"
-        class="p-button-rounded p-button-success btn-accion-descarga"
-        pTooltip="Descargar formato Excel" tooltipPosition="top"
-        *hasPermission="'talhum-turnos-exportar'"
-        [disabled]="!selectedUnidad"
-        (click)="descargarFormatoExcel()"></button>
-      <button pButton type="button" icon="pi pi-upload"
-        class="p-button-rounded p-button-warning btn-accion-carga"
-        pTooltip="Carga masiva Excel" tooltipPosition="top"
-        *hasPermission="'talhum-turnos-carga-masiva'"
-        [disabled]="!selectedUnidad || cuadroBloqueado"
-        (click)="showCargaMasivaDialog = true"></button>
-      <button pButton type="button" icon="pi pi-clock"
-        class="p-button-rounded p-button-info btn-accion-horas"
-        pTooltip="Ver resumen de horas" tooltipPosition="top"
-        [disabled]="!selectedEmpleados.length"
-        (click)="abrirResumenModal()"></button>
-      <button pButton type="button" icon="pi pi-trash"
-        class="p-button-rounded p-button-danger btn-accion-eliminar"
-        pTooltip="Eliminar cuadro" tooltipPosition="top"
-        *hasPermission="'talhum-turnos-eliminar'"
-        [disabled]="!selectedEmpleados.length || isLoading || cuadroBloqueado"
-        (click)="eliminarCuadroCompleto()"></button>
+      <app-equipo-panel
+        data-tour="equipo-panel"
+        [miembros]="empleados"
+        [seleccionados]="selectedEmpleados"
+        [max]="3"
+        (alternar)="seleccionarEmpleado($event)"
+        (limpiar)="limpiarSeleccion()">
+      </app-equipo-panel>
     </div>
-  </div>
+  }
 
-  <!-- OVERLAY: Tabla de unidades funcionales -->
-
-  <!-- BANNER: Cuadro bloqueado -->
-  <div *ngIf="cuadroBloqueado" class="cuadro-bloqueado-banner">
-    <i class="pi pi-lock"></i>
-    <div class="banner-text">
-      <strong>Cuadro cerrado</strong>
-      <span>No se permiten modificaciones para {{ mesOptions[selectedMes - 1].label }} {{ selectedAnio }}</span>
-    </div>
-  </div>
-
-  <!-- OVERLAY: Tabla de unidades funcionales -->
-  <div class="selector-unidad-overlay" *ngIf="showSelectorUnidad" (click)="showSelectorUnidad = false">
-    <div class="selector-unidad-panel" (click)="$event.stopPropagation()">
-      <div class="panel-header">
-        <div class="panel-header-top">
-          <h3>Seleccione unidad funcional</h3>
-          <button class="btn-cerrar-panel" (click)="showSelectorUnidad = false">
-            <i class="pi pi-times"></i>
-          </button>
-        </div>
-        <input type="text" pInputText [(ngModel)]="busquedaUnidad" placeholder="🔍 Buscar unidad funcional..." class="w-100">
-      </div>
-      <div class="panel-tabla-scroll">
-        <table class="tabla-unidades">
-          <thead>
-            <tr>
-              <th></th>
-              <th>Unidad funcional</th>
-              <th>Sede o sucursal</th>
-              <th>Empresa</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let u of unidadesFiltradas" 
-                [class.seleccionada]="selectedUnidad === u.id"
-                (click)="seleccionarUnidadDesdeTabla(u)">
-              <td><input type="radio" [checked]="selectedUnidad === u.id" name="unidad-radio"></td>
-              <td>{{ u.nombre }}</td>
-              <td>{{ u.sucursal?.nombre ? u.sucursal.nombre : '' }}{{ u.sede?.nombre ? ' - ' + u.sede.nombre : '' }}</td>
-              <td>{{ u.empresa?.nombre || '-' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!-- SELECTOR MES/AÑO (eliminado - se usa p-calendar)       -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-
-  <!-- Skeleton de carga -->
-  <div *ngIf="isLoading" class="calendario-skeleton">
-    <div class="skeleton-header">
-      <p-skeleton width="12rem" height="1.8rem" borderRadius="8px"></p-skeleton>
-      <p-skeleton width="18rem" height="1rem" borderRadius="6px"></p-skeleton>
-    </div>
-    <div class="skeleton-grid">
-      <p-skeleton *ngFor="let i of [1,2,3,4,5,6,7]" height="2rem" borderRadius="8px"></p-skeleton>
-      <p-skeleton *ngFor="let i of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35]"
-        height="clamp(72px,8.5vw,110px)" borderRadius="10px"></p-skeleton>
-    </div>
-  </div>
-
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <!-- CALENDARIO (SIN RESUMEN LATERAL - ANCHO COMPLETO)       -->
-  <!-- ═══════════════════════════════════════════════════════ -->
-  <div *ngIf="!isLoading" class="cuadro-main-grid">
-    <!-- Calendario -->
-    <div class="calendario-card">
-      <div class="calendario-header">
-        <h2>{{ mesOptions[selectedMes - 1].label }} {{ selectedAnio }}</h2>
-        <div class="calendario-leyenda">
-          <span class="leyenda-item"><span class="dot turno"></span> Turno</span>
-          <span class="leyenda-item"><span class="dot descanso"></span> Descanso</span>
-          <span class="leyenda-item"><span class="dot festivo"></span> Festivo</span>
-        </div>
-      </div>
-
-      <div class="calendario-grid">
-        <div class="dia-cabecera" *ngFor="let d of diasSemana">
-          <span class="dia-cab-full">{{ d }}</span>
-          <span class="dia-cab-short">{{ d.substring(0,3) }}</span>
-        </div>
-
-        <div *ngFor="let dia of calendario; trackBy: trackByFecha"
-             class="dia-celda"
-             [class.fuera-mes]="!dia.esDelMes"
-             [class.es-hoy]="dia.esHoy"
-             [class.es-festivo]="dia.esFestivo && dia.esDelMes"
-             [class.seleccionado]="diaSeleccionado?.fecha === dia.fecha"
-             [class.deshabilitado]="!selectedEmpleados.length || cuadroBloqueado"
-             (click)="seleccionarDia(dia)"
-             (dblclick)="!cuadroBloqueado && abrirEdicion(dia)"
-             [pTooltip]="dia.nombreFestivo || ''"
-             tooltipPosition="top">
-
-          <div class="dia-numero">{{ dia.numero }}</div>
-          <div *ngIf="dia.esDelMes && tieneHoraExtra(dia.fecha)" class="dia-hora-extra-badge" pTooltip="Hora extra" tooltipPosition="top"></div>
-
-          <div *ngIf="dia.esDelMes && dia.nombreFestivo" class="dia-festivo-tag">
-            <i class="pi pi-flag-fill"></i>
-          </div>
-
-          <!-- Un solo empleado: chip simple (comportamiento original) -->
-          <ng-container *ngIf="selectedEmpleados.length <= 1">
-            <div *ngIf="dia.turno && !dia.turno.es_descanso" class="dia-turno"
-                 [style.background-color]="dia.turno.plantilla?.color_hex || '#6366f1'"
-                 [pTooltip]="dia.turno.plantilla?.nombre || 'Turno'"
-                 tooltipPosition="top">
-              <i class="pi pi-clock"></i>
-              <span>{{ dia.turno.plantilla?.codigo || dia.turno.plantilla?.nombre }}</span>
-            </div>
-            <div *ngIf="dia.turno?.es_descanso" class="dia-descanso">
-              <i class="pi pi-moon"></i> D
-            </div>
-          </ng-container>
-
-          <!-- Múltiples empleados: chip por persona -->
-          <ng-container *ngIf="selectedEmpleados.length > 1">
-            <div class="dia-turnos-multi-container">
-              <ng-container *ngFor="let te of dia.turnosEmpleados">
-                <div *ngIf="!te.turno.es_descanso" class="dia-turno dia-turno-multi"
-                     [style.background-color]="te.turno.plantilla?.color_hex || '#6366f1'"
-                     [pTooltip]="te.nombre + ': ' + (te.turno.plantilla?.nombre || 'Turno')"
-                     tooltipPosition="top">
-                  <span class="turno-iniciales">{{ te.nombre.substring(0,2).toUpperCase() }}</span>
-                  <span class="turno-nombre-multi">{{ te.turno.plantilla?.nombre }}</span>
-                </div>
-                <div *ngIf="te.turno.es_descanso" class="dia-descanso dia-descanso-multi"
-                     [pTooltip]="te.nombre + ': Descanso'"
-                     tooltipPosition="top">
-                  <span class="turno-iniciales">{{ te.nombre.substring(0,2).toUpperCase() }}</span>
-                  <i class="pi pi-moon"></i>
-                </div>
-              </ng-container>
-            </div>
-          </ng-container>
-
-          <button *ngIf="dia.esDelMes && selectedEmpleados.length && !cuadroBloqueado" class="btn-edit-dia"
-                  (click)="$event.stopPropagation(); abrirEdicion(dia)">
-            <i class="pi pi-pencil"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Panel Equipo -->
-    <div class="equipo-panel">
-      <div class="equipo-header">
-        <h3>Equipo</h3>
-        <span class="equipo-count">{{ empleados.length }} miembros</span>
-      </div>
-
-      <!-- Indicador de selección múltiple -->
-      <div *ngIf="selectedEmpleados.length > 0" class="equipo-seleccion-bar">
-        <span class="seleccion-badge">
-          <i class="pi pi-users"></i>
-          {{ selectedEmpleados.length }}/3 seleccionados
-        </span>
-        <button class="btn-limpiar-sel" (click)="limpiarSeleccion()" pTooltip="Deseleccionar todos" tooltipPosition="top">
-          <i class="pi pi-times-circle"></i>
-        </button>
-      </div>
-
-      <input type="text" pInputText [(ngModel)]="busquedaEmpleado" 
-        placeholder="🔍 Buscar miembros" class="equipo-search">
-      <div class="equipo-lista">
-        <div *ngFor="let emp of empleadosFiltrados" 
-             class="equipo-item"
-             [class.activo]="selectedEmpleados.includes(emp.id)"
-             [class.deshabilitado-sel]="selectedEmpleados.length >= 3 && !selectedEmpleados.includes(emp.id)"
-             (click)="seleccionarEmpleado(emp)">
-          <!-- Checkbox de selección -->
-          <div class="equipo-check">
-            <div class="check-box" [class.checked]="selectedEmpleados.includes(emp.id)">
-              <i *ngIf="selectedEmpleados.includes(emp.id)" class="pi pi-check"></i>
-            </div>
-          </div>
-          <div class="equipo-avatar" [class.avatar-activo]="selectedEmpleados.includes(emp.id)">{{ getIniciales(emp.nombre) }}</div>
-          <div class="equipo-info">
-            <span class="equipo-nombre">{{ emp.nombre }}</span>
-            <span class="equipo-cargo">{{ emp.email || '' }}</span>
-          </div>
-          <!-- Indicador de turno cargado -->
-          <div *ngIf="selectedEmpleados.includes(emp.id) && cuadrosEmpleados.get(emp.id)?.cuadro" 
-               class="equipo-turnos-badge"
-               pTooltip="Turnos cargados" tooltipPosition="left">
-            <i class="pi pi-calendar-check"></i>
-          </div>
-        </div>
-        <div *ngIf="empleados.length === 0" class="equipo-vacio">
-          <i class="pi pi-users"></i>
-          <p>Seleccione una unidad funcional</p>
-        </div>
-      </div>
-
-      <!-- Hint multi-selección -->
-      <div *ngIf="empleados.length > 0 && selectedEmpleados.length === 0" class="equipo-hint">
-        <i class="pi pi-info-circle"></i> Selecciona hasta 3 empleados
-      </div>
-      <div *ngIf="selectedEmpleados.length > 1" class="equipo-hint activo">
-        <i class="pi pi-bolt"></i> Guardar asignará el turno a los {{ selectedEmpleados.length }} empleados
-      </div>
-    </div>
-  </div>
-
-  <!-- Estado vacío - Solo si no hay usuario y no hay cuadro -->
-  <div *ngIf="!isLoading && !selectedEmpleado && !cuadro && false" class="empty-state">
-    <i class="pi pi-info-circle"></i>
-    <h3>Selecciona un usuario</h3>
-    <p>Selecciona un usuario para visualizar y editar sus turnos del mes.</p>
-  </div>
+  <app-unidad-selector
+    [(visible)]="showSelectorUnidad"
+    [unidades]="unidadesResponsable"
+    [sucursales]="sucursalesUsuario"
+    [sucursalId]="selectedSucursal"
+    [unidadId]="selectedUnidad"
+    (cambioSucursal)="onSucursalChange($event)"
+    (seleccionar)="seleccionarUnidadDesdeTabla($event)">
+  </app-unidad-selector>
 
   <!-- ═══════════════════════════════════════════════════════ -->
   <!-- MODAL: RESUMEN Y DETALLES (Cuando se selecciona usuario) -->
   <!-- ═══════════════════════════════════════════════════════ -->
   <p-dialog [(visible)]="showResumenModal" [modal]="true" [style]="{width: '90%', maxWidth: '600px'}"
-            [header]="'📊 Resumen: ' + nombreEmpleadoResumen"
+            [header]="'Resumen: ' + nombreEmpleadoResumen"
             [closable]="true" styleClass="dialog-resumen-custom">
     <div class="resumen-modal-content">
       <!-- Info Unidad -->
@@ -443,6 +245,7 @@
                 <ng-template let-opt pTemplate="item">
                   <span class="plantilla-opt">
                     <span *ngIf="opt.color" class="plantilla-color-dot" [style.background-color]="opt.color"></span>
+                    <i *ngIf="opt.icono" class="bi plantilla-franja-icono" [ngClass]="opt.icono"></i>
                     <span>{{ opt.label }}</span>
                   </span>
                 </ng-template>
@@ -450,6 +253,7 @@
                 <ng-template let-opt pTemplate="selectedItem">
                   <span class="plantilla-opt" *ngIf="opt">
                     <span *ngIf="opt.color" class="plantilla-color-dot" [style.background-color]="opt.color"></span>
+                    <i *ngIf="opt.icono" class="bi plantilla-franja-icono" [ngClass]="opt.icono"></i>
                     <span>{{ opt.label }}</span>
                   </span>
                 </ng-template>
@@ -749,6 +553,10 @@
                 (click)="eliminarTurnoDelDia()">
           <i class="pi pi-trash"></i> Eliminar turno
         </button>
+        <button type="button" class="dtn-btn-cambio" *ngIf="puedeCambiarTurno && canChangeShift()" [disabled]="isSavingDay"
+                (click)="abrirCambioTurno()">
+          <i class="pi pi-arrow-right-arrow-left"></i> Cambio de turno
+        </button>
         <button type="button" class="dtn-btn-guardar" [disabled]="isSavingDay"
                 (click)="guardarDia()">
           <i class="pi pi-check"></i>
@@ -758,6 +566,15 @@
 
     </div>
   </p-dialog>
+
+  <app-cambio-turno-dialog
+    [(visible)]="showCambioDialog"
+    [idCuadro]="idCuadroActual"
+    [fecha]="editForm.fecha || null"
+    [origen]="origenCambio"
+    [personas]="personasUnidad"
+    (registrado)="onCambioRegistrado($event)">
+  </app-cambio-turno-dialog>
 
   <!-- ═══════════════════════════════════════════════════════ -->
   <!-- MODAL: CARGA MASIVA                                     -->
@@ -820,4 +637,14 @@
         (click)="ejecutarImportacion()"></button>
     </ng-template>
   </p-dialog>
+
+  <!-- ── Diálogo de asignación múltiple ── -->
+  <app-turno-bulk-dialog
+    [(visible)]="showBulkDialog"
+    [dias]="diasBulk"
+    [plantillaOptions]="plantillaOptions"
+    [nombrePersona]="nombresSeleccionados"
+    [mes]="selectedMes + '/' + selectedAnio"
+    (aplicar)="aplicarBulk($any($event))">
+  </app-turno-bulk-dialog>
 </div>

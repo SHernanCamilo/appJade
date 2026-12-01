@@ -225,3 +225,10 @@
   margin: 0;
   font-size: 0.95rem;
 }
+
+/* Cabecera con boton de guia a la derecha */
+.th-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.th-titulo { min-width: 0; }
+.th-cabecera .page-title { margin: 0 0 0.35rem; }
+.btn-guia { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.8rem; border: 1px solid #c7d2fe; border-radius: 10px; background: #eef2ff; color: #3730a3; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+.btn-guia:hover { background: #e0e7ff; }
