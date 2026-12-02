@@ -6,113 +6,114 @@
   [modal]="true"
   [draggable]="false"
   [closable]="true"
-  [style]="{ width: '500px', maxWidth: '96vw' }"
+  [style]="{ width: '540px', maxWidth: '96vw' }"
   [header]="''"
-  styleClass="nov-dlg">
+  styleClass="nov-dlg-v2">
 
-  <!-- ══ HEADER ══════════════════════════════════════════════════════════ -->
+  <!-- ══ HEADER limpio ══ -->
   <ng-template pTemplate="header">
-    <div class="nov-dlg-header">
-      <div class="nov-dlg-avatar" [style.background]="tipoSel ? tipoSel.color_hex : '#6366f1'">
-        <i class="pi pi-flag" aria-hidden="true"></i>
+    <div class="nov-hd">
+      <div class="nov-hd-avatar" [style.background]="tipoSel?.color_hex ?? '#6366f1'">
+        {{ iniciales }}
       </div>
-      <div class="nov-dlg-titulo">
-        <span class="nov-dlg-quien">{{ ctx?.nombreEmpleado }}</span>
-        <span class="nov-dlg-dia">
-          <i class="pi pi-calendar" aria-hidden="true"></i>
-          {{ fechaFormateada }}
-        </span>
+      <div class="nov-hd-info">
+        <span class="nov-hd-nombre">{{ ctx?.nombreEmpleado }}</span>
+        <span class="nov-hd-fecha">{{ fechaFormateada }}</span>
       </div>
     </div>
   </ng-template>
 
-  <!-- ══ CUERPO ══════════════════════════════════════════════════════════ -->
-  <div class="nov-dlg-body" *ngIf="ctx">
+  <!-- ══ CUERPO ══ -->
+  <div class="nov-bd" *ngIf="ctx">
 
-    <!-- 1. Tipo de novedad -->
-    <div class="nov-sec">
-      <div class="nov-sec-label">
+    <!-- 1. Tipo de novedad como GRID compacto -->
+    <section class="nov-sec">
+      <label class="nov-lbl">
         <i class="pi pi-tag" aria-hidden="true"></i>
         Tipo de novedad
-        <span class="nov-requerido">*</span>
-      </div>
-      <div class="nov-tipos">
+        <span class="nov-req">*</span>
+      </label>
+      <div class="nov-grid-tipos">
         @for (opt of tiposOptions; track opt.value) {
           <button
             type="button"
-            class="nov-chip"
+            class="nov-tipo-card"
             [class.activo]="form.id_novedad_tipo === opt.value"
             [style.--tc]="opt.color"
             (click)="form.id_novedad_tipo = opt.value">
-            <span class="nov-chip-punto" [style.background]="opt.color"></span>
-            {{ opt.label }}
+            <span class="nov-tipo-dot" [style.background]="opt.color"></span>
+            <span class="nov-tipo-nom">{{ opt.label }}</span>
+            @if (opt.requiereReemplazo) {
+              <i class="pi pi-users nov-tipo-ico-remp" aria-hidden="true"></i>
+            }
           </button>
         }
       </div>
 
-      <!-- Descripción del tipo seleccionado -->
+      <!-- Info del tipo seleccionado -->
       @if (tipoSel) {
-        <div class="nov-tipo-info" [style.border-left-color]="tipoSel.color_hex">
-          @if (tipoSel.afecta_turno) {
-            <span class="nov-afecta" [style.background]="tipoSel.color_hex + '22'" [style.color]="tipoSel.color_hex">
-              <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
-              Afecta el turno asignado
-            </span>
-          }
-          @if (tipoSel.requiere_reemplazo) {
-            <span class="nov-afecta nov-reemplazo">
-              <i class="pi pi-users" aria-hidden="true"></i>
-              Requiere indicar quién cubre el turno
-            </span>
+        <div class="nov-tipo-detalle" [style.border-left-color]="tipoSel.color_hex">
+          <div class="nov-tipo-tags">
+            @if (tipoSel.afecta_turno) {
+              <span class="nov-tag nov-tag-afecta" [style.background]="tipoSel.color_hex + '18'" [style.color]="tipoSel.color_hex">
+                <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
+                Afecta turno
+              </span>
+            }
+            @if (tipoSel.requiere_reemplazo) {
+              <span class="nov-tag nov-tag-reemplazo">
+                <i class="pi pi-users" aria-hidden="true"></i>
+                Requiere reemplazo
+              </span>
+            }
+          </div>
+          @if (tipoSel.descripcion) {
+            <p class="nov-tipo-desc">{{ tipoSel.descripcion }}</p>
           }
         </div>
       }
-    </div>
+    </section>
 
-    <!-- 2. Período -->
-    <div class="nov-sec">
-      <div class="nov-sec-label">
+    <!-- 2. Período con inputs tipo text (nativos HTML5) para evitar popup calendar -->
+    <section class="nov-sec">
+      <label class="nov-lbl">
         <i class="pi pi-calendar-clock" aria-hidden="true"></i>
         Período
-        <span class="nov-requerido">*</span>
-      </div>
-      <div class="nov-periodo">
-        <div class="nov-fecha-bloque">
+        <span class="nov-req">*</span>
+      </label>
+      <div class="nov-periodo-row">
+        <div class="nov-fecha-grupo">
           <span class="nov-fecha-etiq">Desde</span>
-          <p-calendar
-            [(ngModel)]="form.fecha_inicio"
-            dateFormat="dd/mm/yy"
-            [showIcon]="true"
-            [showButtonBar]="false"
-            appendTo="body"
-            styleClass="nov-cal"
-            placeholder="dd/mm/aaaa">
-          </p-calendar>
+          <input
+            type="date"
+            class="nov-input-fecha"
+            [value]="fechaInicioStr"
+            (input)="onFechaInicioChange($event)"
+            [min]="fechaMinStr"
+            [max]="fechaMaxStr">
         </div>
-        <i class="pi pi-arrow-right nov-periodo-flecha" aria-hidden="true"></i>
-        <div class="nov-fecha-bloque">
+        <i class="pi pi-arrow-right nov-flecha" aria-hidden="true"></i>
+        <div class="nov-fecha-grupo">
           <span class="nov-fecha-etiq">Hasta</span>
-          <p-calendar
-            [(ngModel)]="form.fecha_fin"
-            dateFormat="dd/mm/yy"
-            [showIcon]="true"
-            [showButtonBar]="false"
-            appendTo="body"
-            styleClass="nov-cal"
-            placeholder="dd/mm/aaaa">
-          </p-calendar>
+          <input
+            type="date"
+            class="nov-input-fecha"
+            [value]="fechaFinStr"
+            (input)="onFechaFinChange($event)"
+            [min]="fechaMinStr"
+            [max]="fechaMaxStr">
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- 3. Empleado reemplazante (solo si el tipo lo requiere) -->
+    <!-- 3. Empleado reemplazante (solo si requiere) -->
     @if (requiereReemplazo) {
-      <div class="nov-sec nov-sec-reemplazo">
-        <div class="nov-sec-label">
+      <section class="nov-sec nov-sec-reemplazo">
+        <label class="nov-lbl">
           <i class="pi pi-user-plus" aria-hidden="true"></i>
           ¿Quién cubre el turno?
-          <span class="nov-requerido">*</span>
-        </div>
+          <span class="nov-req">*</span>
+        </label>
         <p-dropdown
           [(ngModel)]="form.id_empleado_reemplaza"
           [options]="personas"
@@ -123,16 +124,16 @@
           appendTo="body"
           styleClass="w-100">
         </p-dropdown>
-      </div>
+      </section>
     }
 
     <!-- 4. Motivo -->
-    <div class="nov-sec">
-      <div class="nov-sec-label">
+    <section class="nov-sec">
+      <label class="nov-lbl">
         <i class="pi pi-comment" aria-hidden="true"></i>
         Motivo
-        <span class="nov-opcional">(opcional)</span>
-      </div>
+        <span class="nov-opt">(opcional)</span>
+      </label>
       <textarea
         class="nov-textarea"
         [(ngModel)]="form.motivo"
@@ -140,36 +141,38 @@
         maxlength="255"
         placeholder="Describe brevemente el motivo…">
       </textarea>
-    </div>
+    </section>
 
     <!-- 5. Nota adicional -->
-    <div class="nov-sec">
-      <div class="nov-sec-label">
+    <section class="nov-sec">
+      <label class="nov-lbl nov-lbl-sec">
         <i class="pi pi-pencil" aria-hidden="true"></i>
         Nota adicional
-        <span class="nov-opcional">(opcional)</span>
-      </div>
+        <span class="nov-opt">(opcional)</span>
+      </label>
       <input
         type="text"
         class="nov-input"
         [(ngModel)]="form.observacion"
         maxlength="255"
-        placeholder="Algún detalle extra sobre esta novedad…">
-    </div>
+        placeholder="Algún detalle extra…">
+    </section>
 
   </div>
 
-  <!-- ══ FOOTER ══════════════════════════════════════════════════════════ -->
+  <!-- ══ FOOTER ══ -->
   <ng-template pTemplate="footer">
-    <div class="nov-dlg-footer">
-      @if (puedeGuardar) {
-        <span class="nov-resumen">
-          <span class="nov-resumen-punto" [style.background]="tipoSel?.color_hex ?? '#6366f1'"></span>
-          {{ tipoSel?.nombre }}
-          @if (form.fecha_inicio && form.fecha_fin) {
-            · {{ form.fecha_inicio | date:'d MMM' }} – {{ form.fecha_fin | date:'d MMM yyyy' }}
-          }
-        </span>
+    <div class="nov-ft">
+      @if (puedeGuardar && tipoSel) {
+        <div class="nov-resumen">
+          <span class="nov-resumen-dot" [style.background]="tipoSel.color_hex"></span>
+          <span class="nov-resumen-txt">
+            {{ tipoSel.nombre }}
+            @if (fechaInicioStr && fechaFinStr) {
+              · {{ fechaInicioStr | date:'d MMM' }} – {{ fechaFinStr | date:'d MMM yyyy' }}
+            }
+          </span>
+        </div>
       }
       <button type="button" class="btn-sec" (click)="cerrar()">
         Cancelar

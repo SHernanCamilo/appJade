@@ -73,6 +73,50 @@ export class NovedadDialogComponent implements OnInit, OnChanges {
     return `${dias[d.getDay()]} ${d.getDate()} de ${MESES_ES[d.getMonth()]} de ${d.getFullYear()}`;
   }
 
+  /** Iniciales del empleado para el avatar circular. */
+  get iniciales(): string {
+    if (!this.ctx?.nombreEmpleado) return '';
+    return this.ctx.nombreEmpleado
+      .split(' ')
+      .slice(0, 2)
+      .map(n => n.charAt(0).toUpperCase())
+      .join('');
+  }
+
+  /** Fecha inicio en formato YYYY-MM-DD para input[type=date]. */
+  get fechaInicioStr(): string {
+    return this.form.fecha_inicio ? this.toYmd(this.form.fecha_inicio) : '';
+  }
+
+  /** Fecha fin en formato YYYY-MM-DD para input[type=date]. */
+  get fechaFinStr(): string {
+    return this.form.fecha_fin ? this.toYmd(this.form.fecha_fin) : '';
+  }
+
+  /** Fecha mínima permitida (hoy - 6 meses). */
+  get fechaMinStr(): string {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 6);
+    return this.toYmd(d);
+  }
+
+  /** Fecha máxima permitida (hoy + 1 año). */
+  get fechaMaxStr(): string {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + 1);
+    return this.toYmd(d);
+  }
+
+  onFechaInicioChange(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    this.form.fecha_inicio = val ? new Date(val + 'T00:00:00') : null;
+  }
+
+  onFechaFinChange(event: Event): void {
+    const val = (event.target as HTMLInputElement).value;
+    this.form.fecha_fin = val ? new Date(val + 'T00:00:00') : null;
+  }
+
   guardando = false;
 
   constructor(
