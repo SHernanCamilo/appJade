@@ -1938,7 +1938,12 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     this.showNovedadDialog = true;
   }
 
-    abrirBulkDialog(): void {
+    abrirCambioDesdeContexto(dia: DiaCalendario): void {
+    this.seleccionarDia(dia);
+    setTimeout(() => this.abrirCambioTurno(), 50);
+  }
+
+  abrirBulkDialog(): void {
     if (!this.selectedEmpleados.length) {
       this.toastWarn('Selecciona al menos un empleado');
       return;

@@ -69,7 +69,8 @@
         [cargando]="isLoading"
         (seleccionar)="seleccionarDia($event)"
         (editar)="abrirEdicion($event)"
-        (novedad)="abrirNovedad($event)">
+        (novedad)="abrirNovedad($event)"
+        (cambio)="abrirCambioDesdeContexto($event)">
       </app-cuadro-calendario>
 
       <app-equipo-panel

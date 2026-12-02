@@ -69,4 +69,17 @@
       }
     </div>
   }
+
+  <app-menu-contextual-turno
+    [visible]="ctxVisible"
+    [posX]="ctxX"
+    [posY]="ctxY"
+    [nombreEmpleado]="ctxDia?.turnosEmpleados?.[0]?.nombre ?? ''"
+    [fecha]="ctxDia?.fecha ?? ''"
+    [turnoLabel]="ctxDia?.turno?.plantilla?.nombre ?? (ctxDia?.turno?.es_descanso ? 'Descanso' : '')"
+    [tieneTurno]="!!(ctxDia?.turno || ctxDia?.turnosEmpleados?.length)"
+    [soloLectura]="soloLectura()"
+    (accion)="onAccionContexto($event)"
+    (cerrado)="ctxVisible=false">
+  </app-menu-contextual-turno>
 </section>

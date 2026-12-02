@@ -2,7 +2,7 @@ import {
   ChangeDetectionStrategy, Component, EventEmitter,
   Input, OnChanges, OnInit, Output, SimpleChanges
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DialogModule } from 'primeng/dialog';
 import { DropdownModule } from 'primeng/dropdown';
@@ -31,7 +31,7 @@ export interface NovDiaContext {
   selector: 'app-novedad-dialog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.Default,
-  imports: [CommonModule, FormsModule, DialogModule, DropdownModule,
+  imports: [CommonModule, FormsModule, DatePipe, DialogModule, DropdownModule,
             TooltipModule, CalendarModule, ToastModule],
   providers: [MessageService],
   templateUrl: './novedad-dialog.component.html',

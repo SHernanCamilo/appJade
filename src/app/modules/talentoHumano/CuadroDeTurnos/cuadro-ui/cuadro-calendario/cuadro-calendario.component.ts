@@ -1,3 +1,5 @@
+import { CommonModule } from '@angular/common';
+import { MenuContextualTurnoComponent, AccionContexto } from './menu-contextual-turno/menu-contextual-turno.component';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TooltipModule } from 'primeng/tooltip';
 
@@ -12,7 +14,7 @@ import { etiquetaHorario, franjaDeTurno, iniciales, oscurecerHex, rangosDeTurno 
   selector: 'app-cuadro-calendario',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TooltipModule],
+  imports: [CommonModule, TooltipModule, MenuContextualTurnoComponent],
   templateUrl: './cuadro-calendario.component.html',
   styleUrl: './cuadro-calendario.component.css'
 })
@@ -28,9 +30,16 @@ export class CuadroCalendarioComponent {
 
   readonly seleccionar = output<DiaCalendario>();
   readonly editar      = output<DiaCalendario>();
-  readonly novedad     = output<DiaCalendario>();   // clic derecho → registrar novedad
+  readonly novedad     = output<DiaCalendario>();
+  readonly cambio      = output<DiaCalendario>();   // acción cambio de turno desde menú contextual   // clic derecho → registrar novedad
 
   readonly semana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  // ── Menú contextual ──
+  ctxVisible = false;
+  ctxX = 0;
+  ctxY = 0;
+  ctxDia: DiaCalendario | null = null;
+
   readonly skeleton = Array.from({ length: 35 }, (_, i) => i);
 
   franja(turno: any) {
@@ -79,5 +88,14 @@ export class CuadroCalendarioComponent {
     if (!dia.turno && !(dia.turnosEmpleados?.length)) return;
     event.preventDefault();
     this.novedad.emit(dia);
+  }
+
+  onAccionContexto(accion: AccionContexto): void {
+    if (!this.ctxDia) return;
+    const dia = this.ctxDia;
+    this.ctxVisible = false;
+    if (accion === 'editar')  this.editar.emit(dia);
+    if (accion === 'novedad') this.novedad.emit(dia);
+    if (accion === 'cambio')  this.cambio.emit(dia);
   }
 }
