@@ -1,78 +1,171 @@
+<p-toast></p-toast>
 <p-dialog
   [visible]="visible()"
   (visibleChange)="abrirCambio($event)"
-  header="Cambio de turno"
-  [modal]="true"
-  [draggable]="false"
-  [style]="{ width: '30rem' }">
+  header=""
+  [modal]="true" [draggable]="false"
+  [style]="{ width: '34rem', maxWidth: '96vw' }"
+  styleClass="ct-dialog">
 
-  <div class="cambio-form">
-    <div class="cambio-resumen">
-      <i class="pi pi-calendar"></i>
-      <div>
-        <strong>{{ origen()?.nombre }}</strong>
-        <small>
-          @if (fecha()) { {{ fecha() + 'T00:00:00' | date: "EEEE d 'de' MMMM" }} }
-        </small>
+  <ng-template pTemplate="header">
+    <div class="ct-header">
+      <div class="ct-tabs" role="tablist">
+        <button type="button" role="tab" class="ct-tab" [class.activa]="tabActivo==='cambio'"
+                (click)="tabActivo='cambio'">
+          <i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i> Cambio de turno
+        </button>
+        <button type="button" role="tab" class="ct-tab" [class.activa]="tabActivo==='novedad'"
+                (click)="tabActivo='novedad'">
+          <i class="pi pi-flag" aria-hidden="true"></i> Novedad
+        </button>
+      </div>
+      @if (fecha()) {
+        <span class="ct-fecha">{{ fecha() + 'T00:00:00' | date:"EEEE d 'de' MMMM" }}</span>
+      }
+    </div>
+  </ng-template>
+
+  <!-- ══ TAB: CAMBIO DE TURNO ══════════════════════════════════════════════ -->
+  @if (tabActivo === 'cambio') {
+    <div class="cambio-form">
+      <div class="cambio-resumen">
+        <i class="pi pi-calendar"></i>
+        <div>
+          <strong>{{ origen()?.nombre }}</strong>
+          <small>{{ fecha() }}</small>
+        </div>
+      </div>
+      <div class="campo">
+        <label>Tipo de cambio</label>
+        <p-selectButton
+          [options]="tipos"
+          [ngModel]="tipo()"
+          (ngModelChange)="tipo.set($event)"
+          optionLabel="label" optionValue="value"
+          [allowEmpty]="false" ariaLabelledBy="Tipo de cambio">
+          <ng-template let-item pTemplate>
+            <i [class]="item.icono"></i>
+            <span class="ms-1">{{ item.label }}</span>
+          </ng-template>
+        </p-selectButton>
+        <small class="ayuda">{{ explicacion() }}</small>
+      </div>
+      <div class="campo">
+        <label for="cambio-destino">{{ tipo() === 'intercambio' ? 'Intercambia con' : 'Lo cubre' }}</label>
+        <p-dropdown
+          inputId="cambio-destino"
+          [options]="destinos()"
+          [ngModel]="idDestino()"
+          (ngModelChange)="idDestino.set($event)"
+          optionLabel="label" optionValue="value"
+          placeholder="Selecciona una persona"
+          [filter]="true" appendTo="body"
+          [style]="{ width: '100%' }"/>
+      </div>
+      <div class="campo">
+        <label for="cambio-motivo">Motivo</label>
+        <textarea id="cambio-motivo" pInputTextarea rows="3" maxlength="255"
+                  placeholder="Ej.: cita médica, calamidad doméstica, acuerdo entre compañeros"
+                  [ngModel]="motivo()" (ngModelChange)="motivo.set($event)"></textarea>
+        <small class="ayuda">Queda registrado en el historial junto con tu usuario.</small>
+      </div>
+      @if (error()) {
+        <div class="cambio-error" role="alert">
+          <i class="pi pi-exclamation-triangle"></i>
+          <span>{{ error() }}</span>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ══ TAB: NOVEDAD ═══════════════════════════════════════════════════════ -->
+  @if (tabActivo === 'novedad') {
+    <div class="nov-form">
+      <div class="nov-origen">
+        <i class="pi pi-user" aria-hidden="true"></i>
+        <div>
+          <strong>{{ origen()?.nombre }}</strong>
+          <small>{{ fecha() }}</small>
+        </div>
+      </div>
+
+      <!-- Tipo -->
+      <div class="campo">
+        <label><i class="pi pi-tag" aria-hidden="true"></i> Tipo de novedad *</label>
+        <p-dropdown
+          [(ngModel)]="novForm.id_novedad_tipo"
+          [options]="tiposNovedadOpts"
+          optionLabel="label" optionValue="value"
+          placeholder="Selecciona un tipo"
+          [showClear]="false" appendTo="body"
+          [style]="{ width: '100%' }">
+          <ng-template let-opt pTemplate="item">
+            <span class="nov-tipo-item">
+              <span class="nov-dot" [style.background-color]="opt.color"></span>
+              <span>{{ opt.label }}</span>
+              @if (opt.requiereReemplazo) {
+                <span class="nov-badge-remp">Requiere reemplazo</span>
+              }
+            </span>
+          </ng-template>
+        </p-dropdown>
+        @if (tipoNovSel?.descripcion) {
+          <small class="ayuda">{{ tipoNovSel!.descripcion }}</small>
+        }
+        @if (tipoNovSel?.afecta_turno) {
+          <small class="ayuda ayuda-warn">
+            <i class="pi pi-exclamation-circle"></i> Afecta el turno asignado.
+          </small>
+        }
+      </div>
+
+      <!-- Reemplazo (condicional) -->
+      @if (requiereReemplazo) {
+        <div class="campo">
+          <label><i class="pi pi-user-plus" aria-hidden="true"></i> Empleado reemplazante *</label>
+          <p-dropdown
+            [(ngModel)]="novForm.id_empleado_reemplaza"
+            [options]="personasOpts()"
+            optionLabel="label" optionValue="value"
+            placeholder="Selecciona un compañero"
+            [filter]="true" appendTo="body"
+            [style]="{ width: '100%' }"/>
+        </div>
+      }
+
+      <!-- Motivo -->
+      <div class="campo">
+        <label>Motivo</label>
+        <textarea pInputTextarea rows="3" maxlength="255"
+                  placeholder="Describe brevemente el motivo..."
+                  [(ngModel)]="novForm.motivo"></textarea>
+      </div>
+
+      <!-- Observación -->
+      <div class="campo">
+        <label>Observación interna (opcional)</label>
+        <input type="text" class="nov-input" [(ngModel)]="novForm.observacion"
+               placeholder="Nota para el administrador" maxlength="255">
       </div>
     </div>
-
-    <div class="campo">
-      <label>Tipo de cambio</label>
-      <p-selectButton
-        [options]="tipos"
-        [ngModel]="tipo()"
-        (ngModelChange)="tipo.set($event)"
-        optionLabel="label"
-        optionValue="value"
-        [allowEmpty]="false"
-        ariaLabelledBy="Tipo de cambio">
-        <ng-template let-item pTemplate>
-          <i [class]="item.icono"></i>
-          <span class="ms-1">{{ item.label }}</span>
-        </ng-template>
-      </p-selectButton>
-      <small class="ayuda">{{ explicacion() }}</small>
-    </div>
-
-    <div class="campo">
-      <label for="cambio-destino">{{ tipo() === 'intercambio' ? 'Intercambia con' : 'Lo cubre' }}</label>
-      <p-dropdown
-        inputId="cambio-destino"
-        [options]="destinos()"
-        [ngModel]="idDestino()"
-        (ngModelChange)="idDestino.set($event)"
-        optionLabel="label"
-        optionValue="value"
-        placeholder="Selecciona una persona"
-        [filter]="true"
-        appendTo="body"
-        [style]="{ width: '100%' }" />
-    </div>
-
-    <div class="campo">
-      <label for="cambio-motivo">Motivo</label>
-      <textarea
-        id="cambio-motivo"
-        pInputTextarea
-        rows="3"
-        maxlength="255"
-        placeholder="Ej.: cita médica, calamidad doméstica, acuerdo entre compañeros"
-        [ngModel]="motivo()"
-        (ngModelChange)="motivo.set($event)"></textarea>
-      <small class="ayuda">Queda registrado en el historial junto con tu usuario.</small>
-    </div>
-
-    @if (error()) {
-      <div class="cambio-error" role="alert">
-        <i class="pi pi-exclamation-triangle"></i>
-        <span>{{ error() }}</span>
-      </div>
-    }
-  </div>
+  }
 
   <ng-template pTemplate="footer">
-    <p-button label="Cancelar" [text]="true" (onClick)="visible.set(false)" />
-    <p-button label="Registrar cambio" icon="pi pi-check" [loading]="guardando()" [disabled]="!puedeGuardar()" (onClick)="guardar()" />
+    @if (tabActivo === 'cambio') {
+      <div class="ct-footer">
+        <p-button label="Cancelar" [text]="true" (onClick)="visible.set(false)" />
+        <p-button label="Registrar cambio" icon="pi pi-check"
+                  [loading]="guardando()" [disabled]="!puedeGuardar()"
+                  (onClick)="guardar()" />
+      </div>
+    } @else {
+      <div class="ct-footer">
+        <p-button label="Cancelar" [text]="true" (onClick)="visible.set(false)" />
+        <p-button label="Registrar novedad" icon="pi pi-flag"
+                  severity="warn"
+                  [loading]="guardandoNov" [disabled]="!puedeGuardarNov"
+                  (onClick)="guardarNovedad()" />
+      </div>
+    }
   </ng-template>
 </p-dialog>

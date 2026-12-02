@@ -20,6 +20,8 @@ import { CalendarModule } from 'primeng/calendar';
 import { MessageService } from 'primeng/api';
 
 import { JadeConfirmService } from '../../../../core/services/jade-confirm.service';
+import { NovedadDialogComponent } from '../components/novedad-dialog/novedad-dialog.component';
+import { NovDiaContext } from '../components/novedad-dialog/novedad-dialog.component';
 import { TurnoBulkDialogComponent, DiaSeleccion, BulkPayload } from './turno-bulk-dialog/turno-bulk-dialog.component';
 import { CambioTurnoDialogComponent, PersonaTurno, ResultadoCambio } from '../components/cambio-turno-dialog/cambio-turno-dialog.component';
 import { franjaDeRangos } from '../utils/franja-turno.util';
@@ -55,7 +57,7 @@ interface Empleado {
     CommonModule, FormsModule, RouterModule,
     ButtonModule, DropdownModule, DialogModule, InputTextModule,
     CheckboxModule, ToastModule, TooltipModule, TagModule, SkeletonModule, OverlayPanelModule, CalendarModule,
-    HasPermissionDirective, CambioTurnoDialogComponent, TurnoBulkDialogComponent,
+    HasPermissionDirective, CambioTurnoDialogComponent, TurnoBulkDialogComponent, NovedadDialogComponent,
     CuadroEncabezadoComponent, CuadroKpisComponent, CuadroRosterComponent, CuadroCalendarioComponent,
     EquipoPanelComponent, UnidadSelectorComponent
   ],
@@ -122,6 +124,8 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   // ───── Modal de edición ─────
   showEditDialog = false;
   showBulkDialog = false;
+  showNovedadDialog = false;
+  novedadCtx: NovDiaContext | null = null;
   diasBulk: DiaSeleccion[] = [];
   isSavingDay = false;
   plantillas: Plantilla[] = [];
@@ -334,7 +338,7 @@ export class CuadroMesEmpleadoComponent implements OnInit {
    * asegurarCuadroUnidad() + cargarEmpleadosUnidad() para reducir de 3
    * preflight OPTIONS a 1. Asigna a las mismas variables de siempre.
    */
-  private cargarContextoCuadro(): void {
+  cargarContextoCuadro(): void {
     if (!this.unidadActual) return;
     const unidad = this.unidadActual;
     this.http.get<any>(
@@ -1916,7 +1920,25 @@ export class CuadroMesEmpleadoComponent implements OnInit {
   // ASIGNACIÓN MÚLTIPLE (BULK)
   // ═══════════════════════════════════════════════════════
 
-  abrirBulkDialog(): void {
+  abrirNovedad(dia: DiaCalendario): void {
+    if (!this.selectedEmpleados.length || !this.idCuadroActual) return;
+    const empId   = this.selectedEmpleados[0];
+    const empObj  = this.empleados.find(e => e.id === empId);
+    const entry   = this.cuadrosEmpleados.get(empId);
+    const cuadroArr: any[] = entry?.cuadro ? (Array.isArray(entry.cuadro) ? entry.cuadro : entry.cuadro.turnos ?? []) : [];
+    const turno   = cuadroArr.find((tt: any) => tt.fecha?.substring(0, 10) === dia.fecha);
+    this.novedadCtx = {
+      idCuadro:        this.idCuadroActual,
+      idAsignacion:    turno?.id ?? turno?.idAsignacion ?? null,
+      idEmpleado:      empId,
+      nombreEmpleado:  empObj?.nombre ?? 'Empleado',
+      fecha:           dia.fecha,
+      tieneAsignacion: !!(turno?.idAsignacion || turno?.id),
+    };
+    this.showNovedadDialog = true;
+  }
+
+    abrirBulkDialog(): void {
     if (!this.selectedEmpleados.length) {
       this.toastWarn('Selecciona al menos un empleado');
       return;

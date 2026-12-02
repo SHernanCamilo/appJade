@@ -18,7 +18,7 @@
              [class.sel]="diaSeleccionado() === dia.fecha"
              [class.libre]="!hayEmpleados()"
              [pTooltip]="tituloDia(dia)" tooltipPosition="top"
-             (click)="clic(dia)" (dblclick)="doble(dia)">
+             (click)="clic(dia)" (dblclick)="doble(dia)" (contextmenu)="clicDerecho($event, dia)">
 
           <div class="celda-cab">
             <span class="num">{{ dia.numero }}</span>

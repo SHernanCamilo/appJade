@@ -1,0 +1,35 @@
+/* ── Header ── */
+.nov-header { display: flex; align-items: center; gap: .8rem; }
+.nov-icono { display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; height: 42px; border-radius: 11px; background: #fef3c7; color: #d97706; font-size: 1.1rem; }
+.nov-header h3 { margin: 0; font-size: 1.05rem; font-weight: 800; color: #111827; }
+.nov-header small { font-size: .78rem; color: #6b7280; }
+
+/* ── Body ── */
+.nov-body { display: flex; flex-direction: column; gap: .85rem; }
+.nov-campo { display: flex; flex-direction: column; gap: .3rem; }
+.nov-campo label { display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; color: #374151; }
+.nov-campo label i { color: #6b7280; }
+.nov-hint { font-size: .76rem; color: #6b7280; margin: 0; }
+.nov-fila { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+:host ::ng-deep .nov-campo .p-dropdown,
+:host ::ng-deep .nov-campo .p-calendar { width: 100%; }
+.nov-textarea { width: 100%; padding: .5rem .75rem; border: 1px solid #e5e7eb; border-radius: 9px;
+  font-size: .88rem; resize: vertical; outline: none; transition: border-color .15s;
+  font-family: inherit; }
+.nov-textarea:focus { border-color: #a5b4fc; }
+.nov-input { width: 100%; padding: .45rem .75rem; border: 1px solid #e5e7eb; border-radius: 9px;
+  font-size: .88rem; outline: none; transition: border-color .15s; }
+.nov-input:focus { border-color: #a5b4fc; }
+.nov-tipo-item { display: flex; align-items: center; gap: .5rem; }
+.nov-color-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.nov-badge { margin-left: auto; padding: .1rem .45rem; border-radius: 999px; background: #fee2e2; color: #991b1b; font-size: .66rem; font-weight: 700; }
+
+/* ── Footer ── */
+.nov-footer { display: flex; gap: .6rem; justify-content: flex-end; }
+.btn-sec { padding: .55rem 1.1rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff; color: #374151; font-size: .88rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+.btn-sec:hover { background: #f3f4f6; }
+.btn-pri { display: inline-flex; align-items: center; gap: .4rem; padding: .55rem 1.2rem; border: 0; border-radius: 10px; color: #fff; font-size: .88rem; font-weight: 700; cursor: pointer; transition: all .15s; }
+.btn-pri-warning { background: #d97706; box-shadow: 0 2px 6px rgba(217,119,6,.25); }
+.btn-pri-warning:hover:not(:disabled) { background: #b45309; }
+.btn-pri:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }

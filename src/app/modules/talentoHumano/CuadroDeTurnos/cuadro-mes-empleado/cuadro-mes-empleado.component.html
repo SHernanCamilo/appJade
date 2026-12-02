@@ -68,7 +68,8 @@
         [nocturnoInicio]="nocturnoInicio"
         [cargando]="isLoading"
         (seleccionar)="seleccionarDia($event)"
-        (editar)="abrirEdicion($event)">
+        (editar)="abrirEdicion($event)"
+        (novedad)="abrirNovedad($event)">
       </app-cuadro-calendario>
 
       <app-equipo-panel
@@ -572,7 +573,7 @@
     [idCuadro]="idCuadroActual"
     [fecha]="editForm.fecha || null"
     [origen]="origenCambio"
-    [personas]="personasUnidad"
+    [personas]="$any(personasUnidad)"
     (registrado)="onCambioRegistrado($event)">
   </app-cambio-turno-dialog>
 
@@ -647,4 +648,12 @@
     [mes]="selectedMes + '/' + selectedAnio"
     (aplicar)="aplicarBulk($any($event))">
   </app-turno-bulk-dialog>
+
+  <!-- ── Diálogo de novedad ── -->
+  <app-novedad-dialog
+    [(visible)]="showNovedadDialog"
+    [ctx]="novedadCtx"
+    [personas]="$any(personasUnidad)"
+    (guardado)="cargarContextoCuadro()">
+  </app-novedad-dialog>
 </div>

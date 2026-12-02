@@ -27,7 +27,8 @@ export class CuadroCalendarioComponent {
   readonly cargando = input(false);
 
   readonly seleccionar = output<DiaCalendario>();
-  readonly editar = output<DiaCalendario>();
+  readonly editar      = output<DiaCalendario>();
+  readonly novedad     = output<DiaCalendario>();   // clic derecho → registrar novedad
 
   readonly semana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
   readonly skeleton = Array.from({ length: 35 }, (_, i) => i);
@@ -72,5 +73,11 @@ export class CuadroCalendarioComponent {
 
   doble(dia: DiaCalendario): void {
     if (dia.esDelMes && this.hayEmpleados() && !this.soloLectura()) this.editar.emit(dia);
+  }
+  clicDerecho(event: MouseEvent, dia: DiaCalendario): void {
+    if (!dia.esDelMes || !this.hayEmpleados() || this.soloLectura()) return;
+    if (!dia.turno && !(dia.turnosEmpleados?.length)) return;
+    event.preventDefault();
+    this.novedad.emit(dia);
   }
 }
