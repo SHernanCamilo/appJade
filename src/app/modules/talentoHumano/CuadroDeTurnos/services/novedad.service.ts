@@ -59,6 +59,18 @@ export class NovedadService {
     );
   }
 
+  crearTipo(payload: Partial<TipoNovedad>): Observable<TipoNovedad> {
+    return this.http.post<any>(`${this.api}/novedad-tipos`, payload).pipe(
+      map(r => (r?.data ?? r) as TipoNovedad)
+    );
+  }
+
+  actualizarTipo(id: number, payload: Partial<TipoNovedad>): Observable<TipoNovedad> {
+    return this.http.put<any>(`${this.api}/novedad-tipos/${id}`, payload).pipe(
+      map(r => (r?.data ?? r) as TipoNovedad)
+    );
+  }
+
   listar(params: { id_cuadro?: number; id_empleado?: number }): Observable<Novedad[]> {
     let p = new HttpParams();
     if (params.id_cuadro)   p = p.set('id_cuadro',   String(params.id_cuadro));

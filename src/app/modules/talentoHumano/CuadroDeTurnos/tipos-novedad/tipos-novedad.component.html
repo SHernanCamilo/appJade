@@ -1,0 +1,157 @@
+<p-toast></p-toast>
+<p-confirmDialog></p-confirmDialog>
+
+<div class="tn-wrap">
+
+  <!-- Encabezado -->
+  <div class="tn-head">
+    <div class="tn-head-texto">
+      <h3>Tipos de novedad</h3>
+      <p>Define los motivos parametrizables para registrar novedades sobre los turnos (ausencias, permisos, cambios, etc.).</p>
+    </div>
+    <button type="button" class="btn-pri" (click)="abrir()">
+      <i class="pi pi-plus" aria-hidden="true"></i> Nuevo tipo
+    </button>
+  </div>
+
+  <!-- Skeleton -->
+  <div class="tn-skeleton" *ngIf="loading">
+    <div class="tn-sk" *ngFor="let i of [1,2,3,4]"></div>
+  </div>
+
+  <!-- Lista activos -->
+  <ng-container *ngIf="!loading">
+    <div class="tn-lista" *ngIf="tiposActivos.length">
+      <article class="tn-card" *ngFor="let t of tiposActivos">
+        <div class="tn-card-color" [style.background]="t.color_hex"></div>
+        <div class="tn-card-body">
+          <div class="tn-card-top">
+            <span class="tn-codigo">{{ t.codigo }}</span>
+            <span class="tn-nombre">{{ t.nombre }}</span>
+            <div class="tn-badges">
+              <span class="tn-badge tn-badge-on" *ngIf="t.afecta_turno">Afecta turno</span>
+              <span class="tn-badge tn-badge-warn" *ngIf="t.requiere_reemplazo">Requiere reemplazo</span>
+              <span class="tn-badge tn-badge-info" *ngIf="t.requiere_aprobacion">Requiere aprobación</span>
+            </div>
+          </div>
+          <p class="tn-desc" *ngIf="t.descripcion">{{ t.descripcion }}</p>
+        </div>
+        <div class="tn-card-acc">
+          <button type="button" class="btn-ico" pTooltip="Editar" (click)="abrir(t)">
+            <i class="pi pi-pencil" aria-hidden="true"></i>
+          </button>
+        </div>
+      </article>
+    </div>
+
+    <!-- Vacío -->
+    <div class="tn-vacio" *ngIf="!tiposActivos.length">
+      <i class="pi pi-flag" aria-hidden="true"></i>
+      <h4>Sin tipos de novedad</h4>
+      <p>Crea los tipos que usa tu organización para clasificar las novedades del personal.</p>
+      <button type="button" class="btn-pri" (click)="abrir()">
+        <i class="pi pi-plus"></i> Crear primer tipo
+      </button>
+    </div>
+
+    <!-- Inactivos -->
+    <details class="tn-inactivos" *ngIf="tiposInactivos.length">
+      <summary>
+        <i class="pi pi-eye-slash" aria-hidden="true"></i>
+        {{ tiposInactivos.length }} {{ tiposInactivos.length === 1 ? 'tipo inactivo' : 'tipos inactivos' }}
+      </summary>
+      <div class="tn-lista tn-lista-inactiva">
+        <article class="tn-card tn-card-inactiva" *ngFor="let t of tiposInactivos">
+          <div class="tn-card-color" [style.background]="t.color_hex" style="opacity:.4"></div>
+          <div class="tn-card-body">
+            <div class="tn-card-top">
+              <span class="tn-codigo">{{ t.codigo }}</span>
+              <span class="tn-nombre">{{ t.nombre }}</span>
+              <span class="tn-badge">Inactivo</span>
+            </div>
+          </div>
+          <div class="tn-card-acc">
+            <button type="button" class="btn-ico" pTooltip="Editar" (click)="abrir(t)">
+              <i class="pi pi-pencil" aria-hidden="true"></i>
+            </button>
+          </div>
+        </article>
+      </div>
+    </details>
+  </ng-container>
+
+</div>
+
+<!-- ── Diálogo crear / editar ── -->
+<p-dialog
+  [(visible)]="showDialog"
+  [modal]="true" [draggable]="false"
+  [style]="{ width: '480px', maxWidth: '96vw' }"
+  [header]="editando ? 'Editar tipo de novedad' : 'Nuevo tipo de novedad'">
+
+  <div class="tn-form">
+
+    <div class="tn-form-fila">
+      <label class="tn-label">Código *</label>
+      <input type="text" class="tn-input" [(ngModel)]="form.codigo"
+             maxlength="10" placeholder="Ej: PERMISO" style="text-transform:uppercase">
+      <small class="tn-hint">Identificador corto, en mayúsculas. Ej: AUSENCIA, PERMISO.</small>
+    </div>
+
+    <div class="tn-form-fila">
+      <label class="tn-label">Nombre *</label>
+      <input type="text" class="tn-input" [(ngModel)]="form.nombre"
+             maxlength="100" placeholder="Ej: Permiso remunerado">
+    </div>
+
+    <div class="tn-form-fila">
+      <label class="tn-label">Descripción</label>
+      <textarea class="tn-textarea" [(ngModel)]="form.descripcion"
+                rows="2" maxlength="255"
+                placeholder="Explica brevemente cuándo se usa este tipo…"></textarea>
+    </div>
+
+    <!-- Color -->
+    <div class="tn-form-fila">
+      <label class="tn-label">Color</label>
+      <div class="tn-colores">
+        <button type="button" class="tn-color-btn"
+                *ngFor="let c of COLORES"
+                [class.sel]="form.color_hex === c"
+                [style.background]="c"
+                (click)="form.color_hex = c">
+        </button>
+      </div>
+    </div>
+
+    <!-- Comportamiento -->
+    <div class="tn-form-fila tn-checks">
+      <label class="tn-label">Comportamiento</label>
+      <div class="tn-check-row">
+        <p-checkbox [(ngModel)]="form.afecta_turno" [binary]="true" inputId="afecta"></p-checkbox>
+        <label for="afecta">Afecta el turno asignado</label>
+      </div>
+      <div class="tn-check-row">
+        <p-checkbox [(ngModel)]="form.requiere_reemplazo" [binary]="true" inputId="reemplazo"></p-checkbox>
+        <label for="reemplazo">Requiere indicar quién cubre el turno</label>
+      </div>
+      <div class="tn-check-row">
+        <p-checkbox [(ngModel)]="form.requiere_aprobacion" [binary]="true" inputId="aprobacion"></p-checkbox>
+        <label for="aprobacion">Requiere aprobación del supervisor</label>
+      </div>
+      <div class="tn-check-row">
+        <p-inputSwitch [(ngModel)]="form.estado" inputId="estado"></p-inputSwitch>
+        <label for="estado">{{ form.estado ? 'Activo' : 'Inactivo' }}</label>
+      </div>
+    </div>
+
+  </div>
+
+  <ng-template pTemplate="footer">
+    <button type="button" class="btn-sec" (click)="showDialog=false">Cancelar</button>
+    <button type="button" class="btn-pri" [disabled]="isSaving" (click)="guardar()">
+      <i [class]="isSaving ? 'pi pi-spin pi-spinner' : 'pi pi-check'" aria-hidden="true"></i>
+      {{ isSaving ? 'Guardando…' : (editando ? 'Actualizar' : 'Crear tipo') }}
+    </button>
+  </ng-template>
+</p-dialog>

@@ -1,18 +1,15 @@
 <div class="cfg-page">
-
   <header class="cfg-enc">
     <a class="cfg-volver" routerLink="/talentoHumano" aria-label="Volver a Talento Humano">
       <i class="pi pi-arrow-left" aria-hidden="true"></i><span>Volver</span>
     </a>
-
     <div class="cfg-titulo">
       <span class="cfg-icono"><i class="bi bi-sliders" aria-hidden="true"></i></span>
       <div>
         <h1>Configuración de Turnos</h1>
-        <p>Jornada, recargos, cierre del cuadro y festivos</p>
+        <p>Jornada · Cierre del cuadro · Festivos · Tipos de novedad · Conceptos</p>
       </div>
     </div>
-
     <div class="cfg-herramientas">
       @if (empresasLoaded) {
         <div class="cfg-empresa" data-tour="config-empresa">
@@ -31,8 +28,10 @@
     </div>
   </header>
 
-  <!-- Pestañas: la empresa elegida arriba se comparte con todas mediante [idEmpresa]. -->
+  <!-- Pestañas de configuración -->
   <p-tabView styleClass="config-tabs">
+
+    <!-- 1. Jornada y recargos -->
     <p-tabPanel>
       <ng-template pTemplate="header">
         <i class="bi bi-clock-history tab-icon"></i>
@@ -41,6 +40,7 @@
       <app-parametrizacion [idEmpresa]="selectedEmpresa"></app-parametrizacion>
     </p-tabPanel>
 
+    <!-- 2. Cierre de cuadro -->
     <p-tabPanel>
       <ng-template pTemplate="header">
         <i class="bi bi-lock tab-icon"></i>
@@ -48,17 +48,8 @@
       </ng-template>
       <app-cierre-cuadro [idEmpresa]="selectedEmpresa"></app-cierre-cuadro>
     </p-tabPanel>
-    <!-- Pestaña Conceptos oculta mientras se decide si se maneja:
 
-    <p-tabPanel>
-      <ng-template pTemplate="header">
-        <i class="bi bi-calculator tab-icon"></i>
-        <span>Conceptos</span>
-      </ng-template>
-      <app-conceptos-cuadro [idEmpresa]="selectedEmpresa"></app-conceptos-cuadro>
-    </p-tabPanel>
-    -->
-
+    <!-- 3. Festivos -->
     <p-tabPanel>
       <ng-template pTemplate="header">
         <i class="bi bi-calendar-event tab-icon"></i>
@@ -66,6 +57,24 @@
       </ng-template>
       <app-festivos-cuadro></app-festivos-cuadro>
     </p-tabPanel>
-  </p-tabView>
 
+    <!-- 4. Tipos de novedad (parametrizable) -->
+    <p-tabPanel>
+      <ng-template pTemplate="header">
+        <i class="bi bi-flag tab-icon"></i>
+        <span>Tipos de novedad</span>
+      </ng-template>
+      <app-tipos-novedad [idEmpresa]="selectedEmpresa"></app-tipos-novedad>
+    </p-tabPanel>
+
+    <!-- 5. Conceptos de cuadro -->
+    <p-tabPanel>
+      <ng-template pTemplate="header">
+        <i class="bi bi-calculator tab-icon"></i>
+        <span>Conceptos</span>
+      </ng-template>
+      <app-conceptos-cuadro [idEmpresa]="selectedEmpresa"></app-conceptos-cuadro>
+    </p-tabPanel>
+
+  </p-tabView>
 </div>

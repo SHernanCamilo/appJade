@@ -11,6 +11,7 @@ import { ParametrizacionComponent } from '../parametrizacion/parametrizacion.com
 import { CierreCuadroComponent } from '../cierre-cuadro/cierre-cuadro.component';
 import { ConceptosCuadroComponent } from '../conceptos-cuadro/conceptos-cuadro.component';
 import { FestivosCuadroComponent } from '../festivos-cuadro/festivos-cuadro.component';
+import { TiposNovedadComponent } from '../tipos-novedad/tipos-novedad.component';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
 import { PermissionService } from '../../../../core/services/permission.service';
 import { environment } from '../../../../environments/environment';
@@ -31,6 +32,7 @@ import { GUIA_CONFIG_TURNOS, pasosConfiguracion } from '../tours/cuadro-turnos.t
     CierreCuadroComponent,
     ConceptosCuadroComponent,
     FestivosCuadroComponent,
+    TiposNovedadComponent,
     HasPermissionDirective
   ],
   templateUrl: './configuracion-turnos.component.html',
