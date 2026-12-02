@@ -7,7 +7,7 @@
       <span class="cfg-icono"><i class="bi bi-sliders" aria-hidden="true"></i></span>
       <div>
         <h1>Configuración de Turnos</h1>
-        <p>Jornada · Cierre del cuadro · Festivos · Tipos de novedad</p>
+        <p>Jornada · Cierre del cuadro · Festivos · Tipos de novedad · Parámetros</p>
       </div>
     </div>
     <div class="cfg-herramientas">
@@ -67,7 +67,16 @@
       <app-tipos-novedad [idEmpresa]="selectedEmpresa"></app-tipos-novedad>
     </p-tabPanel>
 
-    <!-- 5. Conceptos de cuadro — oculto mientras se define el modelo de liquidación -->
+    <!-- 5. Parámetros del cuadro -->
+    <p-tabPanel>
+      <ng-template pTemplate="header">
+        <i class="bi bi-toggles tab-icon"></i>
+        <span>Parámetros</span>
+      </ng-template>
+      <app-parametros-cuadro [idEmpresa]="selectedEmpresa"></app-parametros-cuadro>
+    </p-tabPanel>
+
+    <!-- 6. Conceptos de cuadro — oculto mientras se define el modelo de liquidación -->
     <!--
     <p-tabPanel>
       <ng-template pTemplate="header">
