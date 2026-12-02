@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { MenuContextualTurnoComponent, AccionContexto } from './menu-contextual-turno/menu-contextual-turno.component';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, input, output } from '@angular/core';
 import { TooltipModule } from 'primeng/tooltip';
 
 import { DiaCalendario } from '../../models/cuadro-turnos.models';
@@ -40,6 +40,7 @@ export class CuadroCalendarioComponent {
   ctxY = 0;
   ctxDia: DiaCalendario | null = null;
 
+  private readonly cdr = inject(ChangeDetectorRef);
   readonly skeleton = Array.from({ length: 35 }, (_, i) => i);
 
   franja(turno: any) {

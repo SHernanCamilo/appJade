@@ -22,11 +22,10 @@ export interface NovDiaContext {
   tieneAsignacion: boolean;
 }
 
-/**
- * Diálogo de novedad sobre un turno.
- * Se abre desde el menú contextual del calendario (clic derecho en un turno)
- * o desde el tab "Novedad" en el diálogo de cambio de turno.
- */
+/** Nombres de los meses en español. */
+const MESES_ES = ['enero','febrero','marzo','abril','mayo','junio',
+                  'julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
 @Component({
   selector: 'app-novedad-dialog',
   standalone: true,
@@ -64,6 +63,14 @@ export class NovedadDialogComponent implements OnInit, OnChanges {
   get puedeGuardar(): boolean {
     return !!(this.form.id_novedad_tipo && this.form.fecha_inicio && this.form.fecha_fin &&
       (!this.requiereReemplazo || this.form.id_empleado_reemplaza));
+  }
+
+  /** Fecha del contexto en formato legible: "miércoles 10 de diciembre de 2026". */
+  get fechaFormateada(): string {
+    if (!this.ctx?.fecha) return '';
+    const d = new Date(this.ctx.fecha + 'T00:00:00');
+    const dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+    return `${dias[d.getDay()]} ${d.getDate()} de ${MESES_ES[d.getMonth()]} de ${d.getFullYear()}`;
   }
 
   guardando = false;
