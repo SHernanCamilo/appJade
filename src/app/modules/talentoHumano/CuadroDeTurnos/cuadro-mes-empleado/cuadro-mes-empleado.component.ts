@@ -1415,8 +1415,15 @@ export class CuadroMesEmpleadoComponent implements OnInit {
     return emp ? { id: emp.id, nombre: emp.nombre } : null;
   }
 
+  /**
+   * Personas del equipo para elegir como destino del cambio.
+   * Excluye el origen. El backend valida si tienen turno ese día.
+   */
   get personasUnidad(): PersonaTurno[] {
-    return this.empleados.map(e => ({ id: e.id, nombre: e.nombre }));
+    const origenId = this.selectedEmpleado;
+    return this.empleados
+      .filter(e => e.id !== origenId)
+      .map(e => ({ id: e.id, nombre: e.nombre }));
   }
 
   abrirCambioTurno(): void {

@@ -167,10 +167,21 @@ export class CambioTurnoDialogComponent implements OnChanges {
       id_person_destino: this.idDestino()!,
       motivo: this.motivo().trim()
     }).subscribe({
-      next: r => {
+      next: (r: any) => {
         this.guardando.set(false);
-        this.visible.set(false);
-        this.registrado.emit({ mensaje: r.message, advertencias: r.advertencias ?? [] });
+        if (r.requiere_consentimiento) {
+          // Flujo de consentimiento: no se aplicó aún, se enviaron emails
+          this.visible.set(false);
+          this.registrado.emit({
+            mensaje: r.message,
+            advertencias: r.emails_notificados?.length
+              ? [`Notificación enviada a: ${r.emails_notificados.join(", ")}`]
+              : ["Uno o más empleados no tiene correo registrado."],
+          });
+        } else {
+          this.visible.set(false);
+          this.registrado.emit({ mensaje: r.message, advertencias: r.advertencias ?? [] });
+        }
       },
       error: err => {
         this.guardando.set(false);
