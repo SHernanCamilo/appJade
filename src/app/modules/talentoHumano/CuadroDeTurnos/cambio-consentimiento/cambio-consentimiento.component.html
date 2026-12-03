@@ -1,0 +1,175 @@
+<div class="cc-bg">
+  <div class="cc-card">
+
+    <!-- HEADER con logos -->
+    <div class="cc-header">
+      <div class="cc-header-logos">
+        <img src="assets/media/logos/jade-one-horizontal-ligth.png" alt="Jade One" class="cc-logo-jade">
+        <div class="cc-logo-sep"></div>
+        <img src="assets/media/tablero-urgencias/Logo-Medilaser.png" alt="Clínica Medilaser" class="cc-logo-med">
+      </div>
+      <div class="cc-header-title">
+        <span class="cc-header-sup">Talento Humano · Cuadro de Turnos</span>
+        <h1 class="cc-header-h1">Solicitud de Cambio de Turno</h1>
+      </div>
+    </div>
+
+    <!-- ══ CARGANDO ══ -->
+    <div class="cc-body" *ngIf="fase() === 'cargando'">
+      <div class="cc-spinner"></div>
+      <p class="cc-txt-suave">Verificando solicitud...</p>
+    </div>
+
+    <!-- ══ ENVIANDO ══ -->
+    <div class="cc-body" *ngIf="fase() === 'enviando'">
+      <div class="cc-spinner"></div>
+      <p class="cc-txt-suave">Registrando tu respuesta...</p>
+    </div>
+
+    <!-- ══ INVALIDA ══ -->
+    <div class="cc-body cc-estado" *ngIf="fase() === 'invalida'">
+      <div class="cc-icono cc-icono-err">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#ef4444" stroke-width="2"/><path d="M15 9l-6 6M9 9l6 6" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <h2 class="cc-estado-titulo">Enlace no válido</h2>
+      <p class="cc-txt-suave">Este enlace no existe o ya fue utilizado. Si crees que es un error, contacta a Talento Humano.</p>
+    </div>
+
+    <!-- ══ EXPIRADA ══ -->
+    <div class="cc-body cc-estado" *ngIf="fase() === 'expirada'">
+      <div class="cc-icono cc-icono-warn">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#f59e0b" stroke-width="2"/><path d="M12 7v5l3 3" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <h2 class="cc-estado-titulo">Enlace expirado</h2>
+      <p class="cc-txt-suave">El tiempo para responder esta solicitud ha vencido. Contacta al encargado del cuadro de turnos.</p>
+    </div>
+
+    <!-- ══ YA RESPONDIÓ ══ -->
+    <div class="cc-body cc-estado" *ngIf="fase() === 'ya_respondio'">
+      <div class="cc-icono" [class.cc-icono-ok]="respuestaFinal === 'aceptado'" [class.cc-icono-err]="respuestaFinal === 'rechazado'">
+        <svg *ngIf="respuestaFinal === 'aceptado'" width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#22c55e" stroke-width="2"/><path d="M8 12l3 3 5-5" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg *ngIf="respuestaFinal === 'rechazado'" width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#ef4444" stroke-width="2"/><path d="M15 9l-6 6M9 9l6 6" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/></svg>
+      </div>
+      <h2 class="cc-estado-titulo">Ya registraste tu respuesta</h2>
+      <p class="cc-txt-suave">Tu respuesta fue <strong>{{ respuestaFinal }}</strong>. El encargado del cuadro de turnos fue notificado.</p>
+    </div>
+
+    <!-- ══ ERROR ══ -->
+    <div class="cc-body cc-estado" *ngIf="fase() === 'error'">
+      <div class="cc-icono cc-icono-err">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#ef4444" stroke-width="2"/><path d="M12 8v5" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="1" fill="#ef4444"/></svg>
+      </div>
+      <h2 class="cc-estado-titulo">Ocurrió un error</h2>
+      <p class="cc-txt-suave">{{ mensajeFinal || 'No se pudo procesar la solicitud. Intenta de nuevo o contacta a Talento Humano.' }}</p>
+    </div>
+
+    <!-- ══ PENDIENTE — formulario de respuesta ══ -->
+    <ng-container *ngIf="fase() === 'pendiente' && solicitud() as s">
+
+      <!-- Alerta informativa -->
+      <div class="cc-alerta-warn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M12 3L2 20h20L12 3z" fill="#d97706"/><path d="M12 10v5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1.2" fill="#fff"/></svg>
+        <span>Este cambio de turno <strong>no se aplicará</strong> hasta que ambos empleados confirmen su respuesta.</span>
+      </div>
+
+      <div class="cc-body">
+
+        <!-- Saludo -->
+        <p class="cc-saludo-label">Hola,</p>
+        <p class="cc-saludo-nombre">{{ nombreMio }}</p>
+
+        <!-- Descripción -->
+        <p class="cc-descripcion">
+          <ng-container *ngIf="parte() === 'origen'">
+            Se ha registrado una solicitud de <strong>{{ tipoLabel }} de Turno</strong>
+            para el día <strong>{{ fechaFormateada }}</strong>.
+            La contraparte es <strong>{{ nombreContraparte }}</strong>.
+          </ng-container>
+          <ng-container *ngIf="parte() === 'destino'">
+            <strong>{{ nombreContraparte }}</strong> ha solicitado un
+            <strong>{{ tipoLabel }} de Turno</strong> contigo para el día
+            <strong>{{ fechaFormateada }}</strong>.
+          </ng-container>
+        </p>
+
+        <!-- Tabla detalle -->
+        <div class="cc-detalle">
+          <p class="cc-detalle-titulo">Detalle de la solicitud</p>
+          <table class="cc-tabla">
+            <tr><td class="cc-td-label">Tipo</td><td class="cc-td-val">{{ tipoLabel }} de turno</td></tr>
+            <tr><td class="cc-td-label">Fecha</td><td class="cc-td-val">{{ fechaFormateada }}</td></tr>
+            <tr><td class="cc-td-label">{{ parte() === 'origen' ? 'Contraparte' : 'Solicitante' }}</td>
+                <td class="cc-td-val">{{ nombreContraparte }}</td></tr>
+            <tr *ngIf="s.motivo"><td class="cc-td-label">Motivo</td><td class="cc-td-val">{{ s.motivo }}</td></tr>
+          </table>
+          <div class="cc-expira">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" style="vertical-align:middle"><circle cx="12" cy="12" r="10" stroke="#6b7280" stroke-width="2"/><path d="M12 7v5l3 3" stroke="#6b7280" stroke-width="2" stroke-linecap="round"/></svg>
+            <span>Enlace válido hasta: <strong>{{ s.expira_at | date:'dd/MM/yyyy HH:mm' }}</strong></span>
+          </div>
+        </div>
+
+        <!-- Acciones principales -->
+        <div class="cc-acciones" *ngIf="!mostrarRechazo">
+          <button class="cc-btn cc-btn-aceptar" (click)="aceptar()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M5 12l5 5L20 7" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Aceptar cambio de turno
+          </button>
+          <button class="cc-btn cc-btn-rechazar" (click)="mostrarRechazo = true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"/></svg>
+            Rechazar
+          </button>
+        </div>
+
+        <!-- Panel de rechazo -->
+        <div class="cc-panel-rechazo" *ngIf="mostrarRechazo">
+          <p class="cc-rechazo-titulo">Indica el motivo del rechazo</p>
+          <textarea
+            class="cc-textarea"
+            [(ngModel)]="motivoRechazo"
+            rows="3"
+            maxlength="500"
+            placeholder="Describe brevemente por qué no puedes realizar este cambio de turno...">
+          </textarea>
+          <p class="cc-rechazo-hint" *ngIf="motivoRechazo.trim().length < 5 && motivoRechazo.length > 0">
+            Mínimo 5 caracteres.
+          </p>
+          <div class="cc-acciones">
+            <button class="cc-btn cc-btn-rechazar"
+                    [disabled]="motivoRechazo.trim().length < 5"
+                    (click)="confirmarRechazo()">
+              Confirmar rechazo
+            </button>
+            <button class="cc-btn cc-btn-sec" (click)="mostrarRechazo = false; motivoRechazo = ''">
+              Cancelar
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </ng-container>
+
+    <!-- ══ FINALIZADO ══ -->
+    <div class="cc-body cc-estado" *ngIf="fase() === 'finalizado'">
+      <div class="cc-icono" [class.cc-icono-ok]="respuestaFinal === 'aceptado'" [class.cc-icono-err]="respuestaFinal === 'rechazado'">
+        <svg *ngIf="respuestaFinal === 'aceptado'" width="40" height="40" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#22c55e" stroke-width="2"/><path d="M8 12l3 3 5-5" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg *ngIf="respuestaFinal === 'rechazado'" width="40" height="40" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#ef4444" stroke-width="2"/><path d="M15 9l-6 6M9 9l6 6" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg>
+      </div>
+      <h2 class="cc-estado-titulo">
+        {{ respuestaFinal === 'aceptado' ? 'Cambio aceptado' : 'Cambio rechazado' }}
+      </h2>
+      <p class="cc-txt-suave">{{ mensajeFinal }}</p>
+      <div class="cc-badge-estado" [class.verde]="estadoFinal === 'aprobada'" [class.rojo]="estadoFinal === 'rechazada'" [class.gris]="estadoFinal === 'pendiente'">
+        <ng-container *ngIf="estadoFinal === 'aprobada'">Ambos empleados aceptaron — el cambio se aplicará al cuadro</ng-container>
+        <ng-container *ngIf="estadoFinal === 'rechazada'">Solicitud rechazada — el encargado fue notificado</ng-container>
+        <ng-container *ngIf="estadoFinal === 'pendiente'">En espera de la respuesta del otro empleado</ng-container>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="cc-footer">
+      <img src="assets/media/tablero-urgencias/Logo-Medilaser.png" alt="Clínica Medilaser" class="cc-footer-logo">
+      <span>Clínica Medilaser · Talento Humano · Sistema Jade</span>
+    </div>
+
+  </div>
+</div>

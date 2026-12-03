@@ -48,6 +48,12 @@ export const routes: Routes = [
   },
   
   
+  // Ruta pública — consentimiento de cambio de turno (sin auth guard, token de 24h)
+  {
+    path: 'turnos/cambio-consentimiento/:token',
+    loadComponent: () => import('./modules/talentoHumano/CuadroDeTurnos/cambio-consentimiento/cambio-consentimiento.component')
+      .then(m => m.CambioConsentimientoComponent),
+  },
   // Rutas protegidas con layout
   {
     path: '',
