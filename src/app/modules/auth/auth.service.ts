@@ -2,9 +2,10 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap, catchError } from 'rxjs/operators';
-import { throwError, BehaviorSubject, Observable } from 'rxjs';
+import { throwError, BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
 import { PermissionService } from '../../core/services/permission.service';
 import { TokenService } from '../../core/services/token.service';
+import { SessionAvisoService } from '../../core/services/session-aviso.service';
 import { SidebarService, ModuloSidebar } from '../../complements/shared/sidebar/sidebar.service';
 
 interface LoginResponse {
@@ -26,7 +27,8 @@ export class AuthService {
     private router: Router,
     private permissionService: PermissionService,
     private tokenService: TokenService,
-    private sidebarService: SidebarService
+    private sidebarService: SidebarService,
+    private sessionAviso: SessionAvisoService
   ) {
     // Cargar usuario si existe token y es válido
     if (this.token) {
@@ -83,7 +85,8 @@ export class AuthService {
     );
   }
 
-  private maxSessionTimer: any;
+  private maxSessionTimer: ReturnType<typeof setTimeout> | null = null;
+  private cierrePendiente = false;
 
   private startMaxSessionCheck(): void {
     const maxSessionTime = 8 * 60 * 60 * 1000; // 8 horas en milisegundos
@@ -95,9 +98,10 @@ export class AuthService {
 
     // Configurar timer para cerrar sesión después de 8 horas
     this.maxSessionTimer = setTimeout(() => {
-      console.warn('⏰ Sesión máxima alcanzada (8 horas). Cerrando sesión...');
-      alert('Tu sesión ha alcanzado el tiempo máximo de 8 horas. Por favor, inicia sesión nuevamente.');
-      this.clearSession();
+      this.avisarCierre(
+        'Sesión expirada',
+        'Tu sesión ha expirado. Por favor, inicia sesión nuevamente.'
+      );
     }, maxSessionTime);
   }
 
@@ -145,6 +149,12 @@ export class AuthService {
   }
 
   private clearSession(): void {
+    this.cierrePendiente = false;
+    this.sessionAviso.ocultar();
+    if (this.maxSessionTimer) {
+      clearTimeout(this.maxSessionTimer);
+      this.maxSessionTimer = null;
+    }
     // Detener validación de token
     this.tokenService.stopTokenCheck();
     // Limpiar localStorage
@@ -161,12 +171,62 @@ export class AuthService {
   }
 
   private startTokenValidation(): void {
+    this.tokenService.registrarCierre(() => {
+      this.avisarCierre(
+        'Sesión expirada',
+        'Tu sesión ha expirado. Por favor, inicia sesión nuevamente.'
+      );
+    });
+    this.tokenService.registrarActividadEnVentana(() => this.refrescarPorActividad());
     // Iniciar verificación cada minuto
     this.tokenService.startTokenCheck(() => {
-      console.warn('🔒 Token expirado. Cerrando sesión automáticamente...');
-      alert('Tu sesión ha expirado. Por favor, inicia sesión nuevamente.');
+      console.warn('Token expirado. Cerrando sesión automáticamente...');
+      this.avisarCierre(
+        'Sesión expirada',
+        'Tu sesión ha expirado. Por favor, inicia sesión nuevamente.'
+      );
+    }, 60000);
+  }
+
+  /**
+   * Renueva el token solo si la actividad ocurrió en los últimos 10 minutos de vida.
+   * Una sola renovación a la vez: el refresh invalida el token anterior.
+   */
+  private refrescarPorActividad(): void {
+    const tokenActual = this.token;
+    if (!tokenActual || !this.tokenService.estaEnVentanaDeRenovacion(tokenActual)) {
+      return;
+    }
+
+    this.tokenService.ejecutarRefresh(async () => {
+      try {
+        const resp = await firstValueFrom(
+          this.http.post<LoginResponse>(`${this.apiUrl}/refresh`, {})
+        );
+        if (!resp?.access_token) {
+          this.tokenService.liberarAviso(tokenActual);
+          return null;
+        }
+        localStorage.setItem('token', resp.access_token);
+        this.tokenService.liberarAviso(tokenActual);
+        return resp.access_token;
+      } catch (error) {
+        console.warn('No se pudo renovar el token', error);
+        setTimeout(() => this.tokenService.liberarAviso(tokenActual), 30000);
+        return null;
+      }
+    });
+  }
+
+  private avisarCierre(titulo: string, mensaje: string): void {
+    if (this.cierrePendiente) {
+      return;
+    }
+    this.cierrePendiente = true;
+    this.tokenService.stopTokenCheck();
+    this.sessionAviso.mostrar(titulo, mensaje, () => {
       this.clearSession();
-    }, 60000); // Verificar cada 60 segundos
+    });
   }
 
   private loadUserData(): void {

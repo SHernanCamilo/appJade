@@ -13,14 +13,21 @@
           <i class="bi bi-file-earmark-bar-graph me-2"></i>
           Reporte inventario
         </h1>
-        <p class="page-subtitle-modern">
+        <p class="page-subtitle-modern" *ngIf="pestana === 0">
           {{ consultaGeneral
             ? 'Inventarios cerrados de la sede, de todos los usuarios. Sin periodo no hay filas.'
             : 'Los inventarios que usted cerró. Sin periodo no hay filas.' }}
         </p>
+        <p class="page-subtitle-modern" *ngIf="pestana === 1">
+          Inventario por prenda de la sede, o de la sucursal cuando no hay sede. Las entradas y las bajas no cambian el conteo.
+        </p>
       </div>
 
-      <div class="header-actions">
+      <div class="header-actions" *ngIf="pestana === 1 && puedeMovimientos">
+        <button type="button" class="btn-action btn-action-primary" (click)="abrirMovimiento('entrega')" [disabled]="!tieneInventario">Entrada</button>
+        <button type="button" class="btn-action btn-action-outline" (click)="abrirMovimiento('baja')" [disabled]="!tieneInventario">Baja</button>
+      </div>
+      <div class="header-actions" *ngIf="pestana === 0">
         <button type="button" class="btn-action btn-action-outline" (click)="abrirComparar()" [disabled]="!consultado || cargando">Comparar</button>
         <button type="button" class="btn-action btn-action-outline" (click)="copiar()" [disabled]="filasVisibles.length === 0">Copiar</button>
         <button type="button" class="btn-action btn-action-outline" (click)="excel()" [disabled]="filasVisibles.length === 0">Excel</button>
@@ -30,6 +37,8 @@
   </div>
 
   <div class="dashboard-content">
+<p-tabView styleClass="rp-tabs" (onChange)="alCambiarPestana($event.index)">
+<p-tabPanel header="Reportes de inventario">
 <div class="rp-wrap">
 
   <section class="rp-card">
@@ -354,5 +363,279 @@
     </div>
   </section>
 </div>
+</p-tabPanel>
+
+<p-tabPanel header="Inventario general" *ngIf="puedeInventarioGeneral">
+<div class="rp-wrap">
+  <section class="rp-card">
+    <h3>Realizar consulta</h3>
+    <p class="rp-nota">La sede, o la sucursal si no hay sede, es la que quedó guardada al iniciar el inventario. El periodo empieza en el primer inventario de JadeOne y solo lista los meses que ya tienen inventario.</p>
+    <div class="rp-filtros rp-filtros--general">
+      <label class="rp-campo">
+        Empresa
+        <p-dropdown
+          [options]="empresas"
+          [ngModel]="genEmpresaId"
+          (ngModelChange)="alElegirGenEmpresa($event)"
+          optionLabel="nombre"
+          optionValue="id"
+          placeholder="Seleccionar"
+          [filter]="true"
+          filterBy="nombre"
+          [showClear]="debeElegirEmpresa"
+          [disabled]="!debeElegirEmpresa"
+          appendTo="body"
+          styleClass="ropa-select">
+        </p-dropdown>
+      </label>
+      <label class="rp-campo">
+        Sucursal
+        <p-dropdown
+          [options]="genSucursales"
+          [ngModel]="genSucursalId"
+          (ngModelChange)="alElegirGenSucursal($event)"
+          optionLabel="nombre"
+          optionValue="id"
+          placeholder="Seleccionar"
+          [filter]="true"
+          filterBy="nombre"
+          [showClear]="true"
+          [disabled]="!genEmpresaId"
+          appendTo="body"
+          styleClass="ropa-select">
+        </p-dropdown>
+      </label>
+      <label class="rp-campo">
+        Sede
+        <p-dropdown
+          [options]="genSedes"
+          [ngModel]="genSedeId"
+          (ngModelChange)="alElegirGenSede($event)"
+          optionLabel="nombre"
+          optionValue="id"
+          [placeholder]="genSedes.length ? 'Seleccionar' : 'Sin sede'"
+          [filter]="true"
+          filterBy="nombre"
+          [showClear]="genSedes.length > 0"
+          [disabled]="!genSucursalId || !genSedes.length"
+          appendTo="body"
+          styleClass="ropa-select">
+        </p-dropdown>
+      </label>
+      <label class="rp-campo">
+        Periodo
+        <p-dropdown
+          [options]="genPeriodos"
+          [ngModel]="genPeriodo"
+          (ngModelChange)="alElegirGenPeriodo($event)"
+          optionLabel="etiqueta"
+          optionValue="valor"
+          [placeholder]="periodosCargando ? 'Consultando…' : 'Sin inventario'"
+          [disabled]="!genSucursalId || (genSedes.length > 0 && !genSedeId) || genPeriodos.length === 0"
+          appendTo="body"
+          styleClass="ropa-select">
+        </p-dropdown>
+      </label>
+    </div>
+  </section>
+
+  <section class="rp-card">
+    <div class="rp-barra">
+      <h3>Inventario por prenda <span *ngIf="genUbicacion">· {{ genUbicacion }}</span></h3>
+      <div class="rp-herramientas">
+        <input class="rp-input rp-buscar" type="search" [(ngModel)]="genBusqueda" placeholder="Buscar prenda" />
+      </div>
+    </div>
+    <p class="rp-nota" *ngIf="genError">{{ genError }}</p>
+    <p class="rp-nota" *ngIf="genCargando">Consultando…</p>
+    <p class="rp-nota" *ngIf="!genCargando && !genConsultado">Seleccione sucursal, sede y periodo.</p>
+    <p class="rp-nota" *ngIf="genConsultado && !genCargando && genFilas.length > 0">
+      El (+) abre las bajas y las entradas de la prenda. Ver detalle muestra la suma por unidad funcional.
+    </p>
+
+    <div class="rp-tabla-wrap" *ngIf="genConsultado && !genCargando">
+      <table class="rp-tabla">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Prenda</th>
+            <th class="rp-num">Cantidad</th>
+            <th class="rp-num">Fijo</th>
+            <th class="rp-num">Faltante</th>
+            <th class="rp-num">Bajas</th>
+            <th class="rp-num">Entradas</th>
+            <th class="rp-num">Unidades</th>
+          </tr>
+        </thead>
+        <tbody>
+          <ng-container *ngFor="let fila of genFilasVisibles; let i = index">
+            <tr>
+              <td>
+                <button type="button" class="rp-mas" (click)="alternarGeneral(i)" [attr.aria-expanded]="genAbierta === i">
+                  <i class="pi" [ngClass]="genAbierta === i ? 'pi-minus-circle' : 'pi-plus-circle'"></i>
+                </button>
+              </td>
+              <td>{{ fila.prenda }}</td>
+              <td class="rp-num">{{ formato(fila.cantidad) }}</td>
+              <td class="rp-num">{{ dosDecimales(fila.fijo) }}</td>
+              <td class="rp-num" [class.rp-sobra]="fila.faltante.startsWith('+')">{{ fila.faltante }}</td>
+              <td class="rp-num">{{ cantidadMovimiento('baja', fila.prenda_id) }}</td>
+              <td class="rp-num">{{ cantidadMovimiento('entrega', fila.prenda_id) }}</td>
+              <td class="rp-num">{{ fila.unidades }}</td>
+            </tr>
+            <tr *ngIf="genAbierta === i" class="rp-detalle">
+              <td colspan="8">
+                <div class="rp-grupos">
+                  <div class="rp-grupos-cabeza">
+                    <button type="button" class="rp-btn rp-btn--primario" (click)="verDetalle(fila)">Ver detalle</button>
+                    <span class="rp-nota">Suma de las unidades que componen el inventario.</span>
+                  </div>
+                  <section *ngFor="let bloque of tiposMovimiento">
+                    <h3>{{ bloque.titulo }} · {{ cantidadMovimiento(bloque.tipo, fila.prenda_id) }}</h3>
+                    <div class="rp-tabla-wrap">
+                      <table class="rp-tabla">
+                        <thead>
+                          <tr>
+                            <th>Fecha</th>
+                            <th class="rp-num">Cantidad</th>
+                            <th>Unidad funcional</th>
+                            <th>Nota</th>
+                            <th>Usuario</th>
+                            <th *ngIf="puedeMovimientos"></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr *ngFor="let mov of movimientosDe(bloque.tipo, fila.prenda_id)">
+                            <td>{{ mov.fecha }}</td>
+                            <td class="rp-num">{{ mov.cantidad }}</td>
+                            <td>{{ mov.unidad }}</td>
+                            <td class="rp-nota-col">{{ mov.observacion || '—' }}</td>
+                            <td>{{ mov.usuario || '—' }}</td>
+                            <td *ngIf="puedeMovimientos">
+                              <button type="button" class="rp-btn" (click)="quitarMovimiento(mov)">Quitar</button>
+                            </td>
+                          </tr>
+                          <tr *ngIf="movimientosDe(bloque.tipo, fila.prenda_id).length === 0">
+                            <td [attr.colspan]="puedeMovimientos ? 6 : 5" class="rp-vacio">No hay registros en este periodo.</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </div>
+              </td>
+            </tr>
+          </ng-container>
+          <tr *ngIf="genFilasVisibles.length === 0">
+            <td colspan="8" class="rp-vacio">No hay inventarios cerrados en ese periodo.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="rp-nota" *ngIf="prendasError">{{ prendasError }}</p>
+    <p class="rp-nota" *ngIf="movError">{{ movError }}</p>
+  </section>
+
+  <p-dialog
+    [header]="prendaEnDetalle ? 'Unidades de ' + prendaEnDetalle.prenda : 'Unidades'"
+    [(visible)]="detalleVisible"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: '52rem', maxWidth: '96vw' }"
+    styleClass="rp-dialog">
+    <ng-container *ngIf="prendaEnDetalle as prenda">
+      <p class="rp-nota">Suma de las unidades funcionales que componen el inventario de esta prenda.</p>
+      <div class="rp-tabla-wrap">
+        <table class="rp-tabla">
+          <thead>
+            <tr>
+              <th>Unidad funcional</th>
+              <th class="rp-num">Cantidad</th>
+              <th class="rp-num">Fijo</th>
+              <th class="rp-num">Faltante</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let detalle of prenda.detalle">
+              <td>{{ detalle.unidad }}</td>
+              <td class="rp-num">{{ formato(detalle.cantidad) }}</td>
+              <td class="rp-num">{{ dosDecimales(detalle.fijo) }}</td>
+              <td class="rp-num" [class.rp-sobra]="detalle.faltante.startsWith('+')">{{ detalle.faltante }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+  </p-dialog>
+
+  <p-dialog
+    [header]="modalTipo === 'baja' ? 'Baja' : 'Entrada'"
+    [(visible)]="modalVisible"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: '32rem' }"
+    styleClass="rp-dialog"
+    (onHide)="alCerrarModal()">
+    <ng-container *ngIf="modalTipo as tipo">
+      <p class="rp-nota">{{ notaMovimiento(tipo) }}</p>
+      <div class="rp-modal-form">
+        <label class="rp-campo rp-campo--ancho">
+          Prenda
+          <p-dropdown
+            [options]="prendasOpcion"
+            [(ngModel)]="movForm[tipo].prendaId"
+            optionLabel="etiqueta"
+            optionValue="id"
+            placeholder="Seleccionar"
+            [filter]="true"
+            filterBy="etiqueta"
+            [showClear]="true"
+            appendTo="body"
+            styleClass="ropa-select">
+          </p-dropdown>
+        </label>
+        <label class="rp-campo">
+          Cantidad
+          <input class="rp-input" type="number" min="1" step="1" [(ngModel)]="movForm[tipo].cantidad" />
+        </label>
+        <label class="rp-campo">
+          Fecha
+          <input class="rp-input" type="date" [(ngModel)]="movForm[tipo].fecha" [min]="genFechaMin" [max]="genFechaMax" />
+        </label>
+        <label class="rp-campo rp-campo--ancho">
+          Unidad funcional
+          <p-dropdown
+            [options]="genUnidades"
+            [(ngModel)]="movForm[tipo].unidadId"
+            optionLabel="etiqueta"
+            optionValue="id"
+            placeholder="Seleccionar"
+            [filter]="true"
+            filterBy="etiqueta"
+            [showClear]="true"
+            appendTo="body"
+            styleClass="ropa-select">
+          </p-dropdown>
+        </label>
+        <label class="rp-campo rp-campo--ancho">
+          Nota
+          <input class="rp-input" type="text" maxlength="255" [(ngModel)]="movForm[tipo].nota" placeholder="Opcional" />
+        </label>
+      </div>
+      <p class="rp-nota" *ngIf="movForm[tipo].error">{{ movForm[tipo].error }}</p>
+      <div class="rp-modal-acciones">
+        <button type="button" class="rp-btn" (click)="modalVisible = false" [disabled]="guardandoMovimiento !== null">Cancelar</button>
+        <button type="button" class="rp-btn rp-btn--primario" (click)="registrarMovimiento(tipo)" [disabled]="!puedeRegistrar(tipo)">
+          {{ guardandoMovimiento === tipo ? 'Guardando…' : 'Registrar' }}
+        </button>
+      </div>
+    </ng-container>
+  </p-dialog>
+</div>
+</p-tabPanel>
+</p-tabView>
   </div>
 </div>

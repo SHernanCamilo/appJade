@@ -162,7 +162,10 @@ export class GlpiPlantillaEditorComponent implements OnInit {
       return;
     }
     const prefijo = String(this.form.get('prefijo_regla')?.value || 'TIC').trim().toUpperCase() || 'TIC';
-    this.ans.push(this.buildAnsGroup('baja', prefijo));
+    const group = this.buildAnsGroup('baja', prefijo);
+    const nombre = this.nombreAnsLibre('nombre_regla', this.nombreBaseAns('baja', prefijo), this.ans.length);
+    group.patchValue({ nombre_sla_solucion: nombre, nombre_regla: nombre });
+    this.ans.push(group);
   }
 
   quitarAns(index: number): void {
@@ -180,15 +183,19 @@ export class GlpiPlantillaEditorComponent implements OnInit {
     if (!meta) {
       return;
     }
-    const nombre = `${meta.nombre} ${prefijo}`.trim();
+    const nombre = this.nombreBaseAns(prioridad, prefijo);
     const sla = String(fila.get('nombre_sla_solucion')?.value || '').trim();
     const regla = String(fila.get('nombre_regla')?.value || '').trim();
     // Solo autocompleta si el usuario aún no personalizó los nombres.
     if (!sla || this.esNombreAnsPorDefecto(sla, prefijo)) {
-      fila.patchValue({ nombre_sla_solucion: nombre });
+      fila.patchValue({
+        nombre_sla_solucion: this.nombreAnsLibre('nombre_sla_solucion', nombre, index)
+      });
     }
     if (!regla || this.esNombreAnsPorDefecto(regla, prefijo)) {
-      fila.patchValue({ nombre_regla: nombre });
+      fila.patchValue({
+        nombre_regla: this.nombreAnsLibre('nombre_regla', nombre, index)
+      });
     }
   }
 
@@ -287,6 +294,7 @@ export class GlpiPlantillaEditorComponent implements OnInit {
       return;
     }
 
+    this.asegurarNombresAnsUnicos();
     const payload = this.toPayload();
     this.isSaving = true;
 
@@ -490,12 +498,77 @@ export class GlpiPlantillaEditorComponent implements OnInit {
   }
 
   private esNombreAnsPorDefecto(valor: string, prefijo: string): boolean {
-    const normalizado = valor.trim().toUpperCase();
+    const normalizado = valor.trim().toUpperCase().replace(/\s+\d+$/, '');
     return this.prioridades.some((p) => {
       const base = p.nombre.trim().toUpperCase();
       const conPrefijo = `${base} ${prefijo}`.trim().toUpperCase();
       return normalizado === base || normalizado === conPrefijo;
     });
+  }
+
+  private nombreBaseAns(prioridad: GlpiPrioridad, prefijo: string): string {
+    const meta = this.prioridades.find((p) => p.value === prioridad) ?? this.prioridades[0];
+    return `${meta.nombre} ${prefijo}`.trim();
+  }
+
+  private nombreAnsLibre(
+    campo: 'nombre_regla' | 'nombre_sla_solucion',
+    base: string,
+    excepto: number
+  ): string {
+    const usados = new Set<string>();
+    this.ans.controls.forEach((control, index) => {
+      if (index === excepto) {
+        return;
+      }
+      usados.add(this.normalizarAnsNombre(String(control.get(campo)?.value || '')));
+    });
+    return this.desambiguarNombre(base, usados);
+  }
+
+  /** Las filas extra nacen con el mismo nombre que la prioridad base. Al guardar se diferencian. */
+  private asegurarNombresAnsUnicos(): void {
+    const usadosRegla = new Set<string>();
+    const usadosSla = new Set<string>();
+
+    this.ans.controls.forEach((control) => {
+      const prioridad = (control.get('prioridad')?.value || 'baja') as GlpiPrioridad;
+      const prefijo = String(this.form.get('prefijo_regla')?.value || 'TIC').trim().toUpperCase() || 'TIC';
+      const base = this.nombreBaseAns(prioridad, prefijo);
+      const reglaActual = String(control.get('nombre_regla')?.value || '').trim() || base;
+      const slaActual = String(control.get('nombre_sla_solucion')?.value || '').trim() || base;
+      const regla = this.desambiguarNombre(reglaActual, usadosRegla);
+      const sla = this.desambiguarNombre(slaActual, usadosSla);
+      if (regla !== control.get('nombre_regla')?.value || sla !== control.get('nombre_sla_solucion')?.value) {
+        control.patchValue(
+          { nombre_regla: regla, nombre_sla_solucion: sla },
+          { emitEvent: false }
+        );
+      }
+    });
+    this.refrescarOpcionesAns();
+  }
+
+  private desambiguarNombre(base: string, usados: Set<string>): string {
+    const normal = this.normalizarAnsNombre(base);
+    if (normal && !usados.has(normal)) {
+      usados.add(normal);
+      return base;
+    }
+
+    const raiz = base.replace(/\s+\d+$/, '').trim() || base;
+    for (let n = 2; n <= this.maxAns + 1; n++) {
+      const candidato = `${raiz} ${n}`;
+      const clave = this.normalizarAnsNombre(candidato);
+      if (!usados.has(clave)) {
+        usados.add(clave);
+        return candidato;
+      }
+    }
+
+    const fallback = `${raiz} ${usados.size + 2}`;
+    usados.add(this.normalizarAnsNombre(fallback));
+    return fallback;
   }
 
   private toPayload(): GlpiPlantillaPayload {
