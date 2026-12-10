@@ -1,7 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 import { ButtonModule } from 'primeng/button';
@@ -20,9 +19,6 @@ import { isVistaEnMantenimiento } from '../../helpers/fabric-error.helper';
 
 import { PermissionService } from '../../../../core/services/permission.service';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
-
-/** Ruta fullscreen (fuera del layout) que renderiza la vista en modo Excel. */
-const VISTA_EXCEL_PATH = '/inteligenciaNegocios/viewVistaExcel';
 
 export interface EsquemaOption {
   code: string;
@@ -92,7 +88,6 @@ export class ListadoVistasComponent implements OnInit {
   constructor(
     private route: ActivatedRoute,
     private router: Router,
-    private location: Location,
     private vistasService: VistasService,
     private messageService: MessageService,
     public permissionService: PermissionService
@@ -373,7 +368,10 @@ export class ListadoVistasComponent implements OnInit {
     }
   }
 
-  abrirVista(vista: VistaBi): void {
+  abrirVista(vista: VistaBi, event?: Event): void {
+    event?.preventDefault();
+    event?.stopPropagation();
+
     if (isVistaEnMantenimiento(vista)) {
       this.messageService.add({
         severity: 'warn',
@@ -394,14 +392,11 @@ export class ListadoVistasComponent implements OnInit {
       return;
     }
 
-    this.abrirVistaExcelEnPestanaNueva(vista);
+    const segmentos = this.listPath.split('/').filter(Boolean);
+    this.router.navigate(['/', ...segmentos, 'viewVistas', vista.schema, vista.view_name]);
   }
 
-  /**
-   * Abre la vista en el modo "Actualizar como Excel" en una NUEVA PESTAÑA
-   * (sin sidebar, pantalla completa), igual que el modo fullscreen.
-   * Descarga el dataset completo vía export/parquet con virtual scroll.
-   */
+  /** Abre el visor completo dentro de la aplicación, sin recargar el servidor. */
   abrirVistaRefresh(vista: VistaBi, event: Event): void {
     event.stopPropagation();
 
@@ -415,7 +410,9 @@ export class ListadoVistasComponent implements OnInit {
       return;
     }
 
-    this.abrirVistaExcelEnPestanaNueva(vista);
+    this.router.navigate(['/inteligenciaNegocios/viewVistaExcel'], {
+      queryParams: { schema: vista.schema, viewName: vista.view_name }
+    });
   }
 
   /** Filas conocidas de la vista, o null si nunca se ha medido su parquet. */
@@ -447,14 +444,6 @@ export class ListadoVistasComponent implements OnInit {
     return filas.toLocaleString('es-CO');
   }
 
-  private abrirVistaExcelEnPestanaNueva(vista: VistaBi): void {
-    const urlTree = this.router.createUrlTree([VISTA_EXCEL_PATH], {
-      queryParams: { schema: vista.schema, viewName: vista.view_name }
-    });
-    const url     = this.router.serializeUrl(urlTree);
-    const fullUrl = this.location.prepareExternalUrl(url);
-    window.open(fullUrl, '_blank', 'noopener');
-  }
 
   abrirVistaEscritorio(vista: VistaBi, event?: Event): void {
     event?.stopPropagation();
@@ -501,12 +490,21 @@ export class ListadoVistasComponent implements OnInit {
     });
   }
 
-  toggleGrupo(key: string): void {
+  toggleGrupo(key: string, event?: Event): void {
+    event?.preventDefault();
+    event?.stopPropagation();
+    if (!key) {
+      return;
+    }
     if (this.gruposExpandidos.has(key)) {
       this.gruposExpandidos.delete(key);
     } else {
       this.gruposExpandidos.add(key);
     }
+  }
+
+  trackGrupo(_index: number, grupo: GrupoVistas): string {
+    return grupo.key;
   }
 
   expandirTodos(): void {

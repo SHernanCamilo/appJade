@@ -101,8 +101,8 @@
         </div>
 
         <div class="vistas-tree-scroll">
-          <div class="tree-grupo" *ngFor="let grupo of gruposVistas">
-            <button type="button" class="tree-grupo-header" (click)="toggleGrupo(grupo.key)">
+          <div class="tree-grupo" *ngFor="let grupo of gruposVistas; trackBy: trackGrupo">
+            <button type="button" class="tree-grupo-header" (click)="toggleGrupo(grupo.key, $event)">
               <i class="bi tree-chevron" [ngClass]="grupo.expandido ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
               <i class="bi tree-grupo-icon" [ngClass]="grupo.esDelegacion ? 'bi-building-fill' : 'bi-folder-fill'"></i>
               <span class="tree-grupo-nombre">{{ grupo.nombre }}</span>
@@ -119,7 +119,7 @@
                    *ngFor="let vista of grupo.vistas"
                    [class.vista-inactiva]="!vista.estado"
                    [class.vista-mantenimiento]="esEnMantenimiento(vista)"
-                   (click)="!esEnMantenimiento(vista) && abrirVista(vista)">
+                   (click)="abrirVista(vista, $event)">
                 <div class="tree-vista-icon">
                   <i class="pi" [ngClass]="esEnMantenimiento(vista) ? 'pi-wrench' : 'pi-chart-bar'"></i>
                 </div>
@@ -141,6 +141,14 @@
                        [pTooltip]="tooltipVistaPesada(vista)"
                        tooltipPosition="left">
                 </p-tag>
+                <button *ngIf="!esEnMantenimiento(vista) && vista.estado"
+                        type="button"
+                        class="btn-action-icon btn-action-primary tree-vista-btn"
+                        (click)="abrirVista(vista, $event)"
+                        pTooltip="Ver en la web"
+                        tooltipPosition="left">
+                  <i class="pi pi-external-link"></i>
+                </button>
                 <button *ngIf="permissionDesktopAdm() && !esEnMantenimiento(vista) && vista.estado"
                         type="button"
                         class="btn-action-icon btn-action-desktop tree-vista-btn"
@@ -150,7 +158,6 @@
                         tooltipPosition="left">
                   <i class="pi pi-desktop"></i>
                 </button>
-                <i class="pi pi-external-link tree-vista-action" *ngIf="!esEnMantenimiento(vista)"></i>
               </div>
             </div>
           </div>
@@ -202,9 +209,9 @@
               </td>
               <td class="text-center">
                 <button class="btn-action-icon btn-action-primary"
-                        (click)="abrirVista(vista)"
+                        (click)="abrirVista(vista, $event)"
                         [disabled]="esEnMantenimiento(vista)"
-                        [pTooltip]="esEnMantenimiento(vista) ? 'Vista en mantenimiento' : 'Abrir vista'"
+                        [pTooltip]="esEnMantenimiento(vista) ? 'Vista en mantenimiento' : 'Ver en la web'"
                         tooltipPosition="left">
                   <i class="pi" [ngClass]="esEnMantenimiento(vista) ? 'pi-wrench' : 'pi-external-link'"></i>
                 </button>

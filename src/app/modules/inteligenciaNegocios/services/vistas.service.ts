@@ -401,7 +401,10 @@ export class VistasService {
     return this.getVistasPorEsquema(schema).pipe(
       map(response => ({
         success: response.success,
-        data: response.data.find(v => v.schema === schema && v.view_name === viewName) ?? null
+        data: response.data.find(v =>
+          v.schema.toLowerCase() === schema.toLowerCase()
+          && v.view_name.toLowerCase() === viewName.toLowerCase()
+        ) ?? null
       }))
     );
   }

@@ -43,6 +43,7 @@ function vistasReporteRoutes(config: {
   return [
     {
       path: config.path,
+      pathMatch: 'full',
       loadComponent: () =>
         import('./vistas/listadoVistas/listadoVistas.component').then(m => m.ListadoVistasComponent),
       canActivate: [moduleGuard],
