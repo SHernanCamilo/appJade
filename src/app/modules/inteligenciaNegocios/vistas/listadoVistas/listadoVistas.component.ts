@@ -392,8 +392,14 @@ export class ListadoVistasComponent implements OnInit {
       return;
     }
 
-    const segmentos = this.listPath.split('/').filter(Boolean);
-    this.router.navigate(['/', ...segmentos, 'viewVistas', vista.schema, vista.view_name]);
+    this.abrirExcelWeb(vista);
+  }
+
+  /** Excel web de las vistas. Navegación interna: no recarga Apache. */
+  private abrirExcelWeb(vista: VistaBi): void {
+    this.router.navigate(['/inteligenciaNegocios/viewVistaExcel'], {
+      queryParams: { schema: vista.schema, viewName: vista.view_name }
+    });
   }
 
   /** Abre el visor completo dentro de la aplicación, sin recargar el servidor. */
@@ -410,9 +416,7 @@ export class ListadoVistasComponent implements OnInit {
       return;
     }
 
-    this.router.navigate(['/inteligenciaNegocios/viewVistaExcel'], {
-      queryParams: { schema: vista.schema, viewName: vista.view_name }
-    });
+    this.abrirExcelWeb(vista);
   }
 
   /** Filas conocidas de la vista, o null si nunca se ha medido su parquet. */

@@ -145,7 +145,7 @@
                         type="button"
                         class="btn-action-icon btn-action-primary tree-vista-btn"
                         (click)="abrirVista(vista, $event)"
-                        pTooltip="Ver en la web"
+                        pTooltip="Abrir en Excel web"
                         tooltipPosition="left">
                   <i class="pi pi-external-link"></i>
                 </button>
@@ -211,7 +211,7 @@
                 <button class="btn-action-icon btn-action-primary"
                         (click)="abrirVista(vista, $event)"
                         [disabled]="esEnMantenimiento(vista)"
-                        [pTooltip]="esEnMantenimiento(vista) ? 'Vista en mantenimiento' : 'Ver en la web'"
+                        [pTooltip]="esEnMantenimiento(vista) ? 'Vista en mantenimiento' : 'Abrir en Excel web'"
                         tooltipPosition="left">
                   <i class="pi" [ngClass]="esEnMantenimiento(vista) ? 'pi-wrench' : 'pi-external-link'"></i>
                 </button>
