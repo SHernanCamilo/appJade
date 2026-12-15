@@ -118,12 +118,14 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
     const cargados = this.profesionales();
     return this.codigosSeleccionados().map(
       (cod) => cargados.find((p) => p.codigo === cod)
-        ?? ({ codigo: cod, nombre: cod, profesion: null, sucursal_sede: null } as ProfesionalDeEspecialidad),
+        ?? ({ codigo: cod, nombre: this.nombresConocidos.get(cod) ?? cod, profesion: null, sucursal_sede: null } as ProfesionalDeEspecialidad),
     );
   });
 
   /** Subject para debounce del filtro de búsqueda libre en el MultiSelect. */
   private readonly filtroBusqueda$ = new Subject<string>();
+  /** Nombres ya guardados en la ficha (edicion) para no mostrar solo el codigo. */
+  private readonly nombresConocidos = new Map<string, string>();
 
   protected readonly formulario = this.fb.nonNullable.group({
     id_agremiacion:    [null as number | null, Validators.required],
@@ -230,6 +232,10 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
         obs_os: ficha.obs_os ?? '',
       }, { emitEvent: false });
 
+      for (const p of ficha.profesionales ?? []) {
+        const cod = p.codigo ?? String(p.id);
+        if (p.nombre && p.nombre !== cod) this.nombresConocidos.set(cod, p.nombre);
+      }
       this.codigosSeleccionados.set((ficha.profesionales ?? []).map((p) => p.codigo ?? String(p.id)));
 
       this.cargarPorEspecialidadSinLimpiar(
@@ -414,7 +420,7 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
         const codigos = new Set(arr.map((p) => p.codigo));
         const extras = codigosSeleccionados
           .filter((c) => !codigos.has(c))
-          .map((c): ProfesionalDeEspecialidad => ({ codigo: c, nombre: c, profesion: null, sucursal_sede: null }));
+          .map((c): ProfesionalDeEspecialidad => ({ codigo: c, nombre: this.nombresConocidos.get(c) ?? c, profesion: null, sucursal_sede: null }));
 
         this.profesionales.set([...arr, ...extras]);
         this.cargandoProfesionales.set(false);
@@ -422,7 +428,7 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
       error: () => {
         // En caso de error, crear entries mínimas para que los chips sean visibles
         const minimos = codigosSeleccionados.map(
-          (c): ProfesionalDeEspecialidad => ({ codigo: c, nombre: c, profesion: null, sucursal_sede: null })
+          (c): ProfesionalDeEspecialidad => ({ codigo: c, nombre: this.nombresConocidos.get(c) ?? c, profesion: null, sucursal_sede: null })
         );
         this.profesionales.set(minimos);
         this.cargandoProfesionales.set(false);
