@@ -291,6 +291,12 @@
       }
     </div>
 
+    @if (camposFaltantes().length > 0 && formulario.invalid) {
+      <p-message severity="error" styleClass="ft-paso__aviso">
+        Complete los campos pendientes para continuar: <strong>{{ camposFaltantes().join(', ') }}</strong>.
+      </p-message>
+    }
+
     <footer class="ft-paso__acciones">
       <p-button
         type="submit"

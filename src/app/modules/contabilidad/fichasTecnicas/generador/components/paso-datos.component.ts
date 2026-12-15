@@ -10,7 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -31,6 +31,26 @@ import {
   TipoAlcance,
 } from '../../models/ficha.model';
 import { ParametrosService } from '../../services/parametros.service';
+
+/** El selector de rango devuelve [inicio, null] mientras falta la fecha final. */
+function rangoCompleto(control: AbstractControl): ValidationErrors | null {
+  const v = control.value as (Date | null)[] | null;
+  if (!v) return null; // lo cubre Validators.required
+  return v[0] && v[1] ? null : { rangoIncompleto: true };
+}
+
+const ETIQUETAS_CAMPOS: Record<string, string> = {
+  id_agremiacion: 'Agremiación',
+  id_objeto_contrato: 'Objeto del contrato',
+  id_forma_pago: 'Forma de pago',
+  id_especialidad: 'Especialidad',
+  tipo_alcance: 'Alcance',
+  sucursales: 'Sucursales',
+  sedes: 'Sedes',
+  vlr_contrato: 'Valor estimado (mayor que cero)',
+  vigencia: 'Vigencia (fecha inicio y fecha fin)',
+  profesionales: 'Profesionales asignados',
+};
 
 /**
  * Paso 1 del generador: datos principales del contrato.
@@ -114,7 +134,7 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
     sucursales:        [[] as number[]],
     sedes:             [[] as number[]],
     vlr_contrato:      [null as number | null, [Validators.required, Validators.min(1)]],
-    vigencia:          [null as unknown,        Validators.required],
+    vigencia:          [null as unknown,        [Validators.required, rangoCompleto]],
     profesionales:     [[] as string[],         [Validators.required, Validators.minLength(1)]],
     obs_os:            [''],
   });
@@ -129,6 +149,8 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
   /** Sedes disponibles según las sucursales elegidas (cascada). */
   protected readonly sedes = signal<Sede[]>([]);
   protected readonly cargandoSedes = signal<boolean>(false);
+  /** Campos pendientes tras intentar continuar (se muestra bajo el botón). */
+  protected readonly camposFaltantes = signal<string[]>([]);
 
   constructor() {
     // ── Cascada: especialidad → profesionales ────────────────────────────
@@ -279,8 +301,17 @@ export class PasoDatosComponent implements OnInit, OnDestroy {
   protected enviar(): void {
     if (this.formulario.invalid) {
       this.formulario.markAllAsTouched();
+      const faltantes = Object.entries(this.formulario.controls)
+        .filter(([, c]) => c.invalid)
+        .map(([nombre]) => ETIQUETAS_CAMPOS[nombre] ?? nombre);
+      this.camposFaltantes.set(faltantes);
+      // Lleva al usuario al primer error (puede estar fuera de la vista).
+      setTimeout(() =>
+        document.querySelector('.ft-campo__error')?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+      );
       return;
     }
+    this.camposFaltantes.set([]);
 
     const v       = this.formulario.getRawValue();
     const vigencia = v.vigencia as Date[] | null;
