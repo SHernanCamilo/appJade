@@ -42,7 +42,7 @@
 
   <div class="kpi-row" *ngIf="tablero">
     <button
-      *ngFor="let kpi of kpis"
+      *ngFor="let kpi of kpis; trackBy: trackKpi"
       type="button"
       class="kpi"
       [ngClass]="'kpi-' + kpi.tone"
@@ -80,27 +80,11 @@
           <input
             type="text"
             [(ngModel)]="busqueda"
+            (ngModelChange)="reiniciarPagina()"
             placeholder="Ticket, técnico o grupo"
             class="search-input">
         </span>
       </label>
-
-      <div class="filter-block">
-        <span class="filter-label">Estado</span>
-        <p-multiSelect
-          [options]="opcionesAlerta"
-          [(ngModel)]="alertasSeleccionadas"
-          optionLabel="label"
-          optionValue="value"
-          placeholder="Todos"
-          [showClear]="true"
-          appendTo="body"
-          [maxSelectedLabels]="2"
-          selectedItemsLabel="{0} estados"
-          [style]="{ width: '100%' }"
-          styleClass="entidad-multiselect">
-        </p-multiSelect>
-      </div>
 
       <div class="filter-block">
         <span class="filter-label">Grupo técnico</span>
@@ -252,7 +236,7 @@
         </div>
         <div class="side-body" *ngIf="niveles.length; else sinNivel">
           <button
-            *ngFor="let nivel of niveles"
+            *ngFor="let nivel of niveles; trackBy: trackNivel"
             type="button"
             class="nivel-row"
             [class.is-active]="nivelSeleccionado === nivel.nivel"
@@ -275,7 +259,7 @@
         </div>
         <div class="side-body" *ngIf="panelEntidades.length; else sinEntidad">
           <button
-            *ngFor="let entidad of panelEntidades"
+            *ngFor="let entidad of panelEntidades; trackBy: trackEntidad"
             type="button"
             class="break-row"
             [class.is-active]="entidadActiva(entidad.nombre)"

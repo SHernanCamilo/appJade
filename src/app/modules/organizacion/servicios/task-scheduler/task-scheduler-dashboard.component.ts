@@ -258,7 +258,10 @@ export class TaskSchedulerDashboardComponent implements OnInit, OnDestroy {
       'sync_activos': 'Sincronización de Activos',
       'cierre_automatico': 'Cierre Automático',
       'mantenimiento_db': 'Mantenimiento DB',
-      'envio_reportes': 'Envío de Reportes'
+      'envio_reportes': 'Envío de Reportes',
+      'integracion_fracttal': 'Integración GLPI → Fracttal',
+      'integracion_glpi': 'Integración GLPI → Fracttal y QSystem',
+      'notificar_tablero_tic': 'Notificación Tablero TIC'
     };
     return typeNames[type] || type;
   }

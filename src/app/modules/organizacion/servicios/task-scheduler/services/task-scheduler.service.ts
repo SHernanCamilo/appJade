@@ -137,7 +137,10 @@ export class TaskSchedulerService {
       'sync_activos': 'bi-arrow-repeat',
       'cierre_automatico': 'bi-calendar-check',
       'mantenimiento_db': 'bi-database-gear',
-      'envio_reportes': 'bi-file-earmark-text'
+      'envio_reportes': 'bi-file-earmark-text',
+      'integracion_fracttal': 'bi-arrow-left-right',
+      'integracion_glpi': 'bi-arrow-left-right',
+      'notificar_tablero_tic': 'bi-bell'
     };
     return typeIcons[type] || 'bi-gear';
   }

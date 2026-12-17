@@ -90,7 +90,19 @@ export const INVENTARIO_ROUTES: Routes = [
         path: 'dashboardFracttal',
         loadComponent: () => import('./interfazFracttal/dashboardFracttal/dashboardFracttal.component').then(m => m.DashboardFracttalComponent),
         canActivate: [moduleGuard],
-        data: { moduleCode: 'INV-FRACTTAL-GLPI' }
+        data: { moduleCode: 'INV-FRACTTAL-GLPI', integracion: 'old' }
+      },
+      {
+        path: 'glpiFracttal',
+        loadComponent: () => import('./interfazFracttal/dashboardFracttal/dashboardFracttal.component').then(m => m.DashboardFracttalComponent),
+        canActivate: [moduleGuard],
+        data: { moduleCode: 'INV-GLPI-FRACT', integracion: 'fracttal' }
+      },
+      {
+        path: 'glpiQsystem',
+        loadComponent: () => import('./interfazFracttal/dashboardFracttal/dashboardFracttal.component').then(m => m.DashboardFracttalComponent),
+        canActivate: [moduleGuard],
+        data: { moduleCode: 'INV-GLPI-QSYS', integracion: 'qsystem' }
       }
     ]
   },
