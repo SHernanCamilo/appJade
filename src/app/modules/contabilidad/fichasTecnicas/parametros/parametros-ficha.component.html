@@ -87,13 +87,20 @@
   <div class="ft-params__form">
     @for (col of tabs[tabActiva()].columnas; track col.campo) {
       <div class="ft-campo">
-        <label>{{ col.header }}</label>
+        <label [attr.for]="'ft-param-' + col.campo">{{ col.header }}</label>
         <input
           pInputText
+          [id]="'ft-param-' + col.campo"
+          [type]="col.tipo === 'email' ? 'email' : 'text'"
+          [attr.autocomplete]="col.tipo === 'email' ? 'off' : null"
           [(ngModel)]="registroActual()[col.campo]"
           [placeholder]="col.header"
+          [attr.aria-invalid]="correoInvalido(col) ? 'true' : null"
           style="width: 100%"
         />
+        @if (correoInvalido(col)) {
+          <small class="ft-params__invalido" role="alert">Escriba un correo válido (nombre&#64;dominio.com).</small>
+        }
       </div>
     }
   </div>

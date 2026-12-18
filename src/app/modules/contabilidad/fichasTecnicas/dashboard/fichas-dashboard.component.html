@@ -16,7 +16,9 @@
         [loading]="cargando()"
         (onClick)="cargar()"
       />
-      <p-button label="Nueva ficha" icon="pi pi-plus" (onClick)="nuevaFicha()" />
+      @if (permisos.puede('fichas-generar')) {
+        <p-button label="Nueva ficha" icon="pi pi-plus" (onClick)="nuevaFicha()" />
+      }
     </div>
   </header>
 

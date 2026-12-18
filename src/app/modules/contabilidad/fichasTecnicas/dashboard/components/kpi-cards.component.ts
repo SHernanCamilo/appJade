@@ -158,7 +158,7 @@ export class KpiCardsComponent {
 
   readonly bandejaSeleccionada = output<BandejaFichas>();
 
-  protected readonly esqueletos = [1, 2, 3, 4, 5, 6];
+  protected readonly esqueletos = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
   protected readonly kpis = computed<Kpi[]>(() => {
     const i = this.indicadores();
@@ -171,6 +171,7 @@ export class KpiCardsComponent {
       { clave: 'borradores', titulo: 'Borradores pendientes', valor: i.borradores, icono: 'pi pi-file-edit', color: '#6c757d', bandeja: 'borradores', destacado: false },
       { clave: 'rechazadas', titulo: 'Rechazadas por corregir', valor: i.rechazadas, icono: 'pi pi-times-circle', color: '#dc3545', bandeja: 'rechazados', destacado: true },
       { clave: 'proceso', titulo: 'En validación', valor: i.en_proceso, icono: 'pi pi-hourglass', color: '#0dcaf0', bandeja: 'procesando', destacado: false },
+      { clave: 'agremiacion', titulo: 'Pend. validación agremiación', valor: i.pendientes_agremiacion ?? 0, icono: 'pi pi-envelope', color: '#fd7e14', bandeja: 'por-agremiacion', destacado: false },
       { clave: 'aprobar', titulo: 'Por aprobar', valor: i.por_aprobar, icono: 'pi pi-check-square', color: '#0d6efd', bandeja: 'por-aprobar', destacado: false },
       { clave: 'vigentes', titulo: 'Fichas vigentes', valor: i.vigentes, icono: 'pi pi-verified', color: '#198754', bandeja: 'finalizadas', destacado: false },
       { clave: 'porVencer', titulo: 'Vencen en 30 días', valor: i.proximas_vencer, icono: 'pi pi-exclamation-triangle', color: '#fd7e14', bandeja: 'proximas-vencer', destacado: true },

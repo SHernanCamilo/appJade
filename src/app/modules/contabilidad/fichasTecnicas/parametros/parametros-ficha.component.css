@@ -10,3 +10,4 @@
 .ft-params__form { display: flex; flex-direction: column; gap: 0.75rem; }
 .ft-campo { display: flex; flex-direction: column; gap: 0.25rem; }
 .ft-campo label { font-size: 0.82rem; font-weight: 600; color: #495057; }
+.ft-params__invalido { color: #dc3545; font-size: 0.78rem; }

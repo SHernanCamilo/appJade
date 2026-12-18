@@ -54,6 +54,12 @@ export const routes: Routes = [
     loadComponent: () => import('./modules/talentoHumano/CuadroDeTurnos/cambio-consentimiento/cambio-consentimiento.component')
       .then(m => m.CambioConsentimientoComponent),
   },
+  // Ruta pública — validación de la ficha técnica por la agremiación (sin auth guard, enlace por correo)
+  {
+    path: 'validacion-ficha/:token',
+    loadComponent: () => import('./modules/contabilidad/fichasTecnicas/publico/validacion-ficha-publica.component')
+      .then(m => m.ValidacionFichaPublicaComponent),
+  },
   // Rutas protegidas con layout
   {
     path: '',

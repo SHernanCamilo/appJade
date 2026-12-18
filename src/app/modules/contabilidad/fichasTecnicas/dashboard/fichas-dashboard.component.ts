@@ -7,6 +7,7 @@ import { ToastModule } from 'primeng/toast';
 
 import { BandejaFichas, DashboardFichas } from '../models/ficha.model';
 import { FichasTecnicasService } from '../services/fichas-tecnicas.service';
+import { FichasPermisosService } from '../shared/fichas-permisos.service';
 import { interpretarErrorFicha } from '../shared/ficha-error.util';
 import { AlertasVencimientoComponent } from './components/alertas-vencimiento.component';
 import { GraficoDistribucionComponent } from './components/grafico-distribucion.component';
@@ -41,6 +42,7 @@ export class FichasDashboardComponent {
   private readonly validacion = inject(FichasTecnicasService);
   private readonly router = inject(Router);
   private readonly mensajes = inject(MessageService);
+  protected readonly permisos = inject(FichasPermisosService);
 
   protected readonly datos = signal<DashboardFichas | null>(null);
   protected readonly cargando = signal<boolean>(true);
@@ -79,6 +81,6 @@ export class FichasDashboardComponent {
   }
 
   protected nuevaFicha(): void {
-    void this.router.navigate(['/contabilidad/fichas-tecnicas/nueva']);
+    void this.router.navigate(['/contabilidad/fichas-tecnicas/formulario']);
   }
 }

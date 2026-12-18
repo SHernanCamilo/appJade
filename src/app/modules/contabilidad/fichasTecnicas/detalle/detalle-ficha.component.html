@@ -14,13 +14,15 @@
       </div>
       <div class="ft-detalle__acciones">
         <app-estado-badge [estado]="ficha()!.estado" [vigencia]="ficha()!.vigencia_estado" [diasRestantes]="ficha()!.dias_restantes" />
-        @if (ficha()!.estado?.es_editable) {
-          <p-button label="Validar" icon="pi pi-check-square" severity="success" [outlined]="true" (onClick)="irAValidar()" />
+        @if (etiquetaValidar(); as etiqueta) {
+          <p-button [label]="etiqueta" icon="pi pi-check-square" severity="success" [outlined]="true" (onClick)="irAValidar()" />
         }
         @if (ficha()!.estado?.es_final && ficha()!.consecutivo) {
           <p-button label="Crear actualización" icon="pi pi-file-plus" severity="help" [outlined]="true" (onClick)="crearActualizacion()" />
         }
-        <p-button label="PDF" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="abrirPdf()" />
+        @if (permisos.puede('fichas-pdf')) {
+          <p-button label="PDF" icon="pi pi-file-pdf" severity="danger" [outlined]="true" (onClick)="abrirPdf()" />
+        }
       </div>
     </header>
 
@@ -164,3 +166,10 @@
     </p-tabView>
   }
 </section>
+
+<app-validacion-ficha-dialog
+  [fichaId]="ficha()?.id ?? null"
+  [(visible)]="validacionVisible"
+  (completado)="onValidacionCompletada()"
+  (verPdf)="abrirPdf()"
+/>

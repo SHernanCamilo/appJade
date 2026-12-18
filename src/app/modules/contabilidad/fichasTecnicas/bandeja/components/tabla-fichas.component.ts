@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { SkeletonModule } from 'primeng/skeleton';
 import { TableModule, TableLazyLoadEvent } from 'primeng/table';
@@ -7,6 +7,7 @@ import { TooltipModule } from 'primeng/tooltip';
 
 import { Ficha, PaginationMeta } from '../../models/ficha.model';
 import { EstadoBadgeComponent } from '../../shared/estado-badge.component';
+import { FichasPermisosService } from '../../shared/fichas-permisos.service';
 
 /** Acción solicitada sobre una fila. */
 export interface AccionFicha {
@@ -104,7 +105,7 @@ export interface AccionFicha {
                 (onClick)="accion.emit({ tipo: 'ver', ficha: f })"
               />
 
-              @if (f.estado?.es_editable) {
+              @if (f.estado?.es_editable && permisos.puede('fichas-editar')) {
                 <p-button
                   icon="pi pi-pencil"
                   [rounded]="true"
@@ -114,13 +115,14 @@ export interface AccionFicha {
                 />
               }
 
-              @if (puedeValidar() || f.estado?.es_editable) {
+              @if (f.estado?.es_editable ? permisos.puede('fichas-enviar') : puedeValidar()) {
                 <p-button
                   icon="pi pi-check-square"
                   [rounded]="true"
                   [text]="true"
                   severity="success"
-                  [pTooltip]="f.estado?.es_editable ? 'Enviar a validación' : 'Validar'"
+                  [pTooltip]="tooltipValidar(f)"
+                  [attr.aria-label]="tooltipValidar(f)"
                   (onClick)="accion.emit({ tipo: 'validar', ficha: f })"
                 />
               }
@@ -136,16 +138,18 @@ export interface AccionFicha {
                 />
               }
 
-              <p-button
-                icon="pi pi-file-pdf"
-                [rounded]="true"
-                [text]="true"
-                severity="danger"
-                pTooltip="Ver PDF"
-                (onClick)="accion.emit({ tipo: 'pdf', ficha: f })"
-              />
+              @if (permisos.puede('fichas-pdf')) {
+                <p-button
+                  icon="pi pi-file-pdf"
+                  [rounded]="true"
+                  [text]="true"
+                  severity="danger"
+                  pTooltip="Ver PDF"
+                  (onClick)="accion.emit({ tipo: 'pdf', ficha: f })"
+                />
+              }
 
-              @if (f.estado?.es_editable) {
+              @if (f.estado?.es_editable && permisos.puede('fichas-cancelar')) {
                 <p-button
                   icon="pi pi-trash"
                   [rounded]="true"
@@ -254,14 +258,25 @@ export class TablaFichasComponent {
   readonly fichas = input<Ficha[]>([]);
   readonly meta = input<PaginationMeta | null>(null);
   readonly cargando = input<boolean>(false);
+  /** La bandeja permite validar y el usuario tiene permiso de autorizar/aprobar (lo calcula el contenedor). */
   readonly puedeValidar = input<boolean>(false);
   readonly mensajeVacio = input<string>('No hay fichas en esta bandeja.');
 
   readonly accion = output<AccionFicha>();
   readonly cargarPagina = output<TableLazyLoadEvent>();
 
+  protected readonly permisos = inject(FichasPermisosService);
+
   protected readonly esqueletos = [1, 2, 3, 4, 5];
   protected readonly columnas = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  protected tooltipValidar(f: Ficha): string {
+    if (f.estado?.es_editable) {
+      return 'Enviar a validación';
+    }
+
+    return f.estado?.codigo?.includes('agremiacion') ? 'Ver validación de la agremiación' : 'Validar';
+  }
 
   protected primerRegistro(): number {
     const m = this.meta();

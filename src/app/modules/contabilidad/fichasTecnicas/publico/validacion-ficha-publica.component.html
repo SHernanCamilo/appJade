@@ -1,0 +1,246 @@
+<main class="vf-bg">
+  <article class="vf-card">
+    <header class="vf-marca">
+      <img src="assets/media/tablero-urgencias/Logo-Medilaser.png" alt="Clínica Medilaser" class="vf-logo">
+    </header>
+
+    <div class="vf-titulo">
+      <p class="vf-titulo-sup">Contratación de servicios médicos · Fichas técnicas</p>
+      <h1 class="vf-titulo-h1">Validación de la ficha técnica</h1>
+    </div>
+
+    <div aria-live="polite">
+      <!-- Cargando / enviando -->
+      @if (fase() === 'cargando' || fase() === 'enviando') {
+        <section class="vf-estado">
+          <div class="vf-spinner" role="status" aria-label="Procesando"></div>
+          <p class="vf-suave">{{ fase() === 'cargando' ? 'Cargando la ficha técnica…' : 'Registrando su respuesta…' }}</p>
+        </section>
+      }
+
+      <!-- 404 -->
+      @if (fase() === 'invalida') {
+        <section class="vf-estado">
+          <svg class="vf-icono" width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#dc2626" stroke-width="1.8"/><path d="M15 9l-6 6M9 9l6 6" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <h2 class="vf-estado-titulo">Enlace no válido</h2>
+          <p class="vf-suave">No encontramos una ficha asociada a este enlace. Verifique que lo copió completo o comuníquese con Medilaser.</p>
+        </section>
+      }
+
+      <!-- 410 -->
+      @if (fase() === 'expirada') {
+        <section class="vf-estado">
+          <svg class="vf-icono" width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#d97706" stroke-width="1.8"/><path d="M12 7v5l3 3" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <h2 class="vf-estado-titulo">Este enlace ya no está disponible</h2>
+          <p class="vf-suave">Este enlace ya fue utilizado o venció. Solicite uno nuevo a Medilaser.</p>
+        </section>
+      }
+
+      <!-- Error de red / servidor -->
+      @if (fase() === 'error') {
+        <section class="vf-estado">
+          <svg class="vf-icono" width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3L2 20h20L12 3z" stroke="#d97706" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v5" stroke="#d97706" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17.5" r="1" fill="#d97706"/></svg>
+          <h2 class="vf-estado-titulo">No pudimos cargar la ficha</h2>
+          <p class="vf-suave">Ocurrió un problema de conexión o del servidor. Revise su internet e intente de nuevo.</p>
+          <button type="button" class="vf-btn vf-btn-sec vf-btn-inline" (click)="cargar()">Reintentar</button>
+        </section>
+      }
+
+      <!-- Resultado -->
+      @if (fase() === 'finalizado' && resultado(); as r) {
+        <section class="vf-estado">
+          @if (fueAceptada) {
+            <svg class="vf-icono" width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#16a34a" stroke-width="1.8"/><path d="M8 12.5l3 3 5-6" stroke="#16a34a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <h2 class="vf-estado-titulo">Ficha técnica validada</h2>
+          } @else {
+            <svg class="vf-icono" width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="#b91c1c" stroke-width="1.8"/><path d="M15 9l-6 6M9 9l6 6" stroke="#b91c1c" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <h2 class="vf-estado-titulo">Rechazo registrado</h2>
+          }
+          <p class="vf-suave">{{ r.mensaje }}</p>
+          <dl class="vf-detalle vf-detalle-centrado">
+            <div class="vf-fila">
+              <dt>Decisión</dt>
+              <dd>{{ fueAceptada ? 'Aceptada' : 'Rechazada' }}</dd>
+            </div>
+            @if (r.datos.consecutivo) {
+              <div class="vf-fila">
+                <dt>Ficha</dt>
+                <dd>{{ r.datos.consecutivo }}</dd>
+              </div>
+            }
+            <div class="vf-fila">
+              <dt>Fecha</dt>
+              <dd>{{ r.fecha | date: "dd/MM/yyyy 'a las' HH:mm" }}</dd>
+            </div>
+          </dl>
+          <p class="vf-cierre">Ya puede cerrar esta ventana.</p>
+        </section>
+      }
+
+      <!-- Ficha para revisar -->
+      @if ((fase() === 'listo') && ficha(); as f) {
+        <div class="vf-aviso" role="note">
+          <span>
+            Revise la información de la ficha técnica
+            @if (f.consecutivo) { <strong>{{ f.consecutivo }}</strong> }
+            y, al final, acéptela o recházala. Esta decisión se registra una sola vez.
+          </span>
+        </div>
+
+        <section class="vf-cuerpo">
+          <h2 class="vf-seccion">Datos del contrato</h2>
+          <dl class="vf-detalle">
+            @if (f.consecutivo) {
+              <div class="vf-fila"><dt>Consecutivo</dt><dd>{{ f.consecutivo }}@if (f.es_actualizacion) { <span class="vf-chip">Actualización v{{ f.version }}</span> }</dd></div>
+            }
+            @if (f.empresa) {
+              <div class="vf-fila"><dt>Empresa contratante</dt><dd>{{ f.empresa }}</dd></div>
+            }
+            <div class="vf-fila"><dt>Agremiación</dt><dd>{{ f.agremiacion.nombre ?? '—' }}@if (f.agremiacion.nit) { <small class="vf-sub">NIT {{ f.agremiacion.nit }}</small> }</dd></div>
+            <div class="vf-fila"><dt>Especialidad</dt><dd>{{ f.especialidad ?? '—' }}</dd></div>
+            <div class="vf-fila"><dt>Objeto del contrato</dt><dd>{{ f.objeto_contrato ?? '—' }}</dd></div>
+            @if (f.forma_pago) {
+              <div class="vf-fila"><dt>Forma de pago</dt><dd>{{ f.forma_pago }}</dd></div>
+            }
+            <div class="vf-fila"><dt>Vigencia</dt><dd>{{ f.fecha_ini | date: 'dd/MM/yyyy' }} — {{ f.fecha_fin | date: 'dd/MM/yyyy' }}</dd></div>
+            <div class="vf-fila"><dt>Valor</dt><dd>{{ f.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</dd></div>
+            <div class="vf-fila"><dt>Alcance</dt><dd>{{ alcanceTexto() }}</dd></div>
+          </dl>
+
+          <p class="vf-pdf">
+            <a class="vf-btn vf-btn-sec vf-btn-inline vf-enlace" [href]="urlPdf()" target="_blank" rel="noopener noreferrer">
+              Ver / descargar PDF de la ficha
+            </a>
+          </p>
+
+          <h2 class="vf-seccion">Profesionales ({{ f.profesionales.length }})</h2>
+          @if (f.profesionales.length === 0) {
+            <p class="vf-suave-izq">Sin profesionales registrados.</p>
+          } @else {
+            <div class="vf-tabla-wrap">
+              <table class="vf-tabla">
+                <caption class="vf-sr">Profesionales de la ficha</caption>
+                <thead><tr><th scope="col">Nombre</th><th scope="col">Identificación</th></tr></thead>
+                <tbody>
+                  @for (p of f.profesionales; track $index) {
+                    <tr><td>{{ p.nombre }}</td><td>{{ p.identificacion ?? '—' }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <h2 class="vf-seccion">Servicios ({{ f.servicios.length }})</h2>
+          @if (f.servicios.length === 0) {
+            <p class="vf-suave-izq">Sin servicios registrados.</p>
+          } @else {
+            <div class="vf-tabla-wrap">
+              <table class="vf-tabla">
+                <caption class="vf-sr">Servicios y tarifas de la ficha</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Forma de pago</th>
+                    <th scope="col" class="vf-der">Variación</th>
+                    <th scope="col" class="vf-der">Valor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of f.servicios; track $index) {
+                    <tr>
+                      <td>
+                        {{ s.descripcion ?? s.tipo_servicio ?? '—' }}
+                        @if (s.cups) { <small class="vf-sub">CUPS {{ s.cups }}</small> }
+                      </td>
+                      <td>{{ s.forma_pago ?? '—' }}</td>
+                      <td class="vf-der">{{ s.variacion ?? '—' }}</td>
+                      <td class="vf-der">{{ s.valor | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+                    </tr>
+                  }
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" colspan="3" class="vf-der">Total</th>
+                    <td class="vf-der"><strong>{{ totalServicios() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          }
+
+          @if (f.observaciones.length > 0) {
+            <h2 class="vf-seccion">Observaciones generales</h2>
+            <ul class="vf-obs">
+              @for (o of f.observaciones; track $index) {
+                <li>{{ o }}</li>
+              }
+            </ul>
+          }
+
+          <!-- Formulario de decisión -->
+          <h2 class="vf-seccion">Su validación</h2>
+          <form class="vf-form" (ngSubmit)="$event.preventDefault()" novalidate>
+            <div class="vf-campo">
+              <label for="vf-nombre">Nombre de quien valida <span class="vf-req" aria-hidden="true">*</span></label>
+              <input id="vf-nombre" name="nombre" type="text" class="vf-input" maxlength="255" autocomplete="name"
+                     [(ngModel)]="nombre" required aria-required="true"
+                     [attr.aria-invalid]="intentado() && nombreInvalido ? 'true' : null"
+                     aria-describedby="vf-nombre-ayuda">
+              <small id="vf-nombre-ayuda" class="vf-hint">Persona que revisa y responde por la agremiación (mínimo {{ nombreMinimo }} caracteres).</small>
+            </div>
+
+            <div class="vf-campo">
+              <label for="vf-documento">Documento <span class="vf-opc">(opcional)</span></label>
+              <input id="vf-documento" name="documento" type="text" class="vf-input" maxlength="50" autocomplete="off"
+                     [(ngModel)]="documento">
+            </div>
+
+            <div class="vf-campo">
+              <label for="vf-observacion">Observaciones <span class="vf-opc">(obligatorias solo para rechazar)</span></label>
+              <textarea id="vf-observacion" name="observacion" class="vf-textarea" rows="4" maxlength="2000"
+                        [(ngModel)]="observacion"
+                        placeholder="Si rechaza la ficha, indique qué debe corregirse."></textarea>
+            </div>
+
+            <div class="vf-check">
+              <input id="vf-declaracion" name="declaracion" type="checkbox" [(ngModel)]="declaracion">
+              <label for="vf-declaracion">Declaro que revisé la ficha técnica y que la información es correcta.</label>
+            </div>
+
+            @if (errorEnvio()) {
+              <p class="vf-error" role="alert">{{ errorEnvio() }}</p>
+            }
+
+            @if (confirmando(); as dec) {
+              <div class="vf-confirmar" role="alertdialog" aria-labelledby="vf-confirmar-titulo" aria-describedby="vf-confirmar-texto">
+                <p id="vf-confirmar-titulo" class="vf-confirmar-titulo">
+                  {{ dec === 'aceptar' ? '¿Aceptar y validar la ficha?' : '¿Rechazar la ficha?' }}
+                </p>
+                <p id="vf-confirmar-texto" class="vf-hint">
+                  {{ dec === 'aceptar'
+                    ? 'Al confirmar, la ficha quedará validada por la agremiación. No podrá cambiar esta decisión con este enlace.'
+                    : 'Al confirmar, la ficha volverá a revisión en Medilaser. No podrá cambiar esta decisión con este enlace.' }}
+                </p>
+                <div class="vf-acciones vf-acciones-fila">
+                  <button type="button" class="vf-btn" [class.vf-btn-aceptar]="dec === 'aceptar'" [class.vf-btn-rechazar-fill]="dec === 'rechazar'" (click)="confirmar()">
+                    {{ dec === 'aceptar' ? 'Sí, aceptar y validar' : 'Sí, rechazar' }}
+                  </button>
+                  <button type="button" class="vf-btn vf-btn-sec" (click)="volver()">Volver</button>
+                </div>
+              </div>
+            } @else {
+              <div class="vf-acciones">
+                <button type="button" class="vf-btn vf-btn-aceptar" (click)="pedirConfirmacion('aceptar')">Aceptar y validar ficha</button>
+                <button type="button" class="vf-btn vf-btn-rechazar" (click)="pedirConfirmacion('rechazar')">Rechazar ficha</button>
+              </div>
+            }
+
+            <p class="vf-cierre">Enlace válido hasta el {{ f.enlace.expira_en | date: 'dd/MM/yyyy HH:mm' }}.</p>
+          </form>
+        </section>
+      }
+    </div>
+
+    <footer class="vf-footer">Clínica Medilaser · Gestión de contratación de servicios médicos</footer>
+  </article>
+</main>

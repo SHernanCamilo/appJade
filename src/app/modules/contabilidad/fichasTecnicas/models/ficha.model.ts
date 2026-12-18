@@ -45,7 +45,9 @@ export type EstadoCodigo =
   | 'actualizacion_en_proceso'
   | 'actualizacion_autorizada'
   | 'actualizacion_finalizada'
-  | 'actualizacion_rechazada';
+  | 'actualizacion_rechazada'
+  | 'pendiente_agremiacion'
+  | 'os_pendiente_agremiacion';
 
 export type VigenciaEstado = 'VIGENTE' | 'PROXIMA' | 'ALERTA' | 'CRITICA' | 'VENCIDA';
 
@@ -54,6 +56,7 @@ export type BandejaFichas =
   | 'procesando'
   | 'por-autorizar'
   | 'por-aprobar'
+  | 'por-agremiacion'
   | 'rechazados'
   | 'finalizadas'
   | 'vencidas'
@@ -484,6 +487,10 @@ export interface IndicadoresFichas {
   borradores: number;
   en_proceso: number;
   por_aprobar: number;
+  /** Aprobadas por Vicepresidencia Financiera, esperando a la agremiación (incluidas en en_proceso). */
+  pendientes_agremiacion?: number;
+  pendientes_autorizacion?: number;
+  pendientes_financiera?: number;
   rechazadas: number;
   finalizadas: number;
   canceladas: number;
@@ -535,6 +542,8 @@ export interface AgrupacionValor {
 export interface ResumenBandeja {
   total: number;
   en_proceso: number;
+  /** Aprobadas por VP Financiera esperando la agremiación (incluidas en en_proceso). */
+  pendientes_agremiacion?: number;
   aprobadas: number;
   rechazadas: number;
   proximas_vencer: number;
@@ -564,4 +573,109 @@ export interface FiltrosFichas {
   id_sucursal?: number;
   page?: number;
   per_page?: number;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Validación (doble validación + agremiación)
+// ─────────────────────────────────────────────────────────────────────────
+
+export type AccionValidacion = 'enviar' | 'autorizar' | 'aprobar' | 'rechazar' | 'reenviar';
+
+export interface VentanaEnvio {
+  abierta: boolean;
+  [clave: string]: unknown;
+}
+
+/** Flags de `GET /fichas/{id}/acciones` → `data.acciones` (FichValidacionService::accionesDisponibles). */
+export interface AccionesFicha {
+  editar: boolean;
+  enviar: boolean;
+  autorizar: boolean;
+  aprobar: boolean;
+  rechazar: boolean;
+  pendiente_agremiacion: boolean;
+  reenviar_agremiacion: boolean;
+  solicitar_modificacion: boolean;
+  cancelar: boolean;
+  descargar_pdf: boolean;
+  ventana_envio: VentanaEnvio;
+}
+
+export interface AccionesFichaRespuesta {
+  estado: string;
+  estado_label: string;
+  acciones: AccionesFicha;
+  workflow?: unknown;
+}
+
+export type EstadoEnlaceAgremiacion = 'sin_enviar' | 'pendiente' | 'usado' | 'expirado';
+
+/** `GET /fichas/{id}/agremiacion` → `data` (FichAgremiacionService::estadoParaUi). */
+export interface EstadoValidacionAgremiacion {
+  pendiente: boolean;
+  estado: EstadoEnlaceAgremiacion;
+  correo_destino: string | null;
+  enviado_en: string | null;
+  expira_en: string | null;
+  usado_en: string | null;
+  decision: 'aceptada' | 'rechazada' | null;
+  nombre_validador: string | null;
+  documento_validador: string | null;
+  observacion: string | null;
+  reenvios: number;
+}
+
+export interface RespuestaReenvioAgremiacion {
+  mensaje: string;
+  agremiacion: EstadoValidacionAgremiacion;
+}
+
+export interface ValidacionPayload {
+  observacion?: string | null;
+  consecutivo?: string | null;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Validación pública de la agremiación (enlace del correo, sin sesión)
+// ─────────────────────────────────────────────────────────────────────────
+
+export interface ResumenPublicoServicio {
+  cups: string | null;
+  descripcion: string | null;
+  tipo_servicio: string | null;
+  forma_pago: string | null;
+  variacion: string | null;
+  valor: number;
+}
+
+export interface ResumenPublicoFicha {
+  consecutivo: string | null;
+  version: number;
+  es_actualizacion: boolean;
+  empresa: string | null;
+  agremiacion: { nombre: string | null; nit: string | null; rep_legal: string | null };
+  especialidad: string | null;
+  objeto_contrato: string | null;
+  forma_pago: string | null;
+  fecha_ini: string | null;
+  fecha_fin: string | null;
+  valor: number;
+  alcance: { tipo: TipoAlcance | string | null; sucursales: string[]; sedes: string[] };
+  profesionales: { nombre: string; identificacion: string | null }[];
+  servicios: ResumenPublicoServicio[];
+  observaciones: string[];
+  enlace: { expira_en: string };
+}
+
+export interface DecisionAgremiacionPayload {
+  decision: 'aceptar' | 'rechazar';
+  nombre: string;
+  documento?: string | null;
+  observacion?: string | null;
+}
+
+export interface DecisionAgremiacionRespuesta {
+  decision: 'aceptada' | 'rechazada';
+  consecutivo: string | null;
+  estado_ficha: string;
 }

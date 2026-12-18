@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import {
+  AccionesFichaRespuesta,
   ActualizarFichaPayload,
   AgrupacionValor,
   ApiResponse,
@@ -11,6 +12,7 @@ import {
   DashboardFichas,
   DetalleFicha,
   DetallePayload,
+  EstadoValidacionAgremiacion,
   Ficha,
   FichaProximaVencer,
   FiltrosFichas,
@@ -18,6 +20,7 @@ import {
   IndicadoresFichas,
   ObservacionFicha,
   PaginatedResponse,
+  RespuestaReenvioAgremiacion,
   ResumenBandeja,
   ResumenPorSucursal,
   RespuestaConflictos,
@@ -179,6 +182,26 @@ export class FichasTecnicasService {
       .pipe(map((r) => r.consecutivo));
   }
 
+  /** Acciones habilitadas para el usuario actual sobre la ficha (`GET /fichas/{id}/acciones`). */
+  acciones(idFicha: number): Observable<AccionesFichaRespuesta> {
+    return this.http
+      .get<ApiResponse<AccionesFichaRespuesta>>(`${this.base}/fichas/${idFicha}/acciones`)
+      .pipe(map((r) => r.data));
+  }
+
+  /** Estado de la validación de la agremiación (`GET /fichas/{id}/agremiacion`). */
+  estadoAgremiacion(idFicha: number): Observable<EstadoValidacionAgremiacion> {
+    return this.http
+      .get<ApiResponse<EstadoValidacionAgremiacion>>(`${this.base}/fichas/${idFicha}/agremiacion`)
+      .pipe(map((r) => r.data));
+  }
+
+  /** Reemite el enlace (invalida el anterior) y lo reenvía por correo. */
+  reenviarAgremiacion(idFicha: number): Observable<RespuestaReenvioAgremiacion> {
+    return this.http
+      .post<ApiResponse<RespuestaReenvioAgremiacion>>(`${this.base}/fichas/${idFicha}/agremiacion/reenviar`, {})
+      .pipe(map((r) => r.data));
+  }
   // ═════════════════════════════════════════════════════════════════════════
   // HISTORIAL
   // ═════════════════════════════════════════════════════════════════════════

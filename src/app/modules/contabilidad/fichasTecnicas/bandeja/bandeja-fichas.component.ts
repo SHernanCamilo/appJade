@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -11,11 +11,13 @@ import { map } from 'rxjs';
 
 import { BandejaFichas, Ficha, FiltrosFichas, PaginationMeta } from '../models/ficha.model';
 import { FichasTecnicasService } from '../services/fichas-tecnicas.service';
+import { FichasPermisosService } from '../shared/fichas-permisos.service';
 import { interpretarErrorFicha } from '../shared/ficha-error.util';
 import { TablaFichasComponent } from './components/tabla-fichas.component';
 import type { AccionFicha } from './components/tabla-fichas.component';
 import { FiltrosBandejaComponent } from './components/filtros-bandeja.component';
 import { KpisBandejaComponent } from './components/kpis-bandeja.component';
+import { ValidacionFichaDialogComponent } from './components/validacion-ficha-dialog.component';
 
 interface MetaBandeja {
   titulo: string;
@@ -47,6 +49,13 @@ const METADATOS: Record<BandejaFichas, MetaBandeja> = {
     titulo: 'Por aprobar',
     descripcion: 'Segundo nivel de validación — Vicepresidencia Financiera',
     vacio: 'No hay fichas pendientes de aprobación.',
+    permiteValidar: true,
+  },
+  'por-agremiacion': {
+    titulo: 'Pendientes de agremiación',
+    descripcion: 'Fichas aprobadas por Vicepresidencia Financiera esperando la validación de la agremiación',
+    vacio: 'No hay fichas pendientes de validación por la agremiación.',
+    // Abre el panel para ver el estado del enlace y reenviarlo.
     permiteValidar: true,
   },
   rechazados: {
@@ -86,7 +95,16 @@ const METADATOS: Record<BandejaFichas, MetaBandeja> = {
 @Component({
   selector: 'app-bandeja-fichas',
   standalone: true,
-  imports: [CommonModule, ToastModule, ConfirmDialogModule, ProgressSpinnerModule, TablaFichasComponent, FiltrosBandejaComponent, KpisBandejaComponent],
+  imports: [
+    CommonModule,
+    ToastModule,
+    ConfirmDialogModule,
+    ProgressSpinnerModule,
+    TablaFichasComponent,
+    FiltrosBandejaComponent,
+    KpisBandejaComponent,
+    ValidacionFichaDialogComponent,
+  ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './bandeja-fichas.component.html',
   styleUrl: './bandeja-fichas.component.css',
@@ -97,6 +115,8 @@ export class BandejaFichasComponent {
   private readonly router = inject(Router);
   private readonly mensajes = inject(MessageService);
   private readonly confirmacion = inject(ConfirmationService);
+  private readonly permisos = inject(FichasPermisosService);
+  private readonly kpis = viewChild(KpisBandejaComponent);
 
   /** Bandeja activa tomada de la ruta; el componente reacciona al cambio. */
   protected readonly bandeja = toSignal(
@@ -112,6 +132,26 @@ export class BandejaFichasComponent {
   protected readonly filtros = signal<FiltrosFichas>({ per_page: 20, page: 1 });
 
   protected readonly info = computed<MetaBandeja>(() => METADATOS[this.bandeja()]);
+
+  /** Panel de validación (diálogo) abierto sobre una ficha. */
+  protected readonly validacionVisible = signal<boolean>(false);
+  protected readonly fichaEnValidacion = signal<number | null>(null);
+
+  /**
+   * El botón de validar solo aparece si la bandeja lo admite y el usuario puede
+   * autorizar o aprobar. En la bandeja de agremiación también basta con poder
+   * enviar (el backend permite reenviar el enlace a aprobar o enviar).
+   */
+  protected readonly puedeValidar = computed<boolean>(() => {
+    if (!this.info().permiteValidar) {
+      return false;
+    }
+    const codigos = ['fichas-autorizar', 'fichas-aprobar'];
+    if (this.bandeja() === 'por-agremiacion') {
+      codigos.push('fichas-enviar');
+    }
+    return this.permisos.puede(...codigos);
+  });
 
   /** Recarga al cambiar de bandeja sin duplicar peticiones. */
   private ultimaBandeja: BandejaFichas | null = null;
@@ -170,7 +210,8 @@ export class BandejaFichasComponent {
         void this.router.navigate([base, 'formulario', id]);
         break;
       case 'validar':
-        void this.router.navigate([base, 'ficha', id], { queryParams: { validar: 1 } });
+        this.fichaEnValidacion.set(id);
+        this.validacionVisible.set(true);
         break;
       case 'actualizar':
         void this.router.navigate([base, 'formulario', id], { queryParams: { os: 1 } });
@@ -184,7 +225,13 @@ export class BandejaFichasComponent {
     }
   }
 
-  private abrirPdf(id: number): void {
+  /** Tras autorizar/aprobar/rechazar/reenviar: recarga la tabla y los KPIs. */
+  protected onValidacionCompletada(): void {
+    this.cargar();
+    this.kpis()?.cargar();
+  }
+
+  protected abrirPdf(id: number): void {
     // Abrimos la pestaña ANTES de la petición para no ser bloqueados por el
     // navegador (popup blocker). Mientras el PDF se genera mostramos el overlay.
     this.generandoPdf.set(true);

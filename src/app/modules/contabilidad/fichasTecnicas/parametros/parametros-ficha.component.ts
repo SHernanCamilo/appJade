@@ -19,7 +19,7 @@ import { interpretarErrorFicha } from '../shared/ficha-error.util';
 interface TabConfig {
   catalogo: CatalogoNombre;
   titulo: string;
-  columnas: { campo: string; header: string; width?: string }[];
+  columnas: { campo: string; header: string; width?: string; tipo?: 'texto' | 'email' }[];
 }
 
 /**
@@ -68,6 +68,8 @@ export class ParametrosFichaComponent implements OnInit {
         { campo: 'nit',       header: 'NIT',               width: '10rem' },
         { campo: 'rep_legal', header: 'Representante legal' },
         { campo: 'telefono',  header: 'Teléfono',           width: '9rem' },
+        // A este correo se envía el enlace de validación de la ficha (obligatorio para aprobar).
+        { campo: 'correo',    header: 'Correo electrónico', width: '15rem', tipo: 'email' },
       ],
     },
     // Profesionales y Especialidades ya NO se administran aquí:
@@ -188,7 +190,27 @@ export class ParametrosFichaComponent implements OnInit {
     });
   }
 
+  /** Correo con formato inválido (se acepta vacío: el backend lo trata como opcional). */
+  protected correoInvalido(col: { campo: string; tipo?: 'texto' | 'email' }): boolean {
+    if (col.tipo !== 'email') {
+      return false;
+    }
+    const valor = String(this.registroActual()[col.campo] ?? '').trim();
+    return valor !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor);
+  }
+
   protected guardar(): void {
+    const invalida = this.tabs[this.tabActiva()].columnas.find((c) => this.correoInvalido(c));
+    if (invalida) {
+      this.mensajes.add({
+        severity: 'warn',
+        summary: 'Correo inválido',
+        detail: 'Escriba un correo electrónico válido, por ejemplo nombre@dominio.com.',
+        life: 5000,
+      });
+      return;
+    }
+
     this.guardando.set(true);
     const data     = this.registroActual();
     const catalogo = this.catalogoActual();

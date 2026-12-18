@@ -31,9 +31,16 @@
     [fichas]="fichas()"
     [meta]="meta()"
     [cargando]="cargando()"
-    [puedeValidar]="info().permiteValidar"
+    [puedeValidar]="puedeValidar()"
     [mensajeVacio]="info().vacio"
     (accion)="onAccion($event)"
     (cargarPagina)="onLazyLoad($event)"
   />
 </section>
+
+<app-validacion-ficha-dialog
+  [fichaId]="fichaEnValidacion()"
+  [(visible)]="validacionVisible"
+  (completado)="onValidacionCompletada()"
+  (verPdf)="abrirPdf($event)"
+/>
