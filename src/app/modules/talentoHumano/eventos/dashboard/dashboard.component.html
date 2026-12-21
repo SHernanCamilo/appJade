@@ -135,9 +135,9 @@
                 </button>
                 <button
                   class="btn-action-icon btn-action-primary"
-                  [pTooltip]="puedeGestionarSolicitud(row) ? 'Editar' : 'Solo disponible en estado Registrado'"
+                  [pTooltip]="tooltipEditarSolicitud(row)"
                   tooltipPosition="top"
-                  [disabled]="!puedeGestionarSolicitud(row)"
+                  [disabled]="!puedeEditarSolicitud(row)"
                   (click)="editarNovedad(row)">
                   <i class="pi pi-pencil"></i>
                 </button>
@@ -288,7 +288,7 @@
 
   <!-- Dialog Nueva / Editar Solicitud -->
   <p-dialog
-    [header]="editMode ? 'Editar Solicitud de Novedad' : 'Nueva Solicitud de Novedad'"
+    [header]="editMode ? (editandoRechazo ? 'Corregir Solicitud Rechazada' : 'Editar Solicitud de Novedad') : 'Nueva Solicitud de Novedad'"
     [(visible)]="showFormDialog"
     [modal]="true"
     [closable]="true"
@@ -756,6 +756,24 @@
           </ng-container>
         </div>
 
+        <div class="detalle-section" *ngIf="isLoadingHistorialDetalle || creadorDetalle || historialDetalle.length">
+          <h4 class="detalle-section-title"><i class="pi pi-history"></i>Trazabilidad</h4>
+          <div *ngIf="isLoadingHistorialDetalle" class="text-muted small">
+            <i class="pi pi-spin pi-spinner me-1"></i>Cargando trazabilidad...
+          </div>
+          <ng-container *ngIf="!isLoadingHistorialDetalle">
+            <p class="rechazo-linea mb-1" *ngIf="creadorDetalle">
+              Creó <strong>{{ creadorDetalle.nombre }}</strong>
+              <span *ngIf="creadorDetalle.fecha"> · {{ formatearFecha(creadorDetalle.fecha) }}</span>
+            </p>
+            <p class="rechazo-linea mb-1" *ngFor="let h of historialDetalle">
+              {{ accionTrazabilidad(h) }} <strong>{{ nombreUsuarioTrazabilidad(h) }}</strong>
+              <span *ngIf="h.paso?.nombre_paso || h.paso?.nombre"> · {{ h.paso?.nombre_paso || h.paso?.nombre }}</span>
+              <span *ngIf="h.fecha_accion"> · {{ formatearFecha(h.fecha_accion) }}</span>
+            </p>
+          </ng-container>
+        </div>
+
         <!-- Motivo de rechazo (formulario aprobador) -->
         <div *ngIf="!detalleSoloLectura && mostrarMotivoRechazoDetalle" class="rechazo-detalle">
           <label class="form-label"><i class="pi pi-exclamation-triangle me-1"></i>Motivo del rechazo <span class="text-danger">*</span></label>
@@ -887,13 +905,21 @@
       <i class="pi pi-spin pi-spinner" style="font-size: 2rem;"></i>
     </div>
     <div *ngIf="!isLoadingHistorial">
-      <p *ngIf="historial.length === 0" class="text-muted text-center py-3">
+      <p *ngIf="historial.length === 0 && !creadorHistorial" class="text-muted text-center py-3">
         Sin movimientos registrados.
       </p>
-      <ul class="list-group" *ngIf="historial.length > 0">
+      <ul class="list-group" *ngIf="historial.length > 0 || creadorHistorial">
+        <li class="list-group-item" *ngIf="creadorHistorial">
+          <div class="d-flex justify-content-between">
+            <strong>Creó</strong>
+            <small class="text-muted" *ngIf="creadorHistorial.fecha">{{ formatearFecha(creadorHistorial.fecha) }}</small>
+          </div>
+          <div><small>Por: {{ creadorHistorial.nombre }}</small></div>
+          <div><small>Paso: Solicitud</small></div>
+        </li>
         <li class="list-group-item" *ngFor="let h of historial">
           <div class="d-flex justify-content-between">
-            <strong>{{ h.accion | titlecase }}</strong>
+            <strong>{{ accionTrazabilidad(h) }}</strong>
             <small class="text-muted">{{ formatearFecha(h.fecha_accion) }}</small>
           </div>
           <div><small>Por: {{ h.user?.name || h.user?.nombre || 'Usuario ' + h.id_user }}</small></div>

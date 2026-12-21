@@ -57,9 +57,9 @@ export class ParametrosEventosComponent implements OnInit {
   cargoOptions:   { label: string; value: number }[] = [];
 
   // Form vincular
-  vincularData = { novedad_id: null as number | null, empresa_id: null as number | null, cargo_id: null as number | null };
-  novedadSeleccionada: number | null = null;
-  novedadesAVincular: EventNovedad[] = [];
+  vincularData = { empresa_id: null as number | null };
+  cargosSeleccionados: number[] = [];
+  novedadesSeleccionadas: number[] = [];
   submittedVincular = false;
   isSubmittingVincular = false;
 
@@ -74,7 +74,8 @@ export class ParametrosEventosComponent implements OnInit {
   flujoGrupoId: number | null = null;
   flujoGrupoNombre = '';
   flujoGrupoDescripcion = '';
-  flujoGrupoUfIds: number[] = [];
+  private _flujoGrupoUfIds: number[] = [];
+  unidadesGrupoSeleccionadas: { id: number; codigo: string; nombre: string }[] = [];
   gruposList: WfGrupoUf[] = [];
   flujoSeleccionadoId: number | null = null;
   flujoOptions: { label: string; value: number }[] = [];
@@ -275,31 +276,12 @@ export class ParametrosEventosComponent implements OnInit {
   // ─── Vincular ─────────────────────────────────────────────────────────────
 
   abrirVincular(): void {
-    this.vincularData = { novedad_id: null, empresa_id: null, cargo_id: null };
-    this.novedadSeleccionada = null;
-    this.novedadesAVincular = [];
+    this.vincularData = { empresa_id: null };
+    this.cargosSeleccionados = [];
+    this.novedadesSeleccionadas = [];
     this.submittedVincular = false;
     this.showVincularDialog = true;
     this.loadOpcionesVincular();
-  }
-
-  agregarNovedadALista(): void {
-    if (!this.novedadSeleccionada) return;
-    const yaExiste = this.novedadesAVincular.some(n => n.id === this.novedadSeleccionada);
-    if (yaExiste) {
-      this.messageService.add({ severity: 'warn', summary: 'Aviso', detail: 'Esa novedad ya está en la lista' });
-      return;
-    }
-    const novedad = this.novedades.find(n => n.id === this.novedadSeleccionada)
-      || this.novedadesCatalogo.find(n => n.id === this.novedadSeleccionada);
-    if (novedad) {
-      this.novedadesAVincular.push(novedad);
-      this.novedadSeleccionada = null;
-    }
-  }
-
-  quitarNovedadDeLista(id: number): void {
-    this.novedadesAVincular = this.novedadesAVincular.filter(n => n.id !== id);
   }
 
   loadOpcionesVincular(): void {
@@ -319,22 +301,30 @@ export class ParametrosEventosComponent implements OnInit {
 
   onVincular(): void {
     this.submittedVincular = true;
-    if (this.novedadesAVincular.length === 0) return;
+    const novedades = this.novedadesSeleccionadas || [];
+    if (novedades.length === 0) return;
 
-    this.isSubmittingVincular = true;
-    const requests = this.novedadesAVincular.map(n =>
-      this.svc.vincular({
-        novedad_id: n.id,
-        empresa_id: this.vincularData.empresa_id,
-        cargo_id:   this.vincularData.cargo_id
-      })
+    const cargosElegidos = this.cargosSeleccionados || [];
+    const cargos = cargosElegidos.length > 0 ? cargosElegidos : [null];
+    const requests = novedades.flatMap(novedadId =>
+      cargos.map(cargoId =>
+        this.svc.vincular({
+          novedad_id: novedadId,
+          empresa_id: this.vincularData.empresa_id,
+          cargo_id: cargoId
+        })
+      )
     );
 
-    // Ejecutar todas en paralelo con forkJoin
+    this.isSubmittingVincular = true;
     import('rxjs').then(({ forkJoin }) => {
       forkJoin(requests).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: `${this.novedadesAVincular.length} novedad(es) vinculada(s)` });
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Éxito',
+            detail: `${requests.length} vinculación(es) creada(s)`
+          });
           this.showVincularDialog = false;
           this.isSubmittingVincular = false;
           this.loadVinculaciones();
@@ -369,9 +359,19 @@ export class ParametrosEventosComponent implements OnInit {
     );
   }
 
-  get unidadesGrupoSeleccionadas(): { id: number; codigo: string; nombre: string }[] {
-    return this.unidadFlujoOptions
-      .filter(u => this.flujoGrupoUfIds.includes(u.value))
+  get flujoGrupoUfIds(): number[] {
+    return this._flujoGrupoUfIds;
+  }
+
+  set flujoGrupoUfIds(ids: number[] | null) {
+    this._flujoGrupoUfIds = Array.isArray(ids) ? ids : [];
+    this.sincronizarUnidadesGrupo();
+  }
+
+  private sincronizarUnidadesGrupo(): void {
+    const ids = this._flujoGrupoUfIds;
+    this.unidadesGrupoSeleccionadas = this.unidadFlujoOptions
+      .filter(u => ids.includes(u.value))
       .map(u => {
         const parts = u.label.split(' - ');
         return { id: u.value, codigo: parts[0] || '', nombre: parts.slice(1).join(' - ') || u.label };
@@ -436,10 +436,12 @@ export class ParametrosEventosComponent implements OnInit {
     this.svc.getUnidadesFuncionalesEmpresa(this.flujoEmpresaId).subscribe({
       next: (ops) => {
         this.unidadFlujoOptions = ops;
+        this.sincronizarUnidadesGrupo();
         this.isLoadingFlujos = false;
       },
       error: () => {
         this.unidadFlujoOptions = [];
+        this.sincronizarUnidadesGrupo();
         this.isLoadingFlujos = false;
       }
     });

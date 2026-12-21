@@ -17,6 +17,7 @@ export interface GlpiExcelCarga {
   ejemploRuta: string;
   hojas: number;
   categorias: GlpiCategoriaNodo[];
+  tiemposSolucion: Partial<Record<GlpiPrioridad, number>>;
 }
 
 export interface GlpiExcelCargaError {
@@ -28,6 +29,7 @@ interface EncabezadoExcel {
   colDepartamento: number | null;
   colCategoria: number;
   colPrioridad: number;
+  colTiempo: number | null;
 }
 
 interface BorradorNodo {
@@ -47,17 +49,37 @@ export async function parseGlpiCategoriasExcel(
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer as unknown as Buffer);
 
+  const cargas: GlpiExcelCarga[] = [];
+  let primerError: GlpiExcelCargaError | null = null;
   for (const hoja of workbook.worksheets) {
     const encabezado = buscarEncabezado(hoja);
     if (!encabezado) {
       continue;
     }
-    return leerHoja(hoja, encabezado);
+    const carga = leerHoja(hoja, encabezado);
+    if (!esCargaExcel(carga)) {
+      primerError ??= carga;
+      continue;
+    }
+    cargas.push(carga);
   }
 
-  return {
-    mensaje: 'No encontré las columnas Categoría y Prioridad. Usa el Excel de categorías del área.'
-  };
+  if (!cargas.length) {
+    return primerError ?? {
+      mensaje: 'No encontré las columnas Categoría y Prioridad. Usa el Excel de categorías del área.'
+    };
+  }
+
+  if (cargas.length > 1) {
+    const areas = cargas
+      .map((carga) => carga.departamento || 'sin departamento')
+      .filter((area, indice, lista) => lista.indexOf(area) === indice);
+    return {
+      mensaje: `El archivo trae varias hojas de categorías (${areas.join(', ')}). Carga el Excel de un solo departamento.`
+    };
+  }
+
+  return cargas[0];
 }
 
 export function esCargaExcel(resultado: GlpiExcelCarga | GlpiExcelCargaError): resultado is GlpiExcelCarga {
@@ -67,6 +89,10 @@ export function esCargaExcel(resultado: GlpiExcelCarga | GlpiExcelCargaError): r
 function leerHoja(hoja: ExcelJS.Worksheet, encabezado: EncabezadoExcel): GlpiExcelCarga | GlpiExcelCargaError {
   const columnasCategoria: number[] = [];
   for (let columna = encabezado.colCategoria; columna < encabezado.colPrioridad; columna++) {
+    const titulo = normalizar(textoCeldaHoja(hoja, encabezado.fila, columna));
+    if (esColumnaAuxiliar(titulo)) {
+      continue;
+    }
     columnasCategoria.push(columna);
   }
 
@@ -85,6 +111,7 @@ function leerHoja(hoja: ExcelJS.Worksheet, encabezado: EncabezadoExcel): GlpiExc
 
   const raices = new Map<string, BorradorNodo>();
   const departamentos = new Set<string>();
+  const tiemposPorPrioridad = new Map<GlpiPrioridad, Map<number, number>>();
   let hojas = 0;
   let nivelesMaximos = 0;
   let ejemploRuta = '';
@@ -93,38 +120,47 @@ function leerHoja(hoja: ExcelJS.Worksheet, encabezado: EncabezadoExcel): GlpiExc
 
   const ultimaFila = Math.min(hoja.rowCount, encabezado.fila + GLPI_EXCEL_MAX_FILAS);
   for (let fila = encabezado.fila + 1; fila <= ultimaFila; fila++) {
-    const row = hoja.getRow(fila);
     const departamento = encabezado.colDepartamento
-      ? textoCelda(row.getCell(encabezado.colDepartamento).value)
+      ? textoCeldaHoja(hoja, fila, encabezado.colDepartamento)
       : '';
     if (departamento) {
       departamentos.add(departamento);
     }
 
     const camino: string[] = [];
-    for (const columna of columnasCategoria) {
-      const nombre = textoCelda(row.getCell(columna).value);
+    columnasCategoria.forEach((columna) => {
+      const nombre = textoCeldaHoja(hoja, fila, columna);
       if (!nombre) {
-        continue;
+        return;
       }
       if (camino.length && camino[camino.length - 1] === nombre) {
-        continue;
+        return;
       }
       camino.push(nombre);
-    }
+    });
 
     if (!camino.length) {
       continue;
     }
 
-    const prioridad = mapearPrioridad(textoCelda(row.getCell(encabezado.colPrioridad).value));
+    const prioridadTexto = textoCeldaHoja(hoja, fila, encabezado.colPrioridad);
+    const prioridad = mapearPrioridad(prioridadTexto);
     if (!prioridad) {
-      if (!textoCelda(row.getCell(encabezado.colPrioridad).value)) {
+      if (!prioridadTexto) {
         sinPrioridad++;
       } else {
         prioridadInvalida++;
       }
       continue;
+    }
+
+    if (encabezado.colTiempo) {
+      const horas = horasCelda(textoCeldaHoja(hoja, fila, encabezado.colTiempo));
+      if (horas) {
+        const conteo = tiemposPorPrioridad.get(prioridad) ?? new Map<number, number>();
+        conteo.set(horas, (conteo.get(horas) ?? 0) + 1);
+        tiemposPorPrioridad.set(prioridad, conteo);
+      }
     }
 
     insertarCamino(raices, camino, prioridad);
@@ -165,7 +201,8 @@ function leerHoja(hoja: ExcelJS.Worksheet, encabezado: EncabezadoExcel): GlpiExc
     nivelesMaximos,
     ejemploRuta,
     hojas,
-    categorias: [...raices.values()].map(aNodo)
+    categorias: [...raices.values()].map(aNodo),
+    tiemposSolucion: tiemposMasFrecuentes(tiemposPorPrioridad)
   };
 }
 
@@ -174,28 +211,41 @@ function buscarEncabezado(hoja: ExcelJS.Worksheet): EncabezadoExcel | null {
   const limiteColumna = Math.min(hoja.columnCount || 1, 20);
 
   for (let fila = 1; fila <= limiteFila; fila++) {
-    const row = hoja.getRow(fila);
     let colDepartamento: number | null = null;
     let colCategoria: number | null = null;
     let colPrioridad: number | null = null;
 
+    const colsPrioridad: number[] = [];
+    let colTiempo: number | null = null;
+
     for (let columna = 1; columna <= limiteColumna; columna++) {
-      const titulo = normalizar(textoCelda(row.getCell(columna).value));
+      const titulo = normalizar(textoCeldaHoja(hoja, fila, columna));
       if (titulo === 'departamento') {
         colDepartamento = columna;
-      } else if (titulo === 'categoria') {
+      } else if (esEncabezadoCategoria(titulo) && colCategoria == null) {
         colCategoria = columna;
       } else if (titulo === 'prioridad') {
-        colPrioridad = columna;
+        colsPrioridad.push(columna);
+      } else if (colTiempo == null && esEncabezadoTiempo(titulo)) {
+        colTiempo = columna;
       }
     }
 
+    const inicioCategorias = colCategoria ?? (colDepartamento != null ? colDepartamento + 1 : null);
+    if (inicioCategorias != null) {
+      colPrioridad = colsPrioridad.find((columna) => columna > inicioCategorias) ?? null;
+    }
+
     if (colPrioridad && (colCategoria || colDepartamento)) {
+      if (colTiempo != null && (colTiempo <= (colCategoria ?? 0) || colTiempo === colPrioridad)) {
+        colTiempo = null;
+      }
       return {
         fila,
         colDepartamento,
         colCategoria: colCategoria ?? (colDepartamento as number) + 1,
-        colPrioridad
+        colPrioridad,
+        colTiempo
       };
     }
   }
@@ -224,6 +274,62 @@ function aNodo(nodo: BorradorNodo): GlpiCategoriaNodo {
     prioridad: nodo.prioridad,
     hijas: [...nodo.hijas.values()].map(aNodo)
   };
+}
+
+function esEncabezadoCategoria(titulo: string): boolean {
+  return titulo === 'categoria'
+    || titulo === 'categorias'
+    || titulo === 'subcategoria'
+    || titulo === 'subcategorias';
+}
+
+function esEncabezadoTiempo(titulo: string): boolean {
+  return titulo.startsWith('tiempo de gestion') || titulo.startsWith('tiempo gestion');
+}
+
+function esColumnaAuxiliar(titulo: string): boolean {
+  return esEncabezadoTiempo(titulo)
+    || titulo === 'oportunidad'
+    || titulo === 'dias'
+    || titulo === 'horas'
+    || titulo.startsWith('meta ');
+}
+
+function textoCeldaHoja(hoja: ExcelJS.Worksheet, fila: number, columna: number): string {
+  const celda = hoja.getRow(fila).getCell(columna);
+  if (celda.isMerged && celda.master) {
+    return textoCelda(celda.master.value);
+  }
+  return textoCelda(celda.value);
+}
+
+function horasCelda(valor: string): number | null {
+  const coincidencia = valor.match(/(\d+)/);
+  if (!coincidencia) {
+    return null;
+  }
+  const horas = Number(coincidencia[1]);
+  return Number.isFinite(horas) && horas > 0 ? horas : null;
+}
+
+function tiemposMasFrecuentes(
+  tiemposPorPrioridad: Map<GlpiPrioridad, Map<number, number>>
+): Partial<Record<GlpiPrioridad, number>> {
+  const tiempos: Partial<Record<GlpiPrioridad, number>> = {};
+  tiemposPorPrioridad.forEach((conteo, prioridad) => {
+    let mejorHoras = 0;
+    let mejorVeces = 0;
+    conteo.forEach((veces, horas) => {
+      if (veces > mejorVeces) {
+        mejorHoras = horas;
+        mejorVeces = veces;
+      }
+    });
+    if (mejorHoras > 0) {
+      tiempos[prioridad] = mejorHoras;
+    }
+  });
+  return tiempos;
 }
 
 function mapearPrioridad(valor: string): GlpiPrioridad | null {

@@ -112,6 +112,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
 
   showFormDialog = false;
   editMode = false;
+  editandoRechazo = false;
   currentId?: number;
   submitted = false;
   fechaInicialInvalida = false;
@@ -335,11 +336,13 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   detalleEvento?: EventSolicitud;
   detalleSoloLectura = false;
   historialDetalle: any[] = [];
+  creadorDetalle: { id: number; nombre: string; fecha?: string | null } | null = null;
   isLoadingHistorialDetalle = false;
   mostrarMotivoRechazoDetalle = false;
 
   showHistorialDialog = false;
   historial: any[] = [];
+  creadorHistorial: { id: number; nombre: string; fecha?: string | null } | null = null;
   isLoadingHistorial = false;
 
   // ===== Eventos gestionados (revisión + exportación) =====
@@ -625,16 +628,17 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   }
 
   private cargarHistorialRechazo(evento: EventSolicitud): void {
-    if (!this.esEstadoRechazado(evento.estado)) return;
-
+    this.creadorDetalle = null;
     this.isLoadingHistorialDetalle = true;
     this.solicitudService.getHistorial(evento.id).subscribe({
       next: (res) => {
         this.historialDetalle = res.data?.aprobaciones || [];
+        this.creadorDetalle = res.data?.creador || null;
         this.isLoadingHistorialDetalle = false;
       },
       error: () => {
         this.historialDetalle = [];
+        this.creadorDetalle = null;
         this.isLoadingHistorialDetalle = false;
       }
     });
@@ -689,6 +693,28 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     if (!rechazo) return null;
 
     return rechazo.paso?.nombre_paso || rechazo.paso?.nombre || null;
+  }
+
+  accionTrazabilidad(movimiento: any): string {
+    const accion = String(movimiento?.accion || '').toLowerCase();
+    const paso = String(movimiento?.paso?.nombre_paso || movimiento?.paso?.nombre || '').toLowerCase();
+    const rol = String(movimiento?.paso?.rol_aprobador || '').toLowerCase();
+
+    if (accion === 'rechazado') return 'Rechazó';
+    if (accion === 'observacion') return 'Observación';
+    if (accion === 'devuelto') return 'Devolvió';
+    if (accion === 'aprobado') {
+      if (rol === 'autorizador' || paso.startsWith('autorizar')) return 'Autorizó';
+      if (rol === 'digitalizador' || paso.startsWith('digitalizar')) return 'Digitalizó';
+      return 'Aprobó';
+    }
+    return movimiento?.accion || '—';
+  }
+
+  nombreUsuarioTrazabilidad(movimiento: any): string {
+    return movimiento?.user?.name
+      || movimiento?.user?.nombre
+      || (movimiento?.id_user ? `Usuario ${movimiento.id_user}` : '—');
   }
 
   private getEntradaRechazoHistorial(): any | null {
@@ -868,12 +894,18 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.showHistorialDialog = true;
     this.isLoadingHistorial = true;
     this.historial = [];
+    this.creadorHistorial = null;
     this.solicitudService.getHistorial(evento.id).subscribe({
       next: (res) => {
         this.historial = res.data?.aprobaciones || [];
+        this.creadorHistorial = res.data?.creador || null;
         this.isLoadingHistorial = false;
       },
-      error: () => { this.historial = []; this.isLoadingHistorial = false; }
+      error: () => {
+        this.historial = [];
+        this.creadorHistorial = null;
+        this.isLoadingHistorial = false;
+      }
     });
   }
 
@@ -1228,6 +1260,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   abrirFormulario(): void {
     this.edicionRequestId++;
     this.editMode = false;
+    this.editandoRechazo = false;
     this.currentId = undefined;
     this.submitted = false;
     this.isLoadingEdicion = false;
@@ -1245,6 +1278,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   editarNovedad(novedad: EventSolicitud): void {
     const requestId = ++this.edicionRequestId;
     this.editMode = true;
+    this.editandoRechazo = novedad.puede_corregir === true;
     this.currentId = novedad.id;
     this.submitted = false;
     this.sinNovedadesEmpresa = false;
@@ -1256,6 +1290,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.solicitudService.getSolicitudById(novedad.id).subscribe({
       next: (detalle) => {
         if (requestId !== this.edicionRequestId) return;
+        this.editandoRechazo = detalle.puede_corregir === true || this.editandoRechazo;
         this.hidratarFormularioEdicion(detalle);
         this.isLoadingEdicion = false;
       },
@@ -1277,6 +1312,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.edicionRequestId++;
     this.showFormDialog = false;
     this.editMode = false;
+    this.editandoRechazo = false;
     this.currentId = undefined;
     this.submitted = false;
     this.isLoadingEdicion = false;
@@ -1476,6 +1512,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   }
 
   get submitLabel(): string {
+    if (this.editMode && this.editandoRechazo) return 'Corregir y reenviar';
     if (this.editMode) return 'Actualizar Solicitud';
     const total = this.formData.empleado_ids.length;
     return total > 1 ? `Realizar ${total} solicitudes` : 'Realizar Solicitud';
@@ -1601,7 +1638,14 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
 
       this.solicitudService.updateSolicitud(this.currentId, payload).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Solicitud actualizada' });
+          const corregida = this.editandoRechazo;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Éxito',
+            detail: corregida
+              ? 'Solicitud corregida y enviada nuevamente al flujo'
+              : 'Solicitud actualizada'
+          });
           this.cerrarFormulario();
           this.isSubmitting = false;
           this.loadNovedades();
@@ -1670,6 +1714,15 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
 
   puedeGestionarSolicitud(novedad: EventSolicitud): boolean {
     return this.getEstadoCodigo(novedad.estado) === 1;
+  }
+
+  puedeEditarSolicitud(novedad: EventSolicitud): boolean {
+    return this.puedeGestionarSolicitud(novedad) || novedad.puede_corregir === true;
+  }
+
+  tooltipEditarSolicitud(novedad: EventSolicitud): string {
+    if (novedad.puede_corregir) return 'Corregir y reenviar al flujo';
+    return this.puedeGestionarSolicitud(novedad) ? 'Editar' : 'Solo disponible en estado Registrado o Rechazado devuelto';
   }
 
   anularNovedad(novedad: EventSolicitud): void {

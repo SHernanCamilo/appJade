@@ -69,7 +69,7 @@
 
           <p-columnFilter
             *ngIf="col.filter"
-            [field]="col.field"
+            [field]="col.filterField || col.field"
             [type]="filterTypeFor(col)"
             [matchMode]="matchModeFor(col)"
             [display]="filterDisplay"

@@ -3,6 +3,8 @@ export type ColumnFilterType = 'text' | 'numeric' | 'date' | 'boolean' | 'select
 export interface TableColumn {
   /** Propiedad del objeto. Soporta notación con punto: 'empresa.nombre'. */
   field: string;
+  /** Propiedad usada por el filtro cuando el valor mostrado difiere del campo original. */
+  filterField?: string;
   /** Texto del encabezado. */
   header: string;
   /** Habilita ordenamiento por esta columna. */

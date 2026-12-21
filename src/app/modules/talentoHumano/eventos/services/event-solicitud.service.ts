@@ -33,6 +33,8 @@ export interface EventSolicitud {
   id_motivo_rechazo?: number | null;
   motivo_rechazo?: MotivoRechazoOption | null;
   paso_actual?: string | null;
+  /** El rechazo en aprobación o autorización devolvió el evento a quien lo creó. */
+  puede_corregir?: boolean;
   aprobador_pendiente?: string | null;
   wf_instancia_id?: number | null;
   /** Acción que el usuario realizó sobre el evento (aprobado/rechazado). */

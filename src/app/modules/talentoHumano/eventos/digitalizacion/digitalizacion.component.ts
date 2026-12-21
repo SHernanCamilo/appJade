@@ -64,6 +64,7 @@ export class DigitalizacionEventosComponent implements OnInit {
   showDetalle = false;
   detalle?: EventSolicitud;
   historial: any[] = [];
+  creador: { id: number; nombre: string; fecha?: string | null } | null = null;
   isLoadingHistorial = false;
 
   showExcelDialog = false;
@@ -106,20 +107,20 @@ export class DigitalizacionEventosComponent implements OnInit {
 
   ngOnInit(): void {
     this.columns = [
-      { field: 'consecutivo', header: 'Consecutivo', sortable: true },
-      { field: 'empleado', header: 'Funcionario', sortable: true },
-      { field: 'documento', header: 'Documento' },
-      { field: 'unidad_funcional', header: 'U. Funcional', sortable: true },
-      { field: 'novedad', header: 'Novedad' },
-      { field: 'fecha_nov_ini', header: 'Inicio', sortable: true },
-      { field: 'fecha_nov_fin', header: 'Fin', sortable: true },
-      { field: 'horas', header: 'Horas' },
-      { field: 'estado', header: 'Estado', sortable: true }
+      { field: 'consecutivo', header: 'Consecutivo', sortable: true, filter: true, filterMatchMode: 'contains' },
+      { field: 'empleado', header: 'Funcionario', sortable: true, filter: true, filterField: 'filtro_empleado', filterMatchMode: 'contains' },
+      { field: 'documento', header: 'Documento', filter: true, filterField: 'filtro_documento', filterMatchMode: 'contains' },
+      { field: 'unidad_funcional', header: 'U. Funcional', sortable: true, filter: true, filterMatchMode: 'contains' },
+      { field: 'novedad', header: 'Novedad', filter: true, filterField: 'filtro_novedad', filterMatchMode: 'contains' },
+      { field: 'fecha_nov_ini', header: 'Inicio', sortable: true, filter: true, filterField: 'filtro_inicio', filterMatchMode: 'contains' },
+      { field: 'fecha_nov_fin', header: 'Fin', sortable: true, filter: true, filterField: 'filtro_fin', filterMatchMode: 'contains' },
+      { field: 'horas', header: 'Horas', filter: true, filterField: 'filtro_horas', filterMatchMode: 'contains' },
+      { field: 'estado', header: 'Estado', sortable: true, filter: true, filterField: 'filtro_estado', filterMatchMode: 'contains' }
     ];
     this.columnsDigitalizados = [
       ...this.columns,
-      { field: 'fecha_digitalizacion', header: 'Digitalizado', sortable: true },
-      { field: 'user_digitalizador', header: 'Digitalizó' }
+      { field: 'fecha_digitalizacion', header: 'Digitalizado', sortable: true, filter: true, filterField: 'filtro_digitalizacion', filterMatchMode: 'contains' },
+      { field: 'user_digitalizador', header: 'Digitalizó', filter: true, filterMatchMode: 'contains' }
     ];
     this.cargarAmbitos();
   }
@@ -309,7 +310,9 @@ export class DigitalizacionEventosComponent implements OnInit {
       sucursal_id: this.sucursalSeleccionada?.id
     }).subscribe({
       next: (res) => {
-        this.digitalizados = (res.data || []).filter(ev => this.getEstadoCodigo(ev.estado) === 5);
+        this.digitalizados = (res.data || [])
+          .filter(ev => this.getEstadoCodigo(ev.estado) === 5)
+          .map(ev => this.conCamposFiltro(ev));
         this.isLoading = false;
       },
       error: (err) => {
@@ -408,7 +411,9 @@ export class DigitalizacionEventosComponent implements OnInit {
       sucursal_id: this.sucursalSeleccionada?.id
     }).subscribe({
       next: (res) => {
-        this.pendientes = (res.data || []).filter(ev => this.esAutorizado(ev));
+        this.pendientes = (res.data || [])
+          .filter(ev => this.esAutorizado(ev))
+          .map(ev => this.conCamposFiltro(ev));
         this.seleccion = this.seleccion.filter(s => this.pendientes.some(p => p.id === s.id));
         this.isLoading = false;
       },
@@ -432,6 +437,19 @@ export class DigitalizacionEventosComponent implements OnInit {
   limpiarBusqueda(): void {
     this.searchTerm = '';
     this.cargarPendientes();
+  }
+
+  private conCamposFiltro(ev: EventSolicitud): EventSolicitud {
+    return Object.assign(ev, {
+      filtro_empleado: this.nombreEmpleado(ev),
+      filtro_documento: this.documentoEmpleado(ev),
+      filtro_novedad: this.novedadLabel(ev),
+      filtro_inicio: this.formatearFecha(ev.fecha_nov_ini),
+      filtro_fin: this.formatearFecha(ev.fecha_nov_fin),
+      filtro_horas: this.calcularHoras(ev.fecha_nov_ini, ev.fecha_nov_fin),
+      filtro_estado: this.getEstadoLabel(ev.estado),
+      filtro_digitalizacion: this.formatearFecha(ev.fecha_digitalizacion)
+    });
   }
 
   nombreEmpleado(ev: EventSolicitud | undefined): string {
@@ -671,7 +689,7 @@ export class DigitalizacionEventosComponent implements OnInit {
     this.confirmationService.confirm({
       message: `¿Digitalizar el evento ${evento.consecutivo}? Nómina lo tomará para el pago.`,
       header: 'Confirmar digitalización',
-      icon: 'pi pi-upload',
+      icon: 'pi pi-check',
       acceptLabel: 'Sí, digitalizar',
       rejectLabel: 'Cancelar',
       acceptButtonStyleClass: 'p-button-success',
@@ -684,7 +702,7 @@ export class DigitalizacionEventosComponent implements OnInit {
     this.confirmationService.confirm({
       message: `¿Digitalizar ${this.seleccion.length} evento(s)? Quedarán listos para el pago en nómina.`,
       header: 'Digitalizar seleccionados',
-      icon: 'pi pi-upload',
+      icon: 'pi pi-check',
       acceptLabel: 'Sí, digitalizar',
       rejectLabel: 'Cancelar',
       acceptButtonStyleClass: 'p-button-success',
@@ -736,6 +754,7 @@ export class DigitalizacionEventosComponent implements OnInit {
   abrirDetalle(evento: EventSolicitud): void {
     this.detalle = evento;
     this.historial = [];
+    this.creador = null;
     this.mostrarMotivoRechazoDetalle = false;
     this.resetFormularioRechazo();
     this.showDetalle = true;
@@ -743,10 +762,12 @@ export class DigitalizacionEventosComponent implements OnInit {
     this.solicitudService.getHistorial(evento.id).subscribe({
       next: (res) => {
         this.historial = res.data?.aprobaciones || [];
+        this.creador = res.data?.creador || null;
         this.isLoadingHistorial = false;
       },
       error: () => {
         this.historial = [];
+        this.creador = null;
         this.isLoadingHistorial = false;
       }
     });
@@ -756,6 +777,7 @@ export class DigitalizacionEventosComponent implements OnInit {
     this.showDetalle = false;
     this.detalle = undefined;
     this.historial = [];
+    this.creador = null;
     this.mostrarMotivoRechazoDetalle = false;
     this.resetFormularioRechazo();
   }
@@ -885,10 +907,28 @@ export class DigitalizacionEventosComponent implements OnInit {
     return Array.from(valores);
   }
 
-  accionHistorial(accion?: string): string {
+  accionHistorial(accion?: string, movimiento?: any): string {
     const valor = (accion || '').toLowerCase();
-    if (valor === 'aprobado') return 'Aprobado';
-    if (valor === 'rechazado') return 'Rechazado';
+    const paso = String(movimiento?.paso?.nombre_paso || movimiento?.paso?.nombre || '').toLowerCase();
+    const rol = String(movimiento?.paso?.rol_aprobador || '').toLowerCase();
+
+    if (valor === 'rechazado') return 'Rechazó';
+    if (valor === 'observacion') return 'Observación';
+    if (valor === 'devuelto') return 'Devolvió';
+
+    if (valor === 'aprobado') {
+      if (rol === 'autorizador' || paso.startsWith('autorizar')) return 'Autorizó';
+      if (rol === 'digitalizador' || paso.startsWith('digitalizar')) return 'Digitalizó';
+      if (rol === 'aprobador' || paso.startsWith('aprobar')) return 'Aprobó';
+      return 'Aprobó';
+    }
+
     return accion || '—';
+  }
+
+  nombreUsuarioHistorial(movimiento: any): string {
+    return movimiento?.user?.name
+      || movimiento?.user?.nombre
+      || (movimiento?.id_user ? `Usuario ${movimiento.id_user}` : '—');
   }
 }

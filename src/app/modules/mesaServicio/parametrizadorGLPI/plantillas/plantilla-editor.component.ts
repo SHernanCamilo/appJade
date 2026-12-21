@@ -258,6 +258,7 @@ export class GlpiPlantillaEditorComponent implements OnInit {
       }
 
       this.cargarArbolCategorias(resultado.categorias);
+      this.aplicarTiemposExcel(resultado.tiemposSolucion);
       this.resumenExcel = resultado;
       const area = resultado.departamento ? ` Área: ${resultado.departamento}.` : '';
       this.messageService.add({
@@ -365,6 +366,28 @@ export class GlpiPlantillaEditorComponent implements OnInit {
     this.categoriasPadre.clear();
     categorias.forEach((nodo) => {
       this.categoriasPadre.push(this.buildNodoGroup(nodo));
+    });
+  }
+
+  private aplicarTiemposExcel(tiempos: GlpiExcelCarga['tiemposSolucion'] | undefined): void {
+    if (!tiempos) {
+      return;
+    }
+
+    this.ans.controls.forEach((control) => {
+      const prioridad = control.get('prioridad')?.value as GlpiPrioridad;
+      const horas = tiempos[prioridad];
+      if (!horas) {
+        return;
+      }
+      const actual = control.get('tiempo_solucion')?.value;
+      if (actual != null && actual !== '') {
+        return;
+      }
+      control.patchValue({
+        tiempo_solucion: horas,
+        unidad_solucion: 'hora'
+      });
     });
   }
 

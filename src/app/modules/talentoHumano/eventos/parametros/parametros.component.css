@@ -327,7 +327,8 @@
   align-items: center;
 }
 
-:host ::ng-deep .p-dropdown { width: 100%; }
+:host ::ng-deep .p-dropdown,
+:host ::ng-deep .p-multiselect { width: 100%; }
 :host ::ng-deep .p-calendar { width: 100%; }
 :host ::ng-deep textarea.p-inputtext {
   width: 100%;

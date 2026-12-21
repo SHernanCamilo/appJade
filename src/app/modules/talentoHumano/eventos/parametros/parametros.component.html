@@ -402,6 +402,7 @@
               <div class="ufs-table-wrap">
                 <p-table
                   [value]="unidadesGrupoSeleccionadas"
+                  dataKey="id"
                   styleClass="ufs-table p-datatable-sm p-datatable-striped"
                   [scrollable]="true"
                   scrollHeight="flex">
@@ -767,48 +768,28 @@
         </div>
         <div class="col-12 col-md-6">
           <label class="form-label">Cargo <small class="text-muted">(opcional)</small></label>
-          <p-dropdown [options]="cargoOptions" [(ngModel)]="vincularData.cargo_id"
+          <p-multiSelect [options]="cargoOptions" [(ngModel)]="cargosSeleccionados"
             placeholder="Todos los cargos" [showClear]="true" [filter]="true"
             filterPlaceholder="Buscar cargo..."
-            styleClass="w-100" [ngModelOptions]="{standalone: true}" [appendTo]="'body'">
-          </p-dropdown>
+            optionLabel="label" optionValue="value"
+            [maxSelectedLabels]="2" selectedItemsLabel="{0} cargos seleccionados"
+            styleClass="w-100" [ngModelOptions]="{standalone: true}" appendTo="body">
+          </p-multiSelect>
         </div>
       </div>
 
-      <!-- Paso 2: Agregar novedades -->
-      <div class="row g-2 align-items-end mb-3">
-        <div class="col">
+      <div class="row g-2 mb-3">
+        <div class="col-12">
           <label class="form-label">Novedad <span class="text-danger">*</span></label>
-          <p-dropdown [options]="novedadOptions" [(ngModel)]="novedadSeleccionada"
-            placeholder="Seleccione novedad" [filter]="true" filterPlaceholder="Buscar..."
-            styleClass="w-100" [ngModelOptions]="{standalone: true}" [appendTo]="'body'">
-          </p-dropdown>
-          <small class="text-danger" *ngIf="submittedVincular && novedadesAVincular.length === 0">
-            Agrega al menos una novedad
+          <p-multiSelect [options]="novedadOptions" [(ngModel)]="novedadesSeleccionadas"
+            placeholder="Seleccione novedades" [filter]="true" filterPlaceholder="Buscar..."
+            optionLabel="label" optionValue="value"
+            [maxSelectedLabels]="2" selectedItemsLabel="{0} novedades seleccionadas"
+            styleClass="w-100" [ngModelOptions]="{standalone: true}" appendTo="body">
+          </p-multiSelect>
+          <small class="text-danger" *ngIf="submittedVincular && (!novedadesSeleccionadas || novedadesSeleccionadas.length === 0)">
+            Selecciona al menos una novedad
           </small>
-        </div>
-        <div class="col-auto">
-          <button class="btn-action btn-action-primary" (click)="agregarNovedadALista()"
-            style="height:42px; margin-top:24px;">
-            <i class="pi pi-plus"></i> Agregar
-          </button>
-        </div>
-      </div>
-
-      <!-- Lista de novedades a vincular -->
-      <div *ngIf="novedadesAVincular.length > 0" class="vincular-list">
-        <div class="vincular-list-header">
-          <span>Novedades a vincular ({{ novedadesAVincular.length }})</span>
-        </div>
-        <div class="vincular-list-item d-flex justify-content-between align-items-center"
-          *ngFor="let n of novedadesAVincular">
-          <span>
-            <strong class="text-primary me-1">{{ n.codigo }}</strong>{{ n.descripcion }}
-          </span>
-          <button class="btn-action-icon btn-action-danger" pTooltip="Quitar" tooltipPosition="top"
-            (click)="quitarNovedadDeLista(n.id)">
-            <i class="pi pi-times"></i>
-          </button>
         </div>
       </div>
 
@@ -821,7 +802,7 @@
         </p-button>
         <p-button label="Vincular todo" icon="pi pi-link" severity="success"
           (onClick)="onVincular()" [loading]="isSubmittingVincular"
-          [disabled]="novedadesAVincular.length === 0">
+          [disabled]="!novedadesSeleccionadas || novedadesSeleccionadas.length === 0">
         </p-button>
       </div>
     </ng-template>
