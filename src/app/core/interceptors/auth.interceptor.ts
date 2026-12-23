@@ -11,8 +11,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const tokenService = inject(TokenService);
 
-  if (req.url.startsWith('/')) {
-    req = req.clone({ url: `${environment.URL_SERVICIOS}${req.url}` });
+  const baseServicios = environment.URL_SERVICIOS;
+  const yaTieneBase = req.url === baseServicios || req.url.startsWith(`${baseServicios}/`);
+  if (req.url.startsWith('/') && !yaTieneBase) {
+    req = req.clone({ url: `${baseServicios}${req.url}` });
   }
 
   const esLogin = req.url.includes('/auth/login') || req.url.includes('/auth/microsoft');

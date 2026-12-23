@@ -1,0 +1,329 @@
+<div class="page-container">
+  <p-toast></p-toast>
+
+  <div class="topbar">
+    <div class="migas">
+      <a routerLink="/talentoHumano"><i class="pi pi-arrow-left"></i> Talento Humano</a>
+      <span class="sep">/</span>
+      <span>Eventos</span>
+      <span class="sep">/</span>
+      <strong>Reportería</strong>
+    </div>
+    <div class="header-actions">
+      <span class="alcance" *ngIf="data">
+        <i class="pi pi-shield"></i>
+        {{ data.alcance.etiqueta }}
+      </span>
+      <button class="btn-action btn-action-dark" type="button" (click)="exportarExcel()" [disabled]="exportando || cargando || !data?.detalle?.length">
+        <i class="pi" [ngClass]="exportando ? 'pi-spin pi-spinner' : 'pi-download'"></i>
+        Exportar Excel
+      </button>
+    </div>
+  </div>
+
+  <div class="dashboard-content">
+    <div class="titulo-bloque">
+      <h1>Reportería de Eventos</h1>
+      <p>Seguimiento mes a mes de los eventos y detalle global por rango de fechas.</p>
+    </div>
+
+    <div class="panel filtros">
+      <div class="filtro">
+        <label>Desde</label>
+        <p-calendar [(ngModel)]="fechaDesde" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body"
+          (onSelect)="aplicarFiltros()" (onBlur)="aplicarFiltros()"></p-calendar>
+      </div>
+      <div class="filtro">
+        <label>Hasta</label>
+        <p-calendar [(ngModel)]="fechaHasta" dateFormat="dd/mm/yy" [showIcon]="true" appendTo="body" [defaultDate]="fechaDesde"
+          (onSelect)="aplicarFiltros()" (onBlur)="aplicarFiltros()"></p-calendar>
+      </div>
+      <div class="filtro">
+        <label>Empresa</label>
+        <p-dropdown [options]="empresas" optionLabel="nombre" optionValue="id" [(ngModel)]="empresaId"
+          placeholder="Todas" [showClear]="true" appendTo="body" (onChange)="cambiarEmpresa()"></p-dropdown>
+      </div>
+      <div class="filtro">
+        <label>Sucursal</label>
+        <p-dropdown [options]="sucursales" optionLabel="nombre" optionValue="id" [(ngModel)]="sucursalId"
+          placeholder="Todas" [showClear]="true" appendTo="body" (onChange)="cambiarSucursal()"></p-dropdown>
+      </div>
+      <div class="filtro">
+        <label>Sede</label>
+        <p-dropdown [options]="sedes" optionLabel="nombre" optionValue="id" [(ngModel)]="sedeId"
+          placeholder="Todas" [showClear]="true" appendTo="body" (onChange)="aplicarFiltros()"></p-dropdown>
+      </div>
+      <div class="filtro">
+        <label>Estado</label>
+        <p-dropdown [options]="estados" optionLabel="label" optionValue="value" [(ngModel)]="estado"
+          placeholder="Todos" [showClear]="true" appendTo="body" (onChange)="aplicarFiltros()"></p-dropdown>
+      </div>
+      <div class="filtro-acciones">
+        <button class="btn-action btn-action-secondary" type="button" (click)="limpiar()" [disabled]="cargando" title="Limpiar filtros">
+          <i class="pi pi-filter-slash"></i>
+        </button>
+      </div>
+    </div>
+
+    <ng-container *ngIf="data">
+      <div class="metricas">
+        <div class="panel metrica">
+          <div class="metrica-head">
+            <span><i class="pi pi-calendar"></i> Eventos del periodo</span>
+            <small>{{ sucursalesActivas }} sucursal{{ sucursalesActivas === 1 ? '' : 'es' }}</small>
+          </div>
+          <div class="metrica-valor">
+            <strong>{{ data.resumen.total }}</strong>
+            <span class="pill pill-indigo">{{ enProceso }} en proceso</span>
+          </div>
+          <small class="metrica-sub">Distribución por estado</small>
+          <div class="barra-segmentada">
+            <ng-container *ngFor="let e of estadosVisuales">
+              <span *ngIf="data.resumen[e.clave]" [style.flex]="data.resumen[e.clave]" [style.background]="e.color"
+                [title]="e.nombre + ': ' + data.resumen[e.clave]"></span>
+            </ng-container>
+          </div>
+          <div class="leyenda-grid">
+            <span *ngFor="let e of estadosVisuales">
+              <i class="punto" [style.background]="e.color"></i>{{ e.nombre }}
+              <b>{{ data.resumen[e.clave] }}</b>
+            </span>
+          </div>
+        </div>
+
+        <div class="panel metrica">
+          <div class="metrica-head">
+            <span><i class="pi pi-check-circle"></i> Digitalización</span>
+            <small>Cargue a nómina</small>
+          </div>
+          <div class="metrica-valor">
+            <strong>{{ data.resumen.digitalizados }}<span class="sobre">/{{ data.resumen.total }}</span></strong>
+            <span class="pill pill-verde">{{ porcentajeDigitalizados }}%</span>
+          </div>
+          <small class="metrica-sub">{{ data.resumen.autorizados }} autorizados pendientes de digitalizar</small>
+          <div class="barra-progreso">
+            <span [style.width.%]="porcentajeDigitalizados"></span>
+            <i [style.left.%]="porcentajeDigitalizados"></i>
+          </div>
+          <div class="leyenda-grid dos">
+            <span><i class="punto" style="background:#10b981"></i>Digitalizados <b>{{ data.resumen.digitalizados }}</b></span>
+            <span><i class="punto" style="background:#6366f1"></i>Autorizados <b>{{ data.resumen.autorizados }}</b></span>
+          </div>
+        </div>
+
+        <div class="panel metrica">
+          <div class="metrica-head">
+            <span><i class="pi pi-clock"></i> Horas reportadas</span>
+            <small>{{ data.mensual.length }} meses</small>
+          </div>
+          <div class="metrica-valor">
+            <strong>{{ data.resumen.horas }}<span class="sobre"> h</span></strong>
+            <span class="pill pill-azul" *ngIf="data.resumen.total">
+              {{ (data.resumen.horas / data.resumen.total) | number:'1.0-1' }} h prom.
+            </span>
+          </div>
+          <small class="metrica-sub">Horas por mes</small>
+          <div class="sparkline">
+            <span *ngFor="let m of data.mensual"
+              [style.height.%]="maximoHoras ? (m.horas / maximoHoras) * 100 : 0"
+              [class.vacia]="!m.horas"
+              [title]="m.etiqueta + ': ' + m.horas + ' h'"></span>
+          </div>
+        </div>
+
+        <div class="panel metrica">
+          <div class="metrica-head">
+            <span><i class="pi pi-exclamation-triangle"></i> Rechazados y anulados</span>
+            <small>Periodo</small>
+          </div>
+          <div class="metrica-valor">
+            <strong>{{ data.resumen.rechazados + data.resumen.anulados }}</strong>
+            <span class="pill" [class.pill-rojo]="data.resumen.rechazados > 0" [class.pill-gris]="data.resumen.rechazados === 0">
+              {{ porcentaje(data.resumen.rechazados + data.resumen.anulados) }}%
+            </span>
+          </div>
+          <small class="metrica-sub">{{ data.resumen.rechazados }} rechazados · {{ data.resumen.anulados }} anulados</small>
+          <div class="mini-barras">
+            <span *ngFor="let m of data.mensual"
+              [style.height.%]="maximoMensual ? ((m.rechazados + m.anulados) / maximoMensual) * 100 : 0"
+              [class.alerta]="m.rechazados > 0"
+              [class.vacia]="!(m.rechazados + m.anulados)"
+              [title]="m.etiqueta + ': ' + m.rechazados + ' rechazados, ' + m.anulados + ' anulados'"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="fila-media">
+        <div class="panel grafico">
+          <div class="panel-head">
+            <div>
+              <h2>Actividad mes a mes</h2>
+              <p>{{ data.resumen.total }} eventos en el rango, agrupados por estado</p>
+            </div>
+            <div class="leyenda">
+              <span *ngFor="let e of estadosVisuales"><i class="punto" [style.background]="e.color"></i>{{ e.nombre }}</span>
+            </div>
+          </div>
+          <div class="columnas-wrap">
+            <div class="eje-y">
+              <span *ngFor="let marca of marcasEje()">{{ marca }}</span>
+            </div>
+            <div class="columnas">
+              <div class="columna" *ngFor="let m of data.mensual" [title]="m.etiqueta + ' · ' + m.total + ' eventos · ' + detalleMes(m)">
+                <div class="columna-pista">
+                  <div class="columna-pila" [style.height]="alturaMes(m.total)">
+                    <span *ngFor="let e of estadosVisuales"
+                      [hidden]="!m[e.clave]"
+                      [style.flex]="m[e.clave]"
+                      [style.background]="e.color"></span>
+                  </div>
+                </div>
+                <span class="columna-valor">{{ m.total }}</span>
+                <span class="columna-mes">{{ etiquetaCorta(m.etiqueta) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel atencion">
+          <div class="panel-head">
+            <div>
+              <h2>Requieren atención</h2>
+              <p>{{ totalAtencion }} evento{{ totalAtencion === 1 ? '' : 's' }}, rechazados primero</p>
+            </div>
+          </div>
+          <div class="lista-atencion">
+            <div class="item-atencion" *ngFor="let f of requierenAtencion">
+              <span class="item-icono" [class.rechazo]="f.estado_codigo === 4">
+                <i class="pi" [ngClass]="f.estado_codigo === 4 ? 'pi-times' : 'pi-clock'"></i>
+              </span>
+              <div class="item-texto">
+                <strong>{{ f.consecutivo }} <span class="item-empleado">· {{ f.empleado }}</span></strong>
+                <small>{{ f.motivo_rechazo || f.tipo_novedad || 'Sin novedad' }} · {{ f.inicio }}</small>
+              </div>
+              <span [class]="claseEstado(f.estado_codigo)">{{ f.estado }}</span>
+            </div>
+            <div class="vacio" *ngIf="!requierenAtencion.length">
+              <i class="pi pi-check-circle"></i>
+              No hay eventos rechazados ni registrados pendientes.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Resumen mensual</h2>
+            <p>Totales de eventos y horas por mes</p>
+          </div>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Mes</th><th>Total</th><th>Horas</th>
+                <th *ngFor="let e of estadosVisuales">{{ e.nombre }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let m of data.mensual" [class.sin-datos]="!m.total">
+                <td>{{ m.etiqueta }}</td>
+                <td><b>{{ m.total }}</b></td>
+                <td>{{ m.horas }}</td>
+                <td *ngFor="let e of estadosVisuales">{{ m[e.clave] }}</td>
+              </tr>
+              <tr class="fila-total">
+                <td>Total</td>
+                <td>{{ data.resumen.total }}</td>
+                <td>{{ data.resumen.horas }}</td>
+                <td *ngFor="let e of estadosVisuales">{{ data.resumen[e.clave] }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Total por sucursal y sede</h2>
+            <p>{{ data.por_ubicacion.length }} ubicaciones con eventos</p>
+          </div>
+        </div>
+        <div class="tabla-scroll">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Sucursal</th><th>Sede</th><th>Total</th><th>Participación</th><th>Horas</th>
+                <th *ngFor="let e of estadosVisuales">{{ e.nombre }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let u of data.por_ubicacion">
+                <td><b>{{ u.sucursal }}</b></td>
+                <td>{{ u.sede }}</td>
+                <td><b>{{ u.total }}</b></td>
+                <td>
+                  <div class="participacion">
+                    <div class="participacion-pista"><span [style.width.%]="porcentaje(u.total)"></span></div>
+                    <small>{{ porcentaje(u.total) }}%</small>
+                  </div>
+                </td>
+                <td>{{ u.horas }}</td>
+                <td *ngFor="let e of estadosVisuales">{{ u[e.clave] }}</td>
+              </tr>
+              <tr *ngIf="!data.por_ubicacion.length">
+                <td colspan="11" class="vacio">No hay eventos en el rango seleccionado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Detalle global</h2>
+            <p>{{ detalleFiltrado.length }} de {{ data.detalle.length }} eventos · mismas columnas del Excel</p>
+          </div>
+          <div class="detalle-acciones">
+            <span class="buscador">
+              <i class="pi pi-search"></i>
+              <input type="text" pInputText [(ngModel)]="busqueda" placeholder="Buscar consecutivo, empleado, sucursal...">
+            </span>
+            <button class="btn-action btn-action-secondary" type="button" (click)="exportarExcel()" [disabled]="exportando || !data.detalle.length">
+              <i class="pi pi-download"></i>
+              Exportar
+            </button>
+          </div>
+        </div>
+        <p-table [value]="detalleFiltrado" [paginator]="true" [rows]="15" [rowsPerPageOptions]="[15, 30, 50, 100]"
+          [scrollable]="true" scrollHeight="520px" styleClass="p-datatable-sm tabla-detalle">
+          <ng-template pTemplate="header">
+            <tr>
+              <th *ngFor="let c of columnasExcel" style="min-width: 9rem; white-space: nowrap">{{ c.header }}</th>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="body" let-fila>
+            <tr>
+              <td *ngFor="let c of columnasExcel" style="white-space: nowrap">
+                <span *ngIf="c.key === 'estado'" [class]="claseEstado(fila.estado_codigo)">{{ fila.estado }}</span>
+                <span *ngIf="c.key !== 'estado'">{{ fila[c.key] }}</span>
+              </td>
+            </tr>
+          </ng-template>
+          <ng-template pTemplate="emptymessage">
+            <tr>
+              <td [attr.colspan]="columnasExcel.length" class="vacio">No hay eventos que coincidan con la búsqueda.</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      </div>
+    </ng-container>
+
+    <div class="panel cargando" *ngIf="cargando && !data">
+      <i class="pi pi-spin pi-spinner"></i> Cargando reporte...
+    </div>
+  </div>
+</div>

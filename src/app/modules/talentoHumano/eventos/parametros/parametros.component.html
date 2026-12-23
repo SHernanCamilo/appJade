@@ -2,42 +2,162 @@
   <p-toast></p-toast>
   <p-confirmDialog></p-confirmDialog>
 
-  <!-- Header -->
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" routerLink="/talento-humano">
-        <i class="pi pi-arrow-left"></i>
-        Volver
-      </button>
+  <div class="topbar">
+    <div class="migas">
+      <a routerLink="/talentoHumano"><i class="pi pi-arrow-left"></i> Talento Humano</a>
+      <span class="sep">/</span>
+      <span>Eventos</span>
+      <span class="sep">/</span>
+      <strong>Parámetros</strong>
     </div>
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="pi pi-calendar me-2"></i>
-          Parametros de Eventos
-        </h1>
-        <p class="page-subtitle-modern">Configuración y gestión </p>
-      </div>
+  </div>
+
+  <div class="dashboard-content">
+    <div class="titulo-bloque">
+      <h1>Parámetros de Eventos</h1>
+      <p>Configuración de reglas, novedades y flujos de los eventos.</p>
     </div>
 
-    <!-- Tabs -->
     <div class="tabs-nav">
+      <button class="tab-btn" [class.active]="activeTab === 'reglas'" (click)="setTab('reglas')">
+        <i class="pi pi-sliders-h me-2"></i>Parámetros
+      </button>
       <button class="tab-btn" [class.active]="activeTab === 'novedad'" (click)="setTab('novedad')">
         <i class="bi bi-book-half me-2"></i>Novedad
       </button>
       <button class="tab-btn" [class.active]="activeTab === 'flujos'" (click)="setTab('flujos')">
         <i class="pi pi-sitemap me-2"></i>Flujos
       </button>
-      <!-- <button class="tab-btn" [class.active]="activeTab === 'gestionar'" (click)="setTab('gestionar')">
-        <i class="pi pi-list me-2"></i>Gestionar
-      </button>
-      <button class="tab-btn" [class.active]="activeTab === 'configuracion'" (click)="setTab('configuracion')">
-        <i class="pi pi-cog me-2"></i>Configuración
-      </button> -->
     </div>
-  </div>
 
-  <div class="dashboard-content">
+    <ng-container *ngIf="activeTab === 'reglas'">
+      <div class="section-card">
+        <div class="section-card-header">
+          <h2 class="section-card-title">Reglas de los eventos</h2>
+          <button class="btn-action btn-action-primary" type="button" (click)="guardarReglas()" [disabled]="guardandoReglas">
+            <i class="pi" [ngClass]="guardandoReglas ? 'pi-spin pi-spinner' : 'pi-save'"></i>
+            Guardar
+          </button>
+        </div>
+        <div class="reglas-grid">
+          <section class="regla">
+            <div class="regla-head">
+              <h3>1. Duración mínima</h3>
+              <button type="button" class="regla-info" pTooltip="Tiempo mínimo que debe durar el evento entre el inicio y el fin. Un valor de 0 permite cualquier duración." tooltipPosition="left" tooltipEvent="both" aria-label="Información de duración mínima">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Evita registrar eventos más cortos que el tiempo configurado.</p>
+            <label>Minutos mínimos entre inicio y fin</label>
+            <p-inputNumber [(ngModel)]="reglas.duracion_minima_minutos" [min]="0" [max]="1440" suffix=" min"></p-inputNumber>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>2. Duración máxima</h3>
+              <button type="button" class="regla-info" pTooltip="Tope de horas de un solo evento. Si el campo queda vacío, el evento puede durar cualquier tiempo." tooltipPosition="left" tooltipEvent="both" aria-label="Información de duración máxima">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Limita cuántas horas puede cubrir un evento. Vacío deja el evento sin tope.</p>
+            <label>Horas máximas del evento. Vacío: sin tope</label>
+            <p-inputNumber [(ngModel)]="reglas.duracion_maxima_horas" [min]="0" [maxFractionDigits]="2" suffix=" h"></p-inputNumber>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>3. Suma de horas del empleado</h3>
+              <button type="button" class="regla-info" pTooltip="Suma las horas de los eventos del mismo empleado en el mismo día. Si el campo queda vacío, no hay tope diario." tooltipPosition="left" tooltipEvent="both" aria-label="Información de suma de horas">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Impide que un empleado acumule en el día más horas de las permitidas.</p>
+            <label>Máximo de horas en el mismo día. Vacío: sin tope</label>
+            <p-inputNumber [(ngModel)]="reglas.suma_horas_maxima" [min]="0" [maxFractionDigits]="2" suffix=" h"></p-inputNumber>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>4. Cruce de fechas</h3>
+              <button type="button" class="regla-info" pTooltip="Si está activo, no se puede crear ni editar un evento cuando sus fechas se cruzan con otro del mismo empleado en los estados seleccionados." tooltipPosition="left" tooltipEvent="both" aria-label="Información de cruce de fechas">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Bloquea horarios del mismo empleado que se superponen con eventos en esos estados.</p>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.cruce_activo"></p-inputSwitch> Validar cruce del mismo empleado</label>
+            <label>Estados que bloquean el cruce</label>
+            <p-multiSelect [options]="estadosRegla" [(ngModel)]="reglas.cruce_estados" optionLabel="label" optionValue="value"
+              placeholder="Estados" display="chip" appendTo="body"></p-multiSelect>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>5. Fechas permitidas</h3>
+              <button type="button" class="regla-info" pTooltip="Define si el evento puede iniciar o terminar antes o después de hoy, y cuántos días hacia atrás o adelante se aceptan. Vacío en los días significa sin límite." tooltipPosition="left" tooltipEvent="both" aria-label="Información de fechas permitidas">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Controla si se aceptan fechas pasadas o futuras y hasta cuántos días de distancia.</p>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.permitir_fechas_pasadas"></p-inputSwitch> Permitir fechas pasadas</label>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.permitir_fechas_futuras"></p-inputSwitch> Permitir fechas futuras</label>
+            <label>Días máximos hacia atrás. Vacío: sin límite</label>
+            <p-inputNumber [(ngModel)]="reglas.dias_atras" [min]="0"></p-inputNumber>
+            <label>Días máximos hacia adelante. Vacío: sin límite</label>
+            <p-inputNumber [(ngModel)]="reglas.dias_adelante" [min]="0"></p-inputNumber>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>6. Redondeo de horas</h3>
+              <button type="button" class="regla-info" pTooltip="Si la fracción de hora es igual o mayor a este valor, el total se redondea a la hora siguiente. Con 0.55, 1 hora y 33 minutos se muestra como 2 horas." tooltipPosition="left" tooltipEvent="both" aria-label="Información de redondeo de horas">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Indica desde qué fracción de hora el total sube a la hora siguiente.</p>
+            <label>Fracción de hora desde la que se redondea a la hora siguiente</label>
+            <p-inputNumber [(ngModel)]="reglas.redondeo_desde" [min]="0.01" [max]="0.99" [minFractionDigits]="2" [maxFractionDigits]="2"></p-inputNumber>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>7. Editar, corregir y anular</h3>
+              <button type="button" class="regla-info" pTooltip="Solo se puede editar o anular una solicitud si está en los estados seleccionados. La corrección de un rechazo devuelto se habilita con el interruptor." tooltipPosition="left" tooltipEvent="both" aria-label="Información de editar, corregir y anular">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Define en qué estados el creador puede editar, corregir un rechazo o anular.</p>
+            <label>Estados en los que se puede editar</label>
+            <p-multiSelect [options]="estadosRegla" [(ngModel)]="reglas.estados_editar" optionLabel="label" optionValue="value"
+              display="chip" appendTo="body"></p-multiSelect>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.permitir_corregir_rechazo"></p-inputSwitch> Permitir corregir un rechazo devuelto</label>
+            <label>Estados en los que se puede anular</label>
+            <p-multiSelect [options]="estadosRegla" [(ngModel)]="reglas.estados_anular" optionLabel="label" optionValue="value"
+              display="chip" appendTo="body"></p-multiSelect>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>8. Corrección de un rechazo</h3>
+              <button type="button" class="regla-info" pTooltip="Si el rechazo del paso vuelve al creador, este puede corregir la solicitud. Los campos bloqueados se conservan y no se pueden cambiar al corregir." tooltipPosition="left" tooltipEvent="both" aria-label="Información de corrección de un rechazo">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Indica qué rechazos vuelven al creador y qué datos quedan bloqueados al corregir.</p>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.rechazo_devuelve_aprobar"></p-inputSwitch> El rechazo en Aprobar vuelve al creador</label>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.rechazo_devuelve_autorizar"></p-inputSwitch> El rechazo en Autorizar vuelve al creador</label>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.rechazo_devuelve_digitalizar"></p-inputSwitch> El rechazo en Digitalizar vuelve al creador</label>
+            <label>Campos bloqueados al corregir</label>
+            <p-multiSelect [options]="camposCorreccion" [(ngModel)]="reglas.campos_bloqueados_correccion" optionLabel="label" optionValue="value"
+              display="chip" appendTo="body"></p-multiSelect>
+          </section>
+          <section class="regla">
+            <div class="regla-head">
+              <h3>9. Comentario obligatorio</h3>
+              <button type="button" class="regla-info" pTooltip="Si el interruptor está activo, no se puede crear, editar, aprobar, autorizar o rechazar sin escribir un comentario." tooltipPosition="left" tooltipEvent="both" aria-label="Información de comentario obligatorio">
+                <i class="pi pi-info-circle"></i>
+              </button>
+            </div>
+            <p class="regla-desc">Exige un comentario en las acciones que se activen.</p>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.comentario_obligatorio_crear"></p-inputSwitch> Al crear o editar</label>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.comentario_obligatorio_aprobar"></p-inputSwitch> Al aprobar o autorizar</label>
+            <label class="check"><p-inputSwitch [(ngModel)]="reglas.comentario_obligatorio_rechazar"></p-inputSwitch> Al rechazar</label>
+          </section>
+        </div>
+      </div>
+    </ng-container>
 
     <!-- ===== Tab: novedad ===== -->
     <ng-container *ngIf="activeTab === 'novedad'">

@@ -9,7 +9,8 @@ import * as XLSX from 'xlsx';
 import {
   EventSolicitud,
   EventSolicitudService,
-  formatMotivoRechazoLabel
+  formatMotivoRechazoLabel,
+  REGLAS_EVENTO_DEFECTO
 } from '../services/event-solicitud.service';
 import { ContextoService, Empresa, Sucursal } from '../../../../core/services/contexto.service';
 import { ExcelColumn, ExcelExportService } from '../../../../core/services/excel-export.service';
@@ -72,7 +73,6 @@ export class DigitalizacionEventosComponent implements OnInit {
   showRechazoDialog = false;
   isImportando = false;
   isExportando = false;
-  comentarioMasivo = '';
   fechaDesde: Date | null = null;
   fechaHasta: Date | null = null;
 
@@ -105,7 +105,17 @@ export class DigitalizacionEventosComponent implements OnInit {
     private http: HttpClient
   ) {}
 
+  redondeoDesde = REGLAS_EVENTO_DEFECTO.redondeo_desde;
+  comentarioRechazoObligatorio = false;
+
   ngOnInit(): void {
+    this.solicitudService.getReglas().subscribe({
+      next: reglas => {
+        this.redondeoDesde = reglas.redondeo_desde || REGLAS_EVENTO_DEFECTO.redondeo_desde;
+        this.comentarioRechazoObligatorio = !!reglas.comentario_obligatorio_rechazar;
+      },
+      error: () => undefined
+    });
     this.columns = [
       { field: 'consecutivo', header: 'Consecutivo', sortable: true, filter: true, filterMatchMode: 'contains' },
       { field: 'empleado', header: 'Funcionario', sortable: true, filter: true, filterField: 'filtro_empleado', filterMatchMode: 'contains' },
@@ -487,6 +497,12 @@ export class DigitalizacionEventosComponent implements OnInit {
       const totalMin = Math.round(diffMs / 60000);
       const horas = Math.floor(totalMin / 60);
       const minutos = totalMin % 60;
+
+      // Desde 0.55 h se redondea a la hora siguiente: 4.55 h pasa a 5 h.
+      if (minutos / 60 >= this.redondeoDesde - 1e-9) {
+        return `${horas + 1} h`;
+      }
+
       return minutos === 0 ? `${horas} h` : `${horas} h ${minutos} min`;
     } catch {
       return '—';
@@ -607,6 +623,10 @@ export class DigitalizacionEventosComponent implements OnInit {
 
   private ejecutarRechazo(eventos: EventSolicitud[]): void {
     if (!eventos.length || !this.rechazoMotivoId) return;
+    if (this.comentarioRechazoObligatorio && !this.rechazoComentario.trim()) {
+      this.messageService.add({ severity: 'warn', summary: 'Comentario', detail: 'El comentario es obligatorio al rechazar.' });
+      return;
+    }
 
     const payload = {
       id_motivo_rechazo: this.rechazoMotivoId,
@@ -715,8 +735,7 @@ export class DigitalizacionEventosComponent implements OnInit {
     this.isProcesando = true;
 
     this.solicitudService.digitalizarMasivo({
-      ids,
-      comentario: this.comentarioMasivo.trim() || undefined
+      ids
     }).subscribe({
       next: (res) => {
         const fallidos = res.data?.fallidos || [];
@@ -734,7 +753,6 @@ export class DigitalizacionEventosComponent implements OnInit {
             detail: fallidos.map(f => `${f.consecutivo || f.id}: ${f.message}`).join('; ')
           });
         }
-        this.comentarioMasivo = '';
         this.seleccion = [];
         this.isProcesando = false;
         this.cerrarDetalle();
@@ -850,8 +868,7 @@ export class DigitalizacionEventosComponent implements OnInit {
         }
 
         this.solicitudService.digitalizarMasivo({
-          consecutivos,
-          comentario: this.comentarioMasivo.trim() || undefined
+          consecutivos
         }).subscribe({
           next: (res) => {
             const fallidos = res.data?.fallidos || [];
@@ -868,7 +885,6 @@ export class DigitalizacionEventosComponent implements OnInit {
                 life: 8000
               });
             }
-            this.comentarioMasivo = '';
             this.showExcelDialog = false;
             this.isImportando = false;
             input.value = '';
@@ -913,7 +929,9 @@ export class DigitalizacionEventosComponent implements OnInit {
     const rol = String(movimiento?.paso?.rol_aprobador || '').toLowerCase();
 
     if (valor === 'rechazado') return 'Rechazó';
-    if (valor === 'observacion') return 'Observación';
+    if (valor === 'observacion') {
+      return /corregid/i.test(String(movimiento?.comentario || '')) ? 'Corrección' : 'Observación';
+    }
     if (valor === 'devuelto') return 'Devolvió';
 
     if (valor === 'aprobado') {

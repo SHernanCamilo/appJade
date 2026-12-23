@@ -10,6 +10,8 @@ import {
   ConfiguracionFlujoUnidad,
   WfGrupoUf
 } from './services/event-novedad.service';
+import { EventSolicitudService, ReglasEvento, REGLAS_EVENTO_DEFECTO } from '../services/event-solicitud.service';
+import { InputNumberModule } from 'primeng/inputnumber';
 
 // PrimeNG
 import { TableModule } from 'primeng/table';
@@ -36,7 +38,7 @@ import { MessageService, ConfirmationService } from 'primeng/api';
     TableModule, ButtonModule, InputTextModule, DialogModule,
     ToastModule, ConfirmDialogModule, TagModule, TooltipModule,
     ToggleButtonModule, SkeletonModule, InputSwitchModule, DropdownModule,
-    CheckboxModule, MultiSelectModule
+    CheckboxModule, MultiSelectModule, InputNumberModule
   ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './parametros.component.html',
@@ -44,7 +46,23 @@ import { MessageService, ConfirmationService } from 'primeng/api';
 })
 export class ParametrosEventosComponent implements OnInit {
 
-  activeTab: 'novedad' | 'flujos' | 'gestionar' | 'configuracion' = 'novedad';
+  activeTab: 'reglas' | 'novedad' | 'flujos' | 'gestionar' | 'configuracion' = 'reglas';
+
+  reglas: ReglasEvento = { ...REGLAS_EVENTO_DEFECTO };
+  guardandoReglas = false;
+  estadosRegla = [
+    { label: 'Registrado', value: 1 },
+    { label: 'Aprobado', value: 2 },
+    { label: 'Autorizado', value: 3 },
+    { label: 'Rechazado', value: 4 },
+    { label: 'Digitalizado', value: 5 },
+    { label: 'Anulado', value: 6 }
+  ];
+  camposCorreccion = [
+    { label: 'Empleado', value: 'empleado' },
+    { label: 'Unidad funcional', value: 'unidad_funcional' },
+    { label: 'Empleado a cubrir', value: 'empleado_cubre' }
+  ];
 
   novedades: EventNovedad[] = [];
   novedadesFiltradas: EventNovedad[] = [];
@@ -108,17 +126,22 @@ export class ParametrosEventosComponent implements OnInit {
   constructor(
     private svc: EventNovedadService,
     private messageService: MessageService,
-    private confirmationService: ConfirmationService
+    private confirmationService: ConfirmationService,
+    private solicitudService: EventSolicitudService
   ) {}
 
   ngOnInit(): void {
+    this.cargarReglas();
     this.loadNovedades();
     this.loadVinculaciones();
     this.cargarCatalogosFlujos();
   }
 
-  setTab(tab: 'novedad' | 'flujos' | 'gestionar' | 'configuracion'): void {
+  setTab(tab: 'reglas' | 'novedad' | 'flujos' | 'gestionar' | 'configuracion'): void {
     this.activeTab = tab;
+    if (tab === 'reglas') {
+      this.cargarReglas();
+    }
     if (tab === 'flujos') {
       if (this.empresaOptions.length === 0) {
         this.cargarCatalogosFlujos();
@@ -127,6 +150,32 @@ export class ParametrosEventosComponent implements OnInit {
         this.cargarUsuariosFlujoEmpresa();
       }
     }
+  }
+
+  cargarReglas(): void {
+    this.solicitudService.getReglas().subscribe({
+      next: reglas => this.reglas = { ...REGLAS_EVENTO_DEFECTO, ...reglas },
+      error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudieron cargar las reglas de eventos' })
+    });
+  }
+
+  guardarReglas(): void {
+    if (!this.reglas.cruce_estados?.length || !this.reglas.estados_editar?.length || !this.reglas.estados_anular?.length) {
+      this.messageService.add({ severity: 'warn', summary: 'Reglas', detail: 'Seleccione al menos un estado en cruce, edición y anulación.' });
+      return;
+    }
+    this.guardandoReglas = true;
+    this.solicitudService.guardarReglas(this.reglas).subscribe({
+      next: reglas => {
+        this.reglas = reglas;
+        this.guardandoReglas = false;
+        this.messageService.add({ severity: 'success', summary: 'Reglas', detail: 'Reglas de eventos guardadas' });
+      },
+      error: err => {
+        this.guardandoReglas = false;
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: err.error?.message || 'No se pudieron guardar las reglas' });
+      }
+    });
   }
 
   emptyForm() {
