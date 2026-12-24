@@ -1,0 +1,81 @@
+<p-toast position="top-right" />
+<div class="admin">
+  <header class="barra">
+    <a class="marca" routerLink="/administrador" aria-label="Inicio del Administrador">
+      <img src="assets/media/logos/jade-one-horizontal-dark.png" alt="Jade One" />
+      <span class="marca-sep" aria-hidden="true"></span>
+      <span class="marca-t">Administrador</span>
+    </a>
+
+    <div class="barra-der">
+      @if (esSuperadmin()) {
+        <label class="vista" [class.activa]="vistaComo() !== null">
+          <i class="bi bi-eye" aria-hidden="true"></i>
+          <span class="vista-t d-none d-lg-inline">Ver como</span>
+          <select class="vista-sel" aria-label="Ver el Administrador como otro rol" #sel (focus)="cargarRolesVista()" (mousedown)="cargarRolesVista()" (change)="elegirVista(sel.value)">
+            <option value="" [selected]="vistaComo() === null">Mi acceso</option>
+            @for (r of rolesVista(); track r.id) {
+              <option [value]="r.id" [selected]="vistaComo()?.id === r.id">{{ r.nombre }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      @if (empresa(); as e) {
+        <span class="empresa d-none d-md-inline-flex" [attr.title]="'Empresa activa: ' + e.nombre">
+          <span class="sigla" aria-hidden="true" [style.background]="colorEmpresa()?.fondo" [style.color]="colorEmpresa()?.texto">{{ siglaEmpresa() }}</span>
+          <span class="empresa-n">{{ e.nombre }}</span>
+        </span>
+      }
+
+      <span class="usuario" [attr.title]="nombreUsuario()">
+        <span class="avatar-u" aria-hidden="true">{{ iniciales() }}</span>
+        <span class="usuario-n d-none d-lg-inline">{{ nombreUsuario() }}</span>
+      </span>
+
+      <a class="btn-x ghost sm volver" routerLink="/dashboard"><i class="bi bi-arrow-left" aria-hidden="true"></i><span class="d-none d-sm-inline">Volver a Jade One</span></a>
+    </div>
+  </header>
+
+  @if (vistaComo(); as rol) {
+    <div class="preview" role="status">
+      <i class="bi bi-eye-fill" aria-hidden="true"></i>
+      <span>Vista previa como <strong>{{ rol.nombre }}</strong>. Así vería el Administrador quien tenga ese rol. Tus permisos reales no cambian.</span>
+      <button type="button" class="btn-x ghost sm" (click)="volverAMiVista()">Volver a mi vista</button>
+    </div>
+  }
+
+  <div class="cuerpo">
+    <nav class="lateral" aria-label="Secciones del Administrador">
+      @for (g of grupos(); track g.nombre) {
+        <div class="grupo">
+          <p class="grupo-n">{{ g.nombre }}</p>
+          <ul>
+            @for (s of g.secciones; track s.ruta) {
+              <li>
+                <a class="item" [routerLink]="s.ruta" routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: false }">
+                  <i class="bi" [class]="'bi ' + s.icono" aria-hidden="true"></i>
+                  <span>{{ s.etiqueta }}</span>
+                  @if (s.ruta === 'verificacion') {
+                    <span class="estado-mfa" [class.ok]="verificado()" [attr.title]="verificado() ? 'Verificado' : 'Pendiente'"></span>
+                  }
+                </a>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+      <p class="pie-lat"><i class="bi bi-lock-fill" aria-hidden="true"></i> Credenciales y secretos se guardan cifrados.</p>
+    </nav>
+
+    <main class="contenido">
+      @if (actual(); as a) {
+        <header class="titulo-pag">
+          <h1>{{ a.titulo }}</h1>
+          <p>{{ a.descripcion }}</p>
+        </header>
+      }
+      <router-outlet />
+    </main>
+  </div>
+</div>

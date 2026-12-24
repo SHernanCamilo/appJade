@@ -1,0 +1,52 @@
+/* Banda de indicadores: una sola superficie dividida, números alineados a la izquierda */
+.banda { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.indicador { display: flex; flex-direction: column; gap: .2rem; padding: 1.25rem 1.5rem; min-width: 0; }
+.indicador + .indicador { border-left: 1px solid var(--gray-200); }
+.ind-etiqueta { font-size: .8125rem; color: var(--gray-600); font-weight: 500; }
+.ind-valor { font-size: 2rem; line-height: 1.15; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ind-detalle { font-size: .75rem; color: var(--gray-500); }
+
+.columnas { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.25rem; margin-top: 1.25rem; align-items: start; }
+
+.bloque-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.bloque-cab .card-title { margin: 0; }
+.total { font-size: .8125rem; font-variant-numeric: tabular-nums; }
+
+/* Barra apilada: cada tramo es proporcional al número de empresas en ese estado */
+.barra { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--gray-100); gap: 2px; }
+.tramo { height: 100%; }
+.t-ok { background: #12805c; }
+.t-warn { background: #d08a12; }
+.t-bad { background: #c0362c; }
+.t-none { background: #c3cad6; }
+
+.leyenda { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem 1.5rem; }
+.leyenda li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: .6rem; padding: .35rem 0; font-size: .8125rem; }
+.punto { width: 10px; height: 10px; border-radius: 3px; }
+.ley-nombre { color: var(--gray-700); }
+.ley-valor { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; min-width: 2ch; }
+
+.pendientes { list-style: none; margin: .75rem 0 0; padding: 0; display: flex; flex-direction: column; }
+.pendientes li { display: flex; flex-direction: column; gap: .3rem; padding: .8rem 0; border-top: 1px solid var(--gray-100); }
+.pendientes li:first-child { border-top: 0; padding-top: 0; }
+.pend-texto { font-size: .8125rem; color: var(--gray-700); line-height: 1.45; }
+.enlace { font-size: .8125rem; font-weight: 600; color: var(--primary-dark); text-decoration: none; align-self: flex-start; }
+.enlace:hover { text-decoration: underline; text-underline-offset: 3px; }
+.enlace:focus-visible { outline: 2px solid var(--primary); border-radius: 4px; }
+.sin-pend { font-size: .8125rem; color: var(--gray-500); }
+
+.aviso { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.5rem; }
+.aviso p { margin: 0; color: var(--gray-700); }
+
+@media (max-width: 1100px) {
+  .banda { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .indicador:nth-child(3) { border-left: 0; }
+  .indicador:nth-child(n + 3) { border-top: 1px solid var(--gray-200); }
+  .columnas { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .banda { grid-template-columns: 1fr; }
+  .indicador + .indicador { border-left: 0; border-top: 1px solid var(--gray-200); }
+  .indicador { padding: 1rem 1.25rem; }
+  .leyenda { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,49 @@
+<p-dialog header="Nueva empresa" [visible]="visible()" (visibleChange)="visible.set($event)" [modal]="true" [style]="{ width: '640px', maxWidth: '95vw' }" [draggable]="false" appendTo="self" (onHide)="cerrar()">
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="form" novalidate>
+    <p class="card-sub">Registra la empresa en la plataforma. Después se le asigna su base de datos en la pestaña «Base de datos».</p>
+    <div class="grid-2">
+      <div class="field">
+        <label for="ne-nombre">Nombre *</label>
+        <input id="ne-nombre" class="input" formControlName="nombre" maxlength="50" autocomplete="off" />
+        @if (invalido('nombre')) { <span class="hint err">Escriba el nombre (máximo 50 caracteres).</span> }
+      </div>
+      <div class="field">
+        <label for="ne-prefijo">Prefijo *</label>
+        <input id="ne-prefijo" class="input" formControlName="prefijo" maxlength="5" autocomplete="off" />
+        @if (invalido('prefijo')) { <span class="hint err">Hasta 5 letras o números.</span> }
+      </div>
+      <div class="field">
+        <label for="ne-nit">NIT (solo números) *</label>
+        <input id="ne-nit" class="input" formControlName="nit" inputmode="numeric" autocomplete="off" />
+        @if (invalido('nit')) { <span class="hint err">Entre 5 y 15 dígitos.</span> }
+      </div>
+      <div class="field">
+        <label for="ne-tel">Teléfono *</label>
+        <input id="ne-tel" class="input" formControlName="telefono" inputmode="numeric" autocomplete="off" />
+        @if (invalido('telefono')) { <span class="hint err">Entre 5 y 15 dígitos.</span> }
+      </div>
+      <div class="field">
+        <label for="ne-rep">Representante legal *</label>
+        <input id="ne-rep" class="input" formControlName="rep_legal" maxlength="50" autocomplete="off" />
+        @if (invalido('rep_legal')) { <span class="hint err">Campo obligatorio.</span> }
+      </div>
+      <div class="field">
+        <label for="ne-cc">Cédula del representante *</label>
+        <input id="ne-cc" class="input" type="number" formControlName="cc_rep_legal" />
+        @if (invalido('cc_rep_legal')) { <span class="hint err">Escriba un número válido.</span> }
+      </div>
+    </div>
+    <div class="field">
+      <label for="ne-dir">Dirección *</label>
+      <input id="ne-dir" class="input" formControlName="direccion" maxlength="50" autocomplete="off" />
+      @if (invalido('direccion')) { <span class="hint err">Campo obligatorio.</span> }
+    </div>
+    @if (errorServidor(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+    <div class="foot">
+      <button type="button" class="btn-x ghost" (click)="cerrar()">Cancelar</button>
+      <button type="submit" class="btn-x primary" [disabled]="guardando()">
+        @if (guardando()) { <i class="bi bi-arrow-repeat spin"></i> Creando... } @else { <i class="bi bi-check2"></i> Crear empresa }
+      </button>
+    </div>
+  </form>
+</p-dialog>

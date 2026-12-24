@@ -499,3 +499,71 @@
 .navbar-content > * {
   transition: opacity 0.2s ease;
 }
+
+/* ========================================
+   EMPRESA ACTIVA
+   ======================================== */
+.empresa-sel { position: relative; margin-right: .75rem; }
+
+.empresa-btn {
+  display: inline-flex; align-items: center; gap: .55rem; height: 38px; max-width: 280px;
+  padding: 0 .75rem 0 .35rem;
+  border: 1px solid #dde3ec; border-radius: 10px; background: #fff;
+  color: #142033; font-size: .8125rem; font-weight: 600; cursor: pointer;
+  transition: border-color .15s, background-color .15s;
+}
+.empresa-btn:hover:not(:disabled):not(.estatica),
+.empresa-btn[aria-expanded="true"] { border-color: #1f4fd1; background: #f5f8fe; }
+.empresa-btn:focus-visible { outline: 3px solid rgb(31 79 209 / .3); outline-offset: 2px; }
+.empresa-btn:disabled { cursor: progress; }
+.empresa-btn.estatica { cursor: default; margin-right: .75rem; }
+.empresa-btn > .pi { font-size: .7rem; color: #5a6478; transition: transform .15s; }
+.empresa-btn[aria-expanded="true"] > .pi-chevron-down { transform: rotate(180deg); }
+
+/* Distintivo: mismo tamaño para siglas de 2 a 4 letras */
+.empresa-sigla {
+  flex-shrink: 0;
+  width: 30px; height: 28px; border-radius: 7px;
+  display: inline-grid; place-items: center;
+  background: #e3ecfb; color: #1d4ba8;
+  font-size: .625rem; font-weight: 700; letter-spacing: .01em;
+}
+.empresa-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.empresa-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 1050;
+  width: max-content; min-width: 100%; max-width: min(340px, calc(100vw - 1.5rem));
+  max-height: 60vh; overflow-y: auto;
+  padding: .35rem;
+  background: #fff; border: 1px solid #dde3ec; border-radius: 12px;
+  box-shadow: 0 12px 28px -10px rgb(20 32 51 / .25);
+}
+.empresa-panel-titulo {
+  margin: 0; padding: .5rem .65rem .4rem;
+  font-size: .75rem; font-weight: 600; color: #5a6478;
+}
+
+.empresa-op {
+  width: 100%;
+  display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; column-gap: .65rem;
+  padding: .5rem .65rem; border: 0; border-radius: 8px; background: transparent;
+  text-align: left; cursor: pointer; color: #142033;
+}
+.empresa-op:hover:not(:disabled) { background: #f1f5fd; }
+.empresa-op:focus-visible { outline: 2px solid #1f4fd1; outline-offset: -2px; }
+.empresa-op:disabled { cursor: default; }
+.empresa-op:disabled:not(.actual) .empresa-op-nombre,
+.empresa-op:disabled:not(.actual) .empresa-sigla { opacity: .5; }
+.empresa-op.actual { background: #f6f8fb; }
+.empresa-op-nombre { font-size: .8125rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empresa-op-tag {
+  padding: .1rem .5rem; border-radius: 999px;
+  background: #e3ecfb; color: #1d4ba8; font-size: .6875rem; font-weight: 600; white-space: nowrap;
+}
+.empresa-op-tag.gris { background: #eef0f3; color: #5a6478; }
+
+@media (max-width: 767.98px) {
+  .empresa-sel { margin-right: .5rem; }
+  .empresa-btn { padding-right: .5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .empresa-btn, .empresa-btn > .pi { transition: none; } }

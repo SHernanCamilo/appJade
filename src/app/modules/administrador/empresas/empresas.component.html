@@ -1,0 +1,50 @@
+<div class="split">
+  <aside class="card card-pad list-panel" aria-label="Empresas">
+    <div class="toolbar-row head">
+      <h2 class="card-title">Empresas</h2>
+      @if (puedeCrear()) {
+        <button type="button" class="btn-x primary sm" (click)="dialogoNueva.set(true)"><i class="bi bi-plus-lg"></i> Nueva</button>
+      }
+    </div>
+    <label class="search">
+      <span class="sr-only">Buscar empresa</span>
+      <i class="bi bi-search"></i>
+      <input #q class="input" type="search" placeholder="Buscar por nombre o prefijo" [value]="busqueda()" (input)="busqueda.set(q.value)" />
+    </label>
+
+    <div class="scroll">
+      @if (cargando()) {
+        @for (i of [1, 2, 3, 4, 5]; track i) { <p-skeleton height="58px" styleClass="mb-2" borderRadius="10px" /> }
+      } @else if (error()) {
+        <div class="empty"><i class="bi bi-exclamation-triangle"></i> No se pudo cargar. <button class="btn-x ghost sm" (click)="cargar()">Reintentar</button></div>
+      } @else {
+        <ul class="list">
+          @for (e of filtradas(); track e.id) {
+            <li>
+              <button type="button" class="list-item" [class.active]="seleccionId() === e.id" (click)="seleccionId.set(e.id)" [attr.aria-current]="seleccionId() === e.id">
+                <span class="avatar square">{{ iniciales(e.nombre) }}</span>
+                <span class="li-main">
+                  <span class="li-title">{{ e.nombre }}</span>
+                  <span class="li-sub">{{ e.usuarios }} {{ e.usuarios === 1 ? 'usuario' : 'usuarios' }}, {{ textoEstado(e.conexion?.estado).toLowerCase() }}</span>
+                </span>
+                <span class="status" [class]="'status ' + claseEstado(e.conexion?.estado)" [attr.title]="textoEstado(e.conexion?.estado)" role="img" [attr.aria-label]="textoEstado(e.conexion?.estado)"></span>
+              </button>
+            </li>
+          } @empty {
+            <li class="empty"><i class="bi bi-search"></i> Sin resultados</li>
+          }
+        </ul>
+      }
+    </div>
+  </aside>
+
+  <section aria-live="polite">
+    @if (seleccionId(); as id) {
+      <app-empresa-detalle [empresaId]="id" (cambio)="cargar()" />
+    } @else if (!cargando()) {
+      <div class="card empty"><i class="bi bi-buildings"></i> Seleccione una empresa para ver su configuración.</div>
+    }
+  </section>
+</div>
+
+<app-nueva-empresa-dialog [(visible)]="dialogoNueva" (creada)="alCrear($event)" />

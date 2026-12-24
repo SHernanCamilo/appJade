@@ -4,6 +4,7 @@ import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { AuthService } from '../auth.service';
 import { MicrosoftAuthService } from '../microsoft-auth.service';
 import { InactivityService } from '../../../core/services/inactivity.service';
+import { EmpresaSesionService } from '../../../core/services/empresa-sesion.service';
 import { CommonModule } from '@angular/common';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
@@ -44,6 +45,7 @@ export class LoginComponent implements OnInit {
     private auth: AuthService,
     private microsoftAuth: MicrosoftAuthService,
     private inactivityService: InactivityService,
+    private empresaSesion: EmpresaSesionService,
     private router: Router,
     private route: ActivatedRoute
   ) {
@@ -95,7 +97,7 @@ export class LoginComponent implements OnInit {
         if (tieneRolTablero) {
           this.router.navigateByUrl('/tableroUrgencias');
         } else {
-          this.router.navigateByUrl(this.returnUrl);
+          this.router.navigateByUrl(this.auth.destinoTrasLogin(this.returnUrl));
         }
       },
       error: (error) => {
@@ -149,6 +151,7 @@ export class LoginComponent implements OnInit {
         // Guardar token y datos de sesión (igual que el login normal)
         localStorage.setItem('token', response.access_token);
         localStorage.setItem('session_start', Date.now().toString());
+        this.empresaSesion.guardarDesdeRespuesta(response, true);
         
         if (response.user) {
           localStorage.setItem('user', JSON.stringify(response.user));
@@ -177,7 +180,7 @@ export class LoginComponent implements OnInit {
         this.inactivityService.startWatching();
         
         // Navegar al dashboard
-        this.router.navigateByUrl(this.returnUrl).then(
+        this.router.navigateByUrl(this.auth.destinoTrasLogin(this.returnUrl)).then(
           //(success) => console.log('✅ Navegación exitosa:', success),
           (error) => console.error('❌ Error en navegación:', error)
         );

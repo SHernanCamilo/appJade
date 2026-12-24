@@ -1,0 +1,106 @@
+<section class="verif" aria-labelledby="verif-titulo">
+  @switch (fase()) {
+    @case ('cargando') {
+      <div class="card card-pad centro" aria-busy="true"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Cargando…</div>
+    }
+
+    @case ('error') {
+      <div class="card card-pad">
+        <h2 id="verif-titulo" class="titulo">No se pudo cargar la verificación</h2>
+        <p class="texto">{{ error() ?? 'Revisa tu conexión e intenta de nuevo.' }}</p>
+        <button type="button" class="btn-x primary" (click)="cargar()">Reintentar</button>
+      </div>
+    }
+
+    @case ('configurar') {
+      <div class="card card-pad">
+        <h2 id="verif-titulo" class="titulo">{{ cambiando() ? 'Cambiar de teléfono' : 'Activa la verificación en dos pasos' }}</h2>
+        <p class="texto">El Administrador maneja bases de datos y accesos de todas las empresas. Además de tu contraseña, te pediremos un código de tu teléfono.</p>
+
+        <ol class="pasos">
+          <li>
+            <h3>Escanea el código con tu aplicación</h3>
+            <p class="texto">Usa Microsoft Authenticator, Google Authenticator o la que use tu equipo. Elige «Agregar cuenta» y luego «Escanear código QR».</p>
+            <div class="qr-fila">
+              @if (qr(); as img) { <img class="qr" [src]="img" width="216" height="216" alt="Código QR para agregar Jade One a tu aplicación de autenticación" /> }
+              <div class="manual">
+                <span class="etq">¿No puedes escanear? Escribe esta clave</span>
+                <code class="clave" aria-label="Clave para escribir a mano">{{ secretoAgrupado() }}</code>
+                <span class="etq">Cuenta: {{ inicio()?.cuenta }}</span>
+              </div>
+            </div>
+          </li>
+          <li>
+            <h3>Escribe el código que aparece</h3>
+            <form class="codigo-form" (submit)="$event.preventDefault(); confirmar(c1.value)">
+              <label for="mfa-c1" class="sr-only">Código de 6 números</label>
+              <input #c1 id="mfa-c1" class="input codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" [disabled]="enviando()" />
+              <button type="submit" class="btn-x primary" [disabled]="enviando()">
+                @if (enviando()) { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> } Activar
+              </button>
+            </form>
+          </li>
+        </ol>
+        @if (error(); as msg) { <p class="aviso" role="alert">{{ msg }}</p> }
+        @if (cambiando()) { <button type="button" class="enlace" (click)="cancelarCambio()">Cancelar el cambio y seguir con el teléfono actual</button> }
+      </div>
+    }
+
+    @case ('respaldo') {
+      <div class="card card-pad">
+        <h2 id="verif-titulo" class="titulo">Guarda tus códigos de respaldo</h2>
+        <p class="texto">Si pierdes el teléfono, entra con uno de estos códigos. Cada uno sirve una sola vez y no se volverán a mostrar.</p>
+        <ul class="codigos" aria-label="Códigos de respaldo">
+          @for (c of codigos(); track c) { <li><code>{{ c }}</code></li> }
+        </ul>
+        <div class="acciones">
+          <button type="button" class="btn-x ghost" (click)="copiarCodigos()"><i class="pi pi-copy" aria-hidden="true"></i> Copiar</button>
+          <button type="button" class="btn-x ghost" (click)="descargarCodigos()"><i class="pi pi-download" aria-hidden="true"></i> Descargar</button>
+        </div>
+        <label class="check"><input #g type="checkbox" [checked]="guardados()" (change)="marcarGuardados(g.checked)" /> Guardé los códigos en un lugar seguro</label>
+        @if (error(); as msg) { <p class="aviso" role="alert">{{ msg }}</p> }
+        <div class="pie-acc">
+          <button type="button" class="btn-x primary" [disabled]="!guardados()" (click)="continuar()">Continuar al Administrador</button>
+        </div>
+      </div>
+    }
+
+    @case ('verificar') {
+      <div class="card card-pad estrecha">
+        <h2 id="verif-titulo" class="titulo">Confirma que eres tú</h2>
+        <p class="texto">
+          {{ conRespaldo() ? 'Escribe uno de tus códigos de respaldo.' : 'Abre tu aplicación de autenticación y escribe el código de 6 números de Jade One.' }}
+        </p>
+        <form class="codigo-form" (submit)="$event.preventDefault(); verificar(c2.value)">
+          <label for="mfa-c2" class="sr-only">{{ conRespaldo() ? 'Código de respaldo' : 'Código de 6 números' }}</label>
+          <input #c2 id="mfa-c2" class="input codigo" [class.ancho]="conRespaldo()"
+                 [attr.inputmode]="conRespaldo() ? 'text' : 'numeric'" autocomplete="one-time-code"
+                 [attr.maxlength]="conRespaldo() ? 9 : 7" [placeholder]="conRespaldo() ? 'ABCD-2345' : '000000'" [disabled]="enviando()" />
+          <button type="submit" class="btn-x primary" [disabled]="enviando()">
+            @if (enviando()) { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> } Verificar
+          </button>
+        </form>
+        @if (error(); as msg) { <p class="aviso" role="alert">{{ msg }}</p> }
+        <button type="button" class="enlace" (click)="alternarRespaldo()">
+          {{ conRespaldo() ? 'Usar la aplicación de autenticación' : 'No tengo el teléfono: usar un código de respaldo' }}
+        </button>
+        <p class="nota">¿Perdiste el teléfono y los códigos? Un super administrador puede restablecer tu verificación desde Accesos.</p>
+      </div>
+    }
+
+    @case ('listo') {
+      <div class="card card-pad estrecha">
+        <h2 id="verif-titulo" class="titulo">Verificación en dos pasos activa</h2>
+        <p class="texto">Tu identidad está confirmada hasta las <strong>{{ venceTexto() }}</strong>. Después te volveremos a pedir el código.</p>
+        <dl class="datos">
+          <div><dt>Códigos de respaldo disponibles</dt><dd>{{ estado()?.codigos_respaldo }}</dd></div>
+        </dl>
+        @if (error(); as msg) { <p class="aviso" role="alert">{{ msg }}</p> }
+        <div class="acciones">
+          <button type="button" class="btn-x primary" (click)="continuar()">Ir al Administrador</button>
+          <button type="button" class="btn-x ghost" [disabled]="enviando()" (click)="empezarConfiguracion(true)">Cambiar de teléfono</button>
+        </div>
+      </div>
+    }
+  }
+</section>

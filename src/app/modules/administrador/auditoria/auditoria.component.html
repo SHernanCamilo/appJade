@@ -1,0 +1,63 @@
+<section class="card card-pad">
+  <h2 class="card-title">Auditoría</h2>
+  <p class="card-sub">Quién cambió qué en la plataforma. Los secretos nunca se registran.</p>
+
+  <form class="filters" (submit)="$event.preventDefault(); cargar(1)">
+    <div class="field"><label for="au-a">Acción</label>
+      <select id="au-a" class="input" #sa (change)="accion.set(sa.value)" [value]="accion()">
+        <option value="">Todas</option>
+        @for (a of acciones; track a.valor) { <option [value]="a.valor">{{ a.texto }}</option> }
+      </select></div>
+    <div class="field"><label for="au-e">Empresa</label>
+      <select id="au-e" class="input" #se (change)="empresaId.set(se.value === '' ? null : +se.value)">
+        <option value="">Todas</option>
+        @for (e of empresas(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+      </select></div>
+    <div class="field"><label for="au-d">Desde</label>
+      <input id="au-d" class="input" type="date" #sd (change)="desde.set(sd.value)" [value]="desde()" /></div>
+    <div class="field"><label for="au-h">Hasta</label>
+      <input id="au-h" class="input" type="date" #sh (change)="hasta.set(sh.value)" [value]="hasta()" /></div>
+    <div class="acts">
+      <button type="submit" class="btn-x primary"><i class="bi bi-funnel"></i> Filtrar</button>
+      <button type="button" class="btn-x ghost" (click)="limpiar()">Limpiar</button>
+    </div>
+  </form>
+
+  @if (cargando()) {
+    @for (i of [1, 2, 3, 4, 5, 6]; track i) { <p-skeleton height="44px" styleClass="mb-2" borderRadius="8px" /> }
+  } @else if (error()) {
+    <div class="empty"><i class="bi bi-exclamation-triangle"></i> No se pudo cargar. <button class="btn-x ghost sm" (click)="cargar(1)">Reintentar</button></div>
+  } @else if (registros().length === 0) {
+    <div class="empty"><i class="bi bi-journal-x"></i> No hay registros con esos filtros.</div>
+  } @else {
+    <div class="wrap">
+      <table class="tabla">
+        <thead><tr><th scope="col">Fecha</th><th scope="col">Usuario</th><th scope="col">Acción</th><th scope="col">Empresa</th><th scope="col" class="w-act"><span class="sr-only">Detalle</span></th></tr></thead>
+        <tbody>
+          @for (r of registros(); track r.id) {
+            <tr>
+              <td class="nowrap">{{ r.fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ r.usuario }}</td>
+              <td><span class="chip info">{{ etiqueta(r.accion) }}</span></td>
+              <td>{{ r.empresa_id ? (nombresEmpresa().get(r.empresa_id) ?? 'Empresa #' + r.empresa_id) : '—' }}</td>
+              <td class="w-act"><button type="button" class="btn-x ghost sm" (click)="alternar(r.id)" [attr.aria-expanded]="abierto() === r.id" aria-label="Ver detalle"><i class="bi" [class.bi-chevron-down]="abierto() !== r.id" [class.bi-chevron-up]="abierto() === r.id"></i></button></td>
+            </tr>
+            @if (abierto() === r.id) {
+              <tr class="det"><td colspan="5">
+                <span class="mono">{{ detalleTexto(r) || 'Sin detalle adicional.' }}</span>
+                @if (r.ip) { <span class="muted ip">Desde la IP {{ r.ip }}</span> }
+              </td></tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (meta(); as m) {
+      <nav class="pager" aria-label="Paginación">
+        <button type="button" class="btn-x ghost sm" [disabled]="m.pagina <= 1" (click)="cargar(m.pagina - 1)"><i class="bi bi-chevron-left"></i> Anterior</button>
+        <span>Página {{ m.pagina }} de {{ m.ultima_pagina }}, {{ m.total }} registros</span>
+        <button type="button" class="btn-x ghost sm" [disabled]="m.pagina >= m.ultima_pagina" (click)="cargar(m.pagina + 1)">Siguiente <i class="bi bi-chevron-right"></i></button>
+      </nav>
+    }
+  }
+</section>

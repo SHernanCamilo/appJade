@@ -1,0 +1,5 @@
+.head { margin-bottom: .75rem; }
+.head .card-title { margin: 0; }
+.list-panel { position: sticky; top: 1rem; }
+.scroll { margin-top: .75rem; max-height: calc(100vh - 330px); overflow-y: auto; padding-right: .15rem; }
+.list-item .chip { margin-left: auto; }

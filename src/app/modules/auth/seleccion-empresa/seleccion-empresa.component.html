@@ -1,0 +1,63 @@
+<main class="pantalla">
+  <section class="panel" aria-labelledby="titulo">
+    <img class="logo" src="assets/media/logos/jade-one-horizontal-dark.png" alt="Jade One" />
+
+    <header class="cabecera">
+      <h1 id="titulo">{{ nombre() ? 'Hola, ' + nombre() : 'Elige tu empresa' }}</h1>
+      <p>Elige la empresa en la que vas a trabajar. Lo que registres queda guardado en esa empresa y puedes cambiarla después desde la barra superior.</p>
+    </header>
+
+    @if (error(); as msg) {
+      <p class="error" role="alert">{{ msg }}</p>
+    }
+
+    @if (conBuscador()) {
+      <label class="buscador">
+        <span class="sr-only">Buscar empresa</span>
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input #q type="search" placeholder="Buscar empresa" autocomplete="off" [value]="busqueda()" (input)="buscar(q.value)" />
+      </label>
+    }
+
+    @if (cargando()) {
+      <div class="lista" aria-busy="true">
+        @for (i of [1, 2, 3]; track i) { <div class="fila esqueleto"></div> }
+      </div>
+    } @else {
+      <ul class="lista" role="list">
+        @for (e of visibles(); track e.id; let i = $index) {
+          <li>
+            <button #opcion type="button" class="fila"
+                    [class.ocupada]="enviando() === e.id"
+                    [disabled]="!e.disponible || (enviando() !== null && enviando() !== e.id)"
+                    [attr.aria-busy]="enviando() === e.id"
+                    [attr.aria-label]="'Entrar a ' + e.nombre + (e.disponible ? '' : ', no disponible por mantenimiento')"
+                    (click)="elegir(e)" (keydown)="mover($event, i)">
+              <span class="sigla" aria-hidden="true" [style.background]="color(e).fondo" [style.color]="color(e).texto">{{ sigla(e) }}</span>
+              <span class="nombre">{{ e.nombre }}</span>
+              <span class="estado">
+                @if (enviando() === e.id) {
+                  <span class="entrando"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i> Entrando</span>
+                } @else if (!e.disponible) {
+                  <span class="etiqueta gris">En mantenimiento</span>
+                } @else {
+                  @if (e.predeterminada) { <span class="etiqueta">Habitual</span> }
+                  <i class="pi pi-chevron-right flecha" aria-hidden="true"></i>
+                }
+              </span>
+            </button>
+          </li>
+        } @empty {
+          <li class="vacio">
+            {{ busqueda() ? 'Ninguna empresa coincide con la búsqueda.' : 'No tienes empresas asignadas. Pide acceso a un administrador.' }}
+          </li>
+        }
+      </ul>
+    }
+
+    <footer class="pie">
+      @if (correo()) { <span class="cuenta">Entraste como <strong>{{ correo() }}</strong></span> }
+      <button type="button" class="otra" (click)="salir()">Usar otra cuenta</button>
+    </footer>
+  </section>
+</main>

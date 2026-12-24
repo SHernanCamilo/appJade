@@ -1,0 +1,102 @@
+<p-confirmDialog />
+<div class="split">
+  <aside class="card card-pad list-panel" aria-label="Roles">
+    <div class="toolbar-row head">
+      <h2 class="card-title">Roles</h2>
+      @if (puedeEditar()) {
+        <button type="button" class="btn-x primary sm" (click)="nuevo()"><i class="bi bi-plus-lg"></i> Nuevo</button>
+      }
+    </div>
+    <p class="card-sub">Cada rol agrupa permisos del Administrador. Se asignan desde «Accesos».</p>
+
+    @if (cargando()) {
+      @for (i of [1, 2, 3, 4]; track i) { <p-skeleton height="58px" styleClass="mb-2" borderRadius="10px" /> }
+    } @else if (error()) {
+      <div class="empty"><i class="bi bi-exclamation-triangle"></i> No se pudo cargar. <button class="btn-x ghost sm" (click)="cargar()">Reintentar</button></div>
+    } @else {
+      <ul class="list">
+        @for (r of roles(); track r.id) {
+          <li>
+            <button type="button" class="list-item" [class.active]="borrador()?.id === r.id" [attr.aria-current]="borrador()?.id === r.id" (click)="elegir(r)">
+              <span class="avatar square"><i class="bi" [class.bi-shield-lock-fill]="r.sistema" [class.bi-shield-check]="!r.sistema"></i></span>
+              <span class="li-main">
+                <span class="li-title">{{ r.nombre }}</span>
+                <span class="li-sub">{{ r.permisos.length }} permisos, {{ r.usuarios }} {{ r.usuarios === 1 ? 'usuario' : 'usuarios' }}</span>
+              </span>
+              @if (r.sistema) { <span class="chip">Sistema</span> }
+            </button>
+          </li>
+        }
+        @if (borrador()?.id === null) {
+          <li><div class="list-item active"><span class="avatar square"><i class="bi bi-plus-lg"></i></span><span class="li-main"><span class="li-title">Rol nuevo</span><span class="li-sub">Sin guardar</span></span></div></li>
+        }
+      </ul>
+    }
+  </aside>
+
+  <section aria-live="polite">
+    @if (borrador(); as b) {
+      <article class="card">
+        <header class="top">
+          <div class="grow">
+            <h2 class="name">{{ b.id === null ? 'Rol nuevo' : b.nombre }}</h2>
+            <p class="meta">{{ b.sistema ? 'Rol de sistema: solo lectura. Duplíquelo para personalizarlo.' : 'Marque los permisos que tendrá este rol.' }}</p>
+          </div>
+          @if (b.sistema) { <span class="chip info"><i class="bi bi-lock-fill"></i> Sistema</span> }
+        </header>
+
+        <div class="body">
+          <div class="grid-2">
+            <div class="field">
+              <label for="rl-nombre">Nombre</label>
+              <input id="rl-nombre" class="input" [value]="b.nombre" [disabled]="soloLectura()" maxlength="80" (input)="editarCampo('nombre', nombre.value)" #nombre />
+            </div>
+            <div class="field">
+              <label for="rl-desc">Descripción</label>
+              <input id="rl-desc" class="input" [value]="b.descripcion" [disabled]="soloLectura()" maxlength="255" (input)="editarCampo('descripcion', desc.value)" #desc />
+            </div>
+          </div>
+
+          <div class="matriz">
+            @for (g of grupos(); track g.grupo) {
+              <section class="grupo">
+                <header class="grupo-h">
+                  <h3>{{ g.grupo }}</h3>
+                  @if (!soloLectura()) { <button type="button" class="link" (click)="alternarGrupo(g)">Marcar o quitar todo</button> }
+                </header>
+                @for (p of g.permisos; track p.codigo) {
+                  <label class="perm" [class.off]="soloLectura() || sinAlcance(p.codigo)">
+                    <input type="checkbox" [checked]="marcado(p.codigo)" [disabled]="soloLectura() || sinAlcance(p.codigo)" (change)="alternar(p.codigo)" />
+                    <span class="perm-t">
+                      <strong>{{ p.nombre }}</strong>
+                      <small>{{ p.descripcion }}</small>
+                    </span>
+                    <code class="mono">{{ p.codigo }}</code>
+                  </label>
+                }
+              </section>
+            }
+          </div>
+
+          @if (mensajeError(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+
+          <div class="foot split-foot">
+            <div class="row-actions">
+              @if (b.id !== null && !b.sistema && puedeEditar()) {
+                <button type="button" class="btn-x danger" (click)="pedirEliminar()"><i class="bi bi-trash3"></i> Eliminar</button>
+              }
+              @if (b.id !== null && puedeEditar()) {
+                <button type="button" class="btn-x ghost" (click)="duplicar()"><i class="bi bi-copy"></i> Duplicar</button>
+              }
+            </div>
+            @if (!soloLectura()) {
+              <button type="button" class="btn-x primary" [disabled]="guardando()" (click)="guardar()">
+                @if (guardando()) { <i class="bi bi-arrow-repeat spin"></i> Guardando... } @else { <i class="bi bi-floppy"></i> Guardar rol }
+              </button>
+            }
+          </div>
+        </div>
+      </article>
+    }
+  </section>
+</div>

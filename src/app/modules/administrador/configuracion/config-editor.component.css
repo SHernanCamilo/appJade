@@ -1,0 +1,12 @@
+.head { margin-bottom: 1rem; }
+.note { margin: 0; font-size: .8125rem; }
+.edit { padding: 1rem; margin-bottom: 1.25rem; border: 1px solid #bfdbfe; background: #f8fbff; border-radius: 12px; }
+.check { display: inline-flex; align-items: center; gap: .5rem; font-size: .8125rem; color: var(--gray-700); }
+.grupo { margin-bottom: 1.25rem; }
+.grupo-t { margin: 0 0 .5rem; font-size: .8125rem; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: .5rem; }
+.tabla { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--gray-200); border-radius: 12px; overflow: hidden; }
+.tabla th { background: var(--gray-50); font-size: .6875rem; color: var(--gray-500); text-align: left; padding: .6rem .9rem; }
+.tabla td { padding: .6rem .9rem; font-size: .8125rem; border-top: 1px solid var(--gray-100); vertical-align: middle; }
+.tabla tr:hover td { background: var(--gray-50); }
+.w-act { width: 64px; text-align: right; }
+.val { word-break: break-all; }

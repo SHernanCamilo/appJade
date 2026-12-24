@@ -35,6 +35,8 @@ export class CambioConsentimientoComponent implements OnInit {
   readonly motivoMinimo = MOTIVO_MINIMO;
 
   token = '';
+  /** Empresa del enlace (?e=), para buscar la solicitud en su base de datos. */
+  private empresa: string | null = null;
   readonly fase = signal<Fase>('cargando');
   readonly solicitud = signal<SolicitudConsentimiento | null>(null);
   readonly parte = signal<'origen' | 'destino' | null>(null);
@@ -51,6 +53,7 @@ export class CambioConsentimientoComponent implements OnInit {
 
   ngOnInit(): void {
     this.token = this.route.snapshot.paramMap.get('token') ?? '';
+    this.empresa = this.route.snapshot.queryParamMap.get('e');
     if (!this.token) {
       this.fase.set('invalida');
       return;
@@ -60,7 +63,7 @@ export class CambioConsentimientoComponent implements OnInit {
 
   cargar(): void {
     this.fase.set('cargando');
-    this.svc.ver(this.token).subscribe({
+    this.svc.ver(this.token, this.empresa).subscribe({
       next: r => {
         if (!r.success) {
           this.fase.set('invalida');
@@ -96,7 +99,7 @@ export class CambioConsentimientoComponent implements OnInit {
 
   private enviar(respuesta: 'aceptado' | 'rechazado', motivo?: string): void {
     this.fase.set('enviando');
-    this.svc.responder(this.token, { respuesta, motivo_rechazo: motivo }).subscribe({
+    this.svc.responder(this.token, { respuesta, motivo_rechazo: motivo }, this.empresa).subscribe({
       next: r => {
         this.respuestaFinal = r.respuesta;
         this.estadoFinal = r.estado;

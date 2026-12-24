@@ -1,0 +1,13 @@
+.list-panel { position: sticky; top: 1rem; }
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; align-items: center; }
+.filters select.input { flex: 1 1 100%; }
+.pill {
+  border: 1px solid var(--gray-300); background: #fff; color: var(--gray-600); border-radius: 999px;
+  padding: .3rem .75rem; font-size: .75rem; font-weight: 600; cursor: pointer; display: inline-flex; gap: .35rem; align-items: center; transition: all .15s;
+}
+.pill:hover { border-color: var(--gray-400); }
+.pill.on { background: var(--primary-soft); border-color: #93c5fd; color: var(--primary-dark); }
+.pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.scroll { max-height: calc(100vh - 460px); min-height: 240px; overflow-y: auto; padding-right: .15rem; }
+.sa { color: #7c3aed; }
+.pager { display: flex; align-items: center; justify-content: space-between; margin-top: .75rem; font-size: .75rem; color: var(--gray-500); }

@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 
@@ -50,11 +50,16 @@ export class CambioConsentimientoService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.URL_SERVICIOS}/turnos/cambios-solicitudes/responder`;
 
-  ver(token: string): Observable<VerRespuestaResponse> {
-    return this.http.get<VerRespuestaResponse>(`${this.base}/${token}`);
+  /** `empresa` viene en el enlace del correo (?e=) e indica en qué empresa buscar la solicitud. */
+  ver(token: string, empresa: string | null = null): Observable<VerRespuestaResponse> {
+    return this.http.get<VerRespuestaResponse>(`${this.base}/${token}`, { params: this.params(empresa) });
   }
 
-  responder(token: string, payload: ResponderPayload): Observable<ResponderResponse> {
-    return this.http.post<ResponderResponse>(`${this.base}/${token}`, payload);
+  responder(token: string, payload: ResponderPayload, empresa: string | null = null): Observable<ResponderResponse> {
+    return this.http.post<ResponderResponse>(`${this.base}/${token}`, payload, { params: this.params(empresa) });
+  }
+
+  private params(empresa: string | null): HttpParams {
+    return empresa && /^\d+$/.test(empresa) ? new HttpParams().set('e', empresa) : new HttpParams();
   }
 }

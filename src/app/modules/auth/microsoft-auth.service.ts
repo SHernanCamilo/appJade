@@ -3,8 +3,9 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, from } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
+import { DatosEmpresaSesion, EmpresaSesionService } from '../../core/services/empresa-sesion.service';
 
-interface MicrosoftAuthResponse {
+interface MicrosoftAuthResponse extends Partial<DatosEmpresaSesion> {
   message: string;
   access_token: string;
   token_type: string;
@@ -43,7 +44,8 @@ export class MicrosoftAuthService {
 
   constructor(
     private http: HttpClient,
-    private router: Router
+    private router: Router,
+    private empresaSesion: EmpresaSesionService
   ) {}
 
   /**
@@ -173,6 +175,7 @@ export class MicrosoftAuthService {
         localStorage.setItem('access_token', response.access_token);
         localStorage.setItem('token', response.access_token);
         localStorage.setItem('session_start', Date.now().toString());
+        this.empresaSesion.guardarDesdeRespuesta(response, true);
         
         if (response.user) {
           localStorage.setItem('user', JSON.stringify(response.user));

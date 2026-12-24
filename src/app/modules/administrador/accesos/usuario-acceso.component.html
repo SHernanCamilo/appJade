@@ -1,0 +1,108 @@
+<p-confirmDialog />
+@if (cargando()) {
+  <div class="card card-pad"><p-skeleton width="45%" height="28px" /><p-skeleton width="100%" height="180px" styleClass="mt-3" borderRadius="12px" /></div>
+} @else if (error() || !usuario()) {
+  <div class="card empty"><i class="bi bi-exclamation-triangle"></i> No se pudo cargar el usuario.
+    <button class="btn-x ghost sm" (click)="cargar(usuarioId())">Reintentar</button></div>
+} @else {
+  @if (usuario(); as u) {
+    <article class="card">
+      <header class="top">
+        <span class="avatar big">{{ iniciales(u.nombre) }}</span>
+        <div class="grow">
+          <h2 class="name">{{ u.nombre }}</h2>
+          <p class="meta">{{ u.email }}</p>@if (u.cargo) { <p class="meta">{{ u.cargo }}</p> }
+        </div>
+        <span class="chip" [class.ok]="u.estado" [class.bad]="!u.estado"><span class="dot"></span>{{ u.estado ? 'Cuenta activa' : 'Cuenta inactiva' }}</span>
+      </header>
+
+      <div class="body">
+        <section class="sa-box" [class.on]="u.es_superadmin">
+          <i class="bi bi-shield-lock"></i>
+          <div class="grow">
+            <strong>Super administrador de la plataforma</strong>
+            <p>Puede entrar a este panel y administrar todas las empresas.</p>
+          </div>
+          @if (esSuperadminActor()) {
+            <button type="button" class="btn-x sm" [class.danger]="u.es_superadmin" [class.ghost]="!u.es_superadmin" [disabled]="trabajando()" (click)="pedirSuperadmin()">
+              {{ u.es_superadmin ? 'Quitar' : 'Otorgar' }}
+            </button>
+          } @else {
+            <span class="chip" [class.info]="u.es_superadmin">{{ u.es_superadmin ? 'Sí' : 'No' }}</span>
+          }
+        </section>
+
+        @if (esSuperadminActor()) {
+          <section class="sa-box">
+            <i class="bi bi-phone"></i>
+            <div class="grow">
+              <strong>Verificación en dos pasos</strong>
+              <p>{{ u.mfa_configurado ? 'Configurada en su teléfono.' : 'Aún no la configura. Se le pedirá al entrar al Administrador.' }}</p>
+            </div>
+            @if (u.mfa_configurado) {
+              <button type="button" class="btn-x ghost sm" [disabled]="trabajando()" (click)="pedirRestablecerMfa()">Restablecer</button>
+            }
+          </section>
+        }
+
+        <h3 class="sub">Empresas a las que puede entrar <span class="chip">{{ u.empresas.length }}</span></h3>
+        <p class="hint-line">Un mismo usuario puede cambiar de empresa sin crear otra cuenta. La empresa predeterminada es la que abre al iniciar sesión.</p>
+
+        @if (u.empresas.length === 0) {
+          <div class="empty"><i class="bi bi-building-x"></i> Este usuario no tiene acceso a ninguna empresa.</div>
+        } @else {
+          <ul class="mem">
+            @for (a of u.empresas; track a.empresa_id) {
+              <li class="mem-row" [class.off]="!a.activo">
+                <span class="avatar square sm">{{ a.prefijo }}</span>
+                <div class="grow">
+                  <strong>{{ a.nombre }}</strong>
+                  <div class="tags">
+                    @if (a.predeterminada) { <span class="chip info"><i class="bi bi-star-fill"></i> Predeterminada</span> }
+                    @if (!a.activo) { <span class="chip warn">Suspendido</span> }
+                  </div>
+                </div>
+                @if (puedeEditarAcceso() && a.activo && !a.predeterminada) {
+                  <button type="button" class="btn-x ghost sm" [disabled]="trabajando()" (click)="hacerPredeterminada(a)"><i class="bi bi-star"></i> Predeterminar</button>
+                }
+                @if (puedeEditarAcceso()) {
+                  <button type="button" class="btn-x ghost sm" [disabled]="trabajando()" (click)="alternarActivo(a)">{{ a.activo ? 'Suspender' : 'Reactivar' }}</button>
+                  <button type="button" class="btn-x danger sm" [disabled]="trabajando()" (click)="pedirRevocar(a)" [attr.aria-label]="'Quitar acceso a ' + a.nombre"><i class="bi bi-trash3"></i></button>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        @if (puedeEditarAcceso()) {
+        <div class="add">
+          <label for="ua-add" class="sr-only">Empresa a agregar</label>
+          <select id="ua-add" class="input" [disabled]="disponibles().length === 0 || trabajando()" (change)="nuevaEmpresa.set(sel.value === '' ? null : +sel.value)" #sel>
+            <option value="">{{ disponibles().length === 0 ? 'Ya tiene acceso a todas las empresas' : 'Agregar acceso a una empresa...' }}</option>
+            @for (e of disponibles(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+          </select>
+          <button type="button" class="btn-x primary" [disabled]="nuevaEmpresa() === null || trabajando()" (click)="otorgar()"><i class="bi bi-plus-lg"></i> Dar acceso</button>
+        </div>
+        }
+
+        @if (puedeVerRoles()) {
+          <h3 class="sub">Permisos en el Administrador <span class="chip">{{ u.roles.length }}</span></h3>
+          <p class="hint-line">Los roles definen qué secciones del Administrador puede ver y modificar este usuario.</p>
+          <ul class="roles">
+            @for (r of rolesCatalogo(); track r.id) {
+              <li>
+                <label class="rol" [class.on]="tieneRol(r.id)" [class.off]="!puedeEditarRoles() || rolSinAlcance(r)">
+                  <input type="checkbox" [checked]="tieneRol(r.id)" [disabled]="!puedeEditarRoles() || rolSinAlcance(r) || trabajando()" (change)="alternarRol(r)" />
+                  <span class="rol-t"><strong>{{ r.nombre }}</strong><small>{{ r.descripcion }}</small></span>
+                  <span class="chip">{{ r.permisos.length }} permisos</span>
+                </label>
+              </li>
+            } @empty {
+              <li class="muted">No hay roles disponibles.</li>
+            }
+          </ul>
+        }
+      </div>
+    </article>
+  }
+}

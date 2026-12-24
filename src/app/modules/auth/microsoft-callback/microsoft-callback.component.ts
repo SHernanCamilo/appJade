@@ -103,7 +103,7 @@ export class MicrosoftCallbackComponent implements OnInit {
           // Si es redirect, navegar al dashboard
           const returnUrl = localStorage.getItem('microsoft_return_url') || '/dashboard';
           localStorage.removeItem('microsoft_return_url');
-          this.router.navigate([returnUrl]);
+          this.router.navigateByUrl(this.authService.destinoTrasLogin(returnUrl));
         }
       },
       error: (error) => {

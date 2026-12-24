@@ -1,0 +1,77 @@
+@if (error()) {
+  <section class="card aviso" role="alert">
+    <p>No se pudo cargar el resumen.</p>
+    <button type="button" class="btn-x ghost sm" (click)="cargar()">Reintentar</button>
+  </section>
+} @else {
+  <section class="card banda" aria-label="Indicadores de la plataforma">
+    @if (cargando()) {
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="indicador"><p-skeleton width="60%" height="14px" /><p-skeleton width="45%" height="32px" styleClass="mt-2" /></div>
+      }
+    } @else {
+      @for (k of indicadores(); track k.etiqueta) {
+        <div class="indicador">
+          <span class="ind-etiqueta">{{ k.etiqueta }}</span>
+          <span class="ind-valor">{{ k.valor | number: '1.0-0' }}</span>
+          <span class="ind-detalle">{{ k.detalle }}</span>
+        </div>
+      }
+    }
+  </section>
+
+  @if (datos(); as d) {
+    <div class="columnas">
+      <section class="card card-pad">
+        <header class="bloque-cab">
+          <h2 class="card-title">Bases de datos</h2>
+          <span class="muted total">{{ d.empresas }} empresas</span>
+        </header>
+
+        <div class="barra" role="img"
+             [attr.aria-label]="'Activas ' + d.conexiones.activa + ', en mantenimiento ' + d.conexiones.mantenimiento + ', inactivas ' + d.conexiones.inactiva + ', sin base asignada ' + d.empresas_sin_conexion">
+          @for (t of tramos(); track t.clave) {
+            @if (t.valor > 0) { <span class="tramo" [class]="'tramo t-' + t.clave" [style.width.%]="t.porcentaje"></span> }
+          }
+        </div>
+
+        <ul class="leyenda">
+          @for (t of tramos(); track t.clave) {
+            <li>
+              <span class="punto" [class]="'punto t-' + t.clave" aria-hidden="true"></span>
+              <span class="ley-nombre">{{ t.etiqueta }}</span>
+              <span class="ley-valor">{{ t.valor }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+
+      <section class="card card-pad">
+        <h2 class="card-title">Pendientes</h2>
+        <ul class="pendientes">
+          @if (d.empresas_sin_conexion > 0) {
+            <li>
+              <span class="pend-texto">{{ d.empresas_sin_conexion }} {{ d.empresas_sin_conexion === 1 ? 'empresa no tiene' : 'empresas no tienen' }} base de datos asignada.</span>
+              @if (puedeVerEmpresas()) { <a class="enlace" routerLink="../empresas">Revisar empresas</a> }
+            </li>
+          }
+          @if (d.conexiones.mantenimiento > 0) {
+            <li>
+              <span class="pend-texto">{{ d.conexiones.mantenimiento }} {{ d.conexiones.mantenimiento === 1 ? 'base está' : 'bases están' }} en mantenimiento: sus usuarios no pueden entrar.</span>
+              @if (puedeVerEmpresas()) { <a class="enlace" routerLink="../empresas">Ver estado</a> }
+            </li>
+          }
+          @if (d.superadmins < 2) {
+            <li>
+              <span class="pend-texto">Solo hay un super administrador. Conviene tener al menos dos.</span>
+              @if (puedeVerAccesos()) { <a class="enlace" routerLink="../accesos">Ir a accesos</a> }
+            </li>
+          }
+          @if (d.empresas_sin_conexion === 0 && d.conexiones.mantenimiento === 0 && d.superadmins >= 2) {
+            <li class="sin-pend">No hay tareas pendientes.</li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+}

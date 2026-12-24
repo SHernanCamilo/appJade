@@ -1,0 +1,63 @@
+<form [formGroup]="form" (ngSubmit)="guardar()" class="form" novalidate>
+  <div class="panel-note"><i class="bi bi-lock-fill"></i>
+    <span>Servidor, base de datos, usuario y contraseña se guardan cifrados en la base de control. La contraseña nunca se muestra{{ lectura() ? '.' : '; para conservar la actual, deje el campo vacío.' }}</span></div>
+
+  <div class="grid-3">
+    <div class="field">
+      <label for="cx-host">Servidor *</label>
+      <input id="cx-host" class="input" formControlName="host" autocomplete="off" />
+      @if (invalido('host')) { <span class="hint err">Solo letras, números, puntos y guiones.</span> }
+    </div>
+    <div class="field">
+      <label for="cx-puerto">Puerto *</label>
+      <input id="cx-puerto" class="input" type="number" formControlName="puerto" />
+      @if (invalido('puerto')) { <span class="hint err">Entre 1 y 65535.</span> }
+    </div>
+    <div class="field">
+      <label for="cx-estado">Estado</label>
+      <select id="cx-estado" class="input" formControlName="estado">
+        @for (e of estados; track e.valor) { <option [value]="e.valor">{{ e.texto }}</option> }
+      </select>
+    </div>
+  </div>
+  <div class="grid-3">
+    <div class="field">
+      <label for="cx-bd">Base de datos *</label>
+      <input id="cx-bd" class="input mono" formControlName="base_datos" autocomplete="off" />
+      @if (invalido('base_datos')) { <span class="hint err">Solo letras, números, guion y guion bajo.</span> }
+    </div>
+    <div class="field">
+      <label for="cx-usuario">Usuario *</label>
+      <input id="cx-usuario" class="input" formControlName="usuario" autocomplete="off" />
+      @if (invalido('usuario')) { <span class="hint err">Usuario no válido.</span> }
+    </div>
+    <div class="field">
+      <label for="cx-pass">Contraseña</label>
+      <input id="cx-pass" class="input" type="password" formControlName="password" autocomplete="new-password"
+             [placeholder]="detalle().conexion?.tiene_password ? '•••••••• (guardada)' : 'Sin contraseña guardada'" />
+    </div>
+  </div>
+
+  @if (errorServidor(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+
+  @if (prueba(); as p) {
+    <div class="chip banner" [class.ok]="p.ok" [class.bad]="!p.ok" role="status">
+      @if (p.ok) {
+        <i class="bi bi-check-circle"></i> Conexión correcta: {{ p.tablas }} tablas encontradas en {{ p.milisegundos }} ms.
+      } @else {
+        <i class="bi bi-x-circle"></i> No fue posible conectar (código {{ p.codigo }}). Revise servidor, usuario, contraseña y que la base exista.
+      }
+    </div>
+  }
+
+  <div class="row-actions">
+    @if (!lectura()) {
+    <button type="submit" class="btn-x primary" [disabled]="guardando()">
+      @if (guardando()) { <i class="bi bi-arrow-repeat spin"></i> Guardando... } @else { <i class="bi bi-floppy"></i> Guardar conexión }
+    </button>
+    }
+    <button type="button" class="btn-x ghost" [disabled]="probando() || !detalle().conexion" (click)="probar()">
+      @if (probando()) { <i class="bi bi-arrow-repeat spin"></i> Probando... } @else { <i class="bi bi-plug"></i> Probar conexión guardada }
+    </button>
+  </div>
+</form>

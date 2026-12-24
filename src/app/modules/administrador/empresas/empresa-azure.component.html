@@ -1,0 +1,57 @@
+<div class="stack">
+  @for (item of apps(); track item.info.clave) {
+    <section class="app" [class.open]="editando() === item.info.clave">
+      <div class="app-head">
+        <span class="app-icon"><i class="bi" [class]="item.info.icono"></i></span>
+        <div class="grow">
+          <h3 class="app-title">{{ item.info.titulo }}</h3>
+          <p class="app-desc">{{ item.info.descripcion }}</p>
+        </div>
+        @if (item.app; as a) {
+          <span class="chip" [class.ok]="a.activo && a.tiene_secreto" [class.warn]="a.activo && !a.tiene_secreto" [class.bad]="!a.activo">
+            <span class="dot"></span>{{ !a.activo ? 'Desactivada' : a.tiene_secreto ? 'Configurada' : 'Falta el secreto' }}
+          </span>
+        } @else {
+          <span class="chip"><span class="dot"></span>Sin configurar</span>
+        }
+        @if (editando() !== item.info.clave && !lectura()) {
+          <button type="button" class="btn-x ghost sm" (click)="editar(item.info.clave, item.app)"><i class="bi bi-pencil"></i> {{ item.app ? 'Editar' : 'Configurar' }}</button>
+        }
+      </div>
+
+      @if (item.app && editando() !== item.info.clave) {
+        <dl class="kv">
+          <div><dt>Tenant</dt><dd class="mono">{{ item.app.tenant_id ?? '—' }}</dd></div>
+          <div><dt>Client ID</dt><dd class="mono">{{ item.app.client_id ?? '—' }}</dd></div>
+          <div><dt>Secreto</dt><dd>{{ item.app.tiene_secreto ? '•••••••• (cifrado)' : 'No guardado' }}</dd></div>
+        </dl>
+      }
+
+      @if (editando() === item.info.clave) {
+        <form [formGroup]="form" (ngSubmit)="guardar()" class="form edit" novalidate>
+          <div class="grid-2">
+            <div class="field"><label [attr.for]="'tn-' + item.info.clave">Tenant ID</label>
+              <input [id]="'tn-' + item.info.clave" class="input mono" formControlName="tenant_id" autocomplete="off" /></div>
+            <div class="field"><label [attr.for]="'cl-' + item.info.clave">Client ID</label>
+              <input [id]="'cl-' + item.info.clave" class="input mono" formControlName="client_id" autocomplete="off" /></div>
+            <div class="field"><label [attr.for]="'se-' + item.info.clave">Secreto del cliente</label>
+              <input [id]="'se-' + item.info.clave" class="input" type="password" formControlName="client_secret" autocomplete="new-password"
+                     [placeholder]="item.app?.tiene_secreto ? '•••••••• (guardado)' : 'Pegue el secreto'" />
+              <span class="hint">Déjelo vacío para conservar el actual.</span></div>
+            <div class="field"><label [attr.for]="'ru-' + item.info.clave">URL de redirección</label>
+              <input [id]="'ru-' + item.info.clave" class="input" formControlName="redirect_uri" autocomplete="off" placeholder="https://..." />
+              @if (form.controls.redirect_uri.invalid) { <span class="hint err">Debe empezar por http:// o https://</span> }</div>
+          </div>
+          <label class="check"><input type="checkbox" formControlName="activo" /> Aplicación activa</label>
+          @if (errorServidor(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+          <div class="foot">
+            <button type="button" class="btn-x ghost" (click)="cancelar()">Cancelar</button>
+            <button type="submit" class="btn-x primary" [disabled]="guardando()">
+              @if (guardando()) { <i class="bi bi-arrow-repeat spin"></i> Guardando... } @else { <i class="bi bi-floppy"></i> Guardar }
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+</div>

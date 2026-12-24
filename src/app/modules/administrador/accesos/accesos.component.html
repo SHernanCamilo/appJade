@@ -1,0 +1,65 @@
+<div class="split">
+  <aside class="card card-pad list-panel" aria-label="Usuarios">
+    <h2 class="card-title">Usuarios</h2>
+    <p class="card-sub">{{ meta()?.total ?? 0 }} identidades en la plataforma.</p>
+
+    <label class="search">
+      <span class="sr-only">Buscar usuario</span>
+      <i class="bi bi-search"></i>
+      <input #buscador class="input" type="search" placeholder="Nombre, correo o documento" [value]="texto()" (input)="alEscribir(buscador.value)" />
+    </label>
+
+    <div class="filters">
+      <select class="input" aria-label="Filtrar por empresa" (change)="alElegirEmpresa(emp.value)" #emp>
+        <option value="">Todas las empresas</option>
+        @for (e of empresas(); track e.id) { <option [value]="e.id">{{ e.nombre }}</option> }
+      </select>
+      <button type="button" class="pill" [class.on]="soloMulti()" [attr.aria-pressed]="soloMulti()" (click)="alternarMulti()"><i class="bi bi-shuffle"></i> Multiempresa</button>
+      <button type="button" class="pill" [class.on]="soloSuper()" [attr.aria-pressed]="soloSuper()" (click)="alternarSuper()"><i class="bi bi-shield-lock"></i> Super admin</button>
+    </div>
+
+    <div class="scroll">
+      @if (cargando()) {
+        @for (i of [1, 2, 3, 4, 5, 6]; track i) { <p-skeleton height="54px" styleClass="mb-2" borderRadius="10px" /> }
+      } @else if (error()) {
+        <div class="empty"><i class="bi bi-exclamation-triangle"></i> No se pudo cargar. <button class="btn-x ghost sm" (click)="buscar()">Reintentar</button></div>
+      } @else {
+        <ul class="list">
+          @for (u of usuarios(); track u.id) {
+            <li>
+              <button type="button" class="list-item" [class.active]="seleccionId() === u.id" [attr.aria-current]="seleccionId() === u.id" (click)="seleccionId.set(u.id)">
+                <span class="avatar">{{ iniciales(u.nombre) }}</span>
+                <span class="li-main">
+                  <span class="li-title">{{ u.nombre }}</span>
+                  <span class="li-sub">{{ u.email }}</span>
+                </span>
+                @if (u.es_superadmin) { <i class="bi bi-shield-lock-fill sa" title="Super administrador"></i> }
+                @if (u.empresas.length > 1) { <span class="chip info">{{ u.empresas.length }}</span> }
+              </button>
+            </li>
+          } @empty {
+            <li class="empty"><i class="bi bi-person-x"></i> Ningún usuario coincide.</li>
+          }
+        </ul>
+      }
+    </div>
+
+    @if (meta(); as m) {
+      @if (m.ultima_pagina > 1) {
+        <nav class="pager" aria-label="Paginación">
+          <button type="button" class="btn-x ghost sm" [disabled]="m.pagina <= 1" (click)="pagAnterior()"><i class="bi bi-chevron-left"></i></button>
+          <span>Página {{ m.pagina }} de {{ m.ultima_pagina }}</span>
+          <button type="button" class="btn-x ghost sm" [disabled]="m.pagina >= m.ultima_pagina" (click)="pagSiguiente()"><i class="bi bi-chevron-right"></i></button>
+        </nav>
+      }
+    }
+  </aside>
+
+  <section aria-live="polite">
+    @if (seleccionId(); as id) {
+      <app-usuario-acceso [usuarioId]="id" [empresas]="empresas()" (actualizado)="alActualizar($event)" />
+    } @else if (!cargando()) {
+      <div class="card empty"><i class="bi bi-people"></i> Seleccione un usuario para administrar sus accesos.</div>
+    }
+  </section>
+</div>

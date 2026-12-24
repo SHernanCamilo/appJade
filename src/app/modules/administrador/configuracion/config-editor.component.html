@@ -1,0 +1,52 @@
+<div class="toolbar-row head">
+  <p class="muted note">{{ empresaId() === null ? 'Parámetros que aplican a todas las empresas.' : 'Parámetros propios de esta empresa. Si falta uno, se usa el global.' }}</p>
+  @if (!lectura()) {
+    <button type="button" class="btn-x primary sm" (click)="nuevo()"><i class="bi bi-plus-lg"></i> Nuevo parámetro</button>
+  }
+</div>
+
+@if (abierto()) {
+  <form [formGroup]="form" (ngSubmit)="guardar()" class="form edit" novalidate>
+    <div class="grid-3">
+      <div class="field"><label for="cf-g">Grupo *</label>
+        <input id="cf-g" class="input" formControlName="grupo" placeholder="smtp, fabric..." autocomplete="off" /></div>
+      <div class="field"><label for="cf-c">Clave *</label>
+        <input id="cf-c" class="input" formControlName="clave" (input)="sugerirCifrado()" placeholder="host, password..." autocomplete="off" /></div>
+      <div class="field"><label for="cf-v">Valor {{ editandoExistente()?.cifrado ? '(nuevo)' : '' }}</label>
+        <input id="cf-v" class="input" [type]="form.controls.cifrado.value ? 'password' : 'text'" formControlName="valor" autocomplete="new-password" /></div>
+    </div>
+    <label class="check"><input type="checkbox" formControlName="cifrado" /> Cifrar este valor (recomendado para contraseñas, tokens y llaves)</label>
+    @if (form.invalid && form.touched) { <span class="hint err">Grupo y clave: solo letras, números, punto, guion y guion bajo.</span> }
+    @if (errorServidor(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+    <div class="foot">
+      <button type="button" class="btn-x ghost" (click)="cerrar()">Cancelar</button>
+      <button type="submit" class="btn-x primary" [disabled]="guardando()">
+        @if (guardando()) { <i class="bi bi-arrow-repeat spin"></i> Guardando... } @else { <i class="bi bi-floppy"></i> Guardar }
+      </button>
+    </div>
+  </form>
+}
+
+@for (g of grupos(); track g.nombre) {
+  <section class="grupo">
+    <h3 class="grupo-t"><i class="bi bi-folder2"></i> {{ g.nombre }}</h3>
+    <table class="tabla">
+      <thead><tr><th scope="col">Clave</th><th scope="col">Valor</th><th scope="col" class="w-act"><span class="sr-only">Acciones</span></th></tr></thead>
+      <tbody>
+        @for (i of g.items; track i.clave) {
+          <tr>
+            <td class="mono">{{ i.clave }}</td>
+            <td>
+              @if (i.cifrado) { <span class="chip info"><i class="bi bi-lock-fill"></i> Cifrado</span> }
+              @else if (i.tiene_valor) { <span class="mono val">{{ i.valor }}</span> }
+              @else { <span class="muted">Vacío</span> }
+            </td>
+            <td class="w-act">@if (!lectura()) { <button type="button" class="btn-x ghost sm" (click)="editar(i)" [attr.aria-label]="'Editar ' + i.grupo + '.' + i.clave"><i class="bi bi-pencil"></i></button> }</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+} @empty {
+  @if (!abierto()) { <div class="empty"><i class="bi bi-sliders"></i> No hay parámetros registrados.</div> }
+}

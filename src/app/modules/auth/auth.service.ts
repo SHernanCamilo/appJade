@@ -6,8 +6,9 @@ import { throwError, BehaviorSubject, Observable } from 'rxjs';
 import { PermissionService } from '../../core/services/permission.service';
 import { TokenService } from '../../core/services/token.service';
 import { SidebarService, ModuloSidebar } from '../../complements/shared/sidebar/sidebar.service';
+import { EmpresaSesionService, DatosEmpresaSesion } from '../../core/services/empresa-sesion.service';
 
-interface LoginResponse {
+interface LoginResponse extends Partial<DatosEmpresaSesion> {
   access_token: string;
   token_type: string;
   expires_in: number;
@@ -26,7 +27,8 @@ export class AuthService {
     private router: Router,
     private permissionService: PermissionService,
     private tokenService: TokenService,
-    private sidebarService: SidebarService
+    private sidebarService: SidebarService,
+    private empresaSesion: EmpresaSesionService
   ) {
     // Cargar usuario si existe token y es válido
     if (this.token) {
@@ -45,6 +47,8 @@ export class AuthService {
       tap((resp: LoginResponse) => {
         localStorage.setItem('token', resp.access_token);
         localStorage.setItem('session_start', Date.now().toString());
+        // Empresas del usuario; si tiene varias, el login pasa por el selector de empresa
+        this.empresaSesion.guardarDesdeRespuesta(resp, true);
         
         if (resp.user) {
           localStorage.setItem('user', JSON.stringify(resp.user));
@@ -125,6 +129,11 @@ export class AuthService {
     });
   }
 
+  /** Ruta tras iniciar sesión: pasa por el selector cuando el usuario tiene varias empresas. */
+  destinoTrasLogin(returnUrl: string): string {
+    return this.empresaSesion.destinoTrasLogin(returnUrl);
+  }
+
   logout(): void {
     const token = this.token;
     
@@ -151,6 +160,9 @@ export class AuthService {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('sidebar_modules');
+    this.empresaSesion.limpiar();
+    // Verificación en dos pasos del Administrador
+    sessionStorage.removeItem('admin_mfa');
     // Actualizar el subject
     this.currentUserSubject.next(null);
     // Limpiar permisos
@@ -222,6 +234,7 @@ export class AuthService {
   me(): Observable<any> {
     return this.http.post(`${this.apiUrl}/me`, {}).pipe(
       tap((user: any) => {
+        this.empresaSesion.guardarDesdeRespuesta(user);
         localStorage.setItem('user', JSON.stringify(user));
         this.currentUserSubject.next(user);
         // Cargar permisos

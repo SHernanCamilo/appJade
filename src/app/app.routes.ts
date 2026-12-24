@@ -11,6 +11,18 @@ export const routes: Routes = [
     path: 'login', 
     component: LoginComponent 
   },
+  // Administrador de la plataforma: página propia, fuera del layout de la aplicación
+  {
+    path: 'administrador',
+    canActivate: [authGuard],
+    loadChildren: () => import('./modules/administrador/administrador.routes').then(m => m.ADMINISTRADOR_ROUTES)
+  },
+  // Paso posterior al login cuando el usuario tiene varias empresas
+  {
+    path: 'seleccionar-empresa',
+    loadComponent: () => import('./modules/auth/seleccion-empresa/seleccion-empresa.component').then(m => m.SeleccionEmpresaComponent),
+    canActivate: [authGuard]
+  },
   {
     path: 'auth/microsoft/callback',
     loadComponent: () => import('./modules/auth/microsoft-callback/microsoft-callback.component').then(m => m.MicrosoftCallbackComponent)

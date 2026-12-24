@@ -23,6 +23,43 @@
         styleClass="btn-notification">
       </p-button> -->
 
+      <!-- Empresa activa: se puede cambiar si el usuario tiene más de una -->
+      @if (empresaActual(); as emp) {
+        @if (puedeCambiarEmpresa()) {
+          <div class="empresa-sel" (keydown.escape)="cerrarMenuEmpresa(true)">
+            <button #botonEmpresa type="button" class="empresa-btn" (click)="alternarMenuEmpresa()" [disabled]="cambiandoEmpresa()"
+                    aria-haspopup="menu" [attr.aria-expanded]="menuEmpresaAbierto()" aria-controls="menu-empresa"
+                    [attr.aria-label]="'Empresa actual: ' + emp.nombre + '. Cambiar de empresa'">
+              <span class="empresa-sigla" aria-hidden="true" [style.background]="colorActual()?.fondo" [style.color]="colorActual()?.texto">{{ siglaActual() }}</span>
+              <span class="empresa-nombre d-none d-md-inline">{{ emp.nombre }}</span>
+              <i class="pi" [class.pi-spin]="cambiandoEmpresa()" [class.pi-spinner]="cambiandoEmpresa()" [class.pi-chevron-down]="!cambiandoEmpresa()" aria-hidden="true"></i>
+            </button>
+
+            @if (menuEmpresaAbierto()) {
+              <div id="menu-empresa" class="empresa-panel" role="menu" aria-label="Cambiar de empresa">
+                <p class="empresa-panel-titulo">Cambiar de empresa</p>
+                @for (op of opcionesEmpresa(); track op.id; let i = $index) {
+                  <button #opcionEmpresa type="button" role="menuitem" class="empresa-op"
+                          [class.actual]="op.actual" [disabled]="!op.disponible || op.actual"
+                          [attr.aria-current]="op.actual ? 'true' : null"
+                          (click)="cambiarEmpresa(op.id)" (keydown)="moverEnMenu($event, i)">
+                    <span class="empresa-sigla" aria-hidden="true" [style.background]="op.color.fondo" [style.color]="op.color.texto">{{ op.sigla }}</span>
+                    <span class="empresa-op-nombre">{{ op.nombre }}</span>
+                    @if (op.actual) { <span class="empresa-op-tag">Actual</span> }
+                    @else if (!op.disponible) { <span class="empresa-op-tag gris">En mantenimiento</span> }
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <span class="empresa-btn estatica d-none d-md-inline-flex" [attr.title]="'Empresa: ' + emp.nombre">
+            <span class="empresa-sigla" aria-hidden="true" [style.background]="colorActual()?.fondo" [style.color]="colorActual()?.texto">{{ siglaActual() }}</span>
+            <span class="empresa-nombre">{{ emp.nombre }}</span>
+          </span>
+        }
+      }
+
       <!-- User Menu -->
       <div class="user-section">
         <p-button 
