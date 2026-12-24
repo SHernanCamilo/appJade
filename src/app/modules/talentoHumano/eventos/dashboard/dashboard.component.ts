@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
 import { Subject, debounceTime, distinctUntilChanged, forkJoin, of, switchMap, takeUntil } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
-import { EventSolicitudService, EventSolicitud, CreateEventSolicitudRequest, UnidadFuncionalOption, FlujoPreview, EmpleadoOption, MotivoRechazoOption, formatEmpleadoLabel, formatUnidadFuncionalLabel, formatMotivoRechazoLabel } from '../services/event-solicitud.service';
+import { EventSolicitudService, EventSolicitud, CreateEventSolicitudRequest, UnidadFuncionalOption, FlujoPreview, EmpleadoOption, MotivoRechazoOption, formatEmpleadoLabel, formatUnidadFuncionalLabel, formatMotivoRechazoLabel, ReglasEvento, REGLAS_EVENTO_DEFECTO } from '../services/event-solicitud.service';
 import { ContextoService, Empresa } from '../../../../core/services/contexto.service';
 import { ExcelExportService, ExcelColumn } from '../../../../core/services/excel-export.service';
 import { environment } from '../../../../environments/environment';
@@ -112,6 +112,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
 
   showFormDialog = false;
   editMode = false;
+  editandoRechazo = false;
   currentId?: number;
   submitted = false;
   fechaInicialInvalida = false;
@@ -142,7 +143,18 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     private excelExportService: ExcelExportService
   ) {}
 
+  reglas: ReglasEvento = { ...REGLAS_EVENTO_DEFECTO };
+  showAprobarDialog = false;
+  aprobarTarget?: EventSolicitud;
+  aprobarTargets: EventSolicitud[] = [];
+  aprobarComentario = '';
+  aprobarCerrarDetalle = false;
+
   ngOnInit(): void {
+    this.solicitudService.getReglas().subscribe({
+      next: reglas => this.reglas = { ...REGLAS_EVENTO_DEFECTO, ...reglas },
+      error: () => undefined
+    });
     this.buildColumns();
     this.loadNovedades();
     this.loadEmpresasDisponibles();
@@ -309,8 +321,14 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.resetFormularioRechazo();
   }
 
+  puedeConfirmarRechazoPublico(): boolean {
+    return this.puedeConfirmarRechazo();
+  }
+
   private puedeConfirmarRechazo(): boolean {
-    return !!this.rechazoMotivoId;
+    if (!this.rechazoMotivoId) return false;
+    if (this.reglas.comentario_obligatorio_rechazar && !this.rechazoComentario.trim()) return false;
+    return true;
   }
 
   // ===== Bandeja de gestión (aprobaciones) =====
@@ -335,11 +353,13 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   detalleEvento?: EventSolicitud;
   detalleSoloLectura = false;
   historialDetalle: any[] = [];
+  creadorDetalle: { id: number; nombre: string; fecha?: string | null } | null = null;
   isLoadingHistorialDetalle = false;
   mostrarMotivoRechazoDetalle = false;
 
   showHistorialDialog = false;
   historial: any[] = [];
+  creadorHistorial: { id: number; nombre: string; fecha?: string | null } | null = null;
   isLoadingHistorial = false;
 
   // ===== Eventos gestionados (revisión + exportación) =====
@@ -374,11 +394,22 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   aprobarSeleccionados(paso: string): void {
     const seleccionados = [...(this.seleccionPorPaso[paso] || [])];
     if (seleccionados.length === 0 || this.isProcesandoMasivo) return;
+    if (this.reglas.comentario_obligatorio_aprobar) {
+      this.aprobarTarget = undefined;
+      this.aprobarTargets = seleccionados;
+      this.aprobarComentario = '';
+      this.aprobarCerrarDetalle = false;
+      this.showAprobarDialog = true;
+      return;
+    }
+    this.ejecutarAprobacion(seleccionados);
+  }
 
+  private ejecutarAprobacion(seleccionados: EventSolicitud[], comentario?: string): void {
     this.isProcesandoMasivo = true;
     forkJoin(
       seleccionados.map(evento =>
-        this.solicitudService.aprobarEvento(evento.id).pipe(
+        this.solicitudService.aprobarEvento(evento.id, comentario).pipe(
           map(() => ({ ok: true as const, evento })),
           catchError(err => of({
             ok: false as const,
@@ -410,7 +441,10 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
           });
         }
 
-        this.seleccionPorPaso[paso] = [];
+        const procesados = new Set(seleccionados.map(e => e.id));
+        for (const clave of Object.keys(this.seleccionPorPaso)) {
+          this.seleccionPorPaso[clave] = (this.seleccionPorPaso[clave] || []).filter(e => !procesados.has(e.id));
+        }
         this.isProcesandoMasivo = false;
         this.loadPendientes();
         this.loadNovedades();
@@ -584,8 +618,36 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   }
 
   aprobarEvento(evento: EventSolicitud, cerrarDetalle = false): void {
+    if (this.reglas.comentario_obligatorio_aprobar) {
+      this.aprobarTarget = evento;
+      this.aprobarTargets = [];
+      this.aprobarComentario = '';
+      this.aprobarCerrarDetalle = cerrarDetalle;
+      this.showAprobarDialog = true;
+      return;
+    }
+    this.enviarAprobacion(evento, cerrarDetalle);
+  }
+
+  confirmarAprobacion(): void {
+    const comentario = this.aprobarComentario.trim();
+    if (!comentario) {
+      this.messageService.add({ severity: 'warn', summary: 'Comentario', detail: 'El comentario es obligatorio al aprobar o autorizar.' });
+      return;
+    }
+    this.showAprobarDialog = false;
+    if (this.aprobarTargets.length) {
+      this.ejecutarAprobacion(this.aprobarTargets, comentario);
+      return;
+    }
+    if (this.aprobarTarget) {
+      this.enviarAprobacion(this.aprobarTarget, this.aprobarCerrarDetalle, comentario);
+    }
+  }
+
+  private enviarAprobacion(evento: EventSolicitud, cerrarDetalle: boolean, comentario?: string): void {
     this.isProcesando = true;
-    this.solicitudService.aprobarEvento(evento.id).subscribe({
+    this.solicitudService.aprobarEvento(evento.id, comentario).subscribe({
       next: () => {
         this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Evento aprobado' });
         this.isProcesando = false;
@@ -625,16 +687,17 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   }
 
   private cargarHistorialRechazo(evento: EventSolicitud): void {
-    if (!this.esEstadoRechazado(evento.estado)) return;
-
+    this.creadorDetalle = null;
     this.isLoadingHistorialDetalle = true;
     this.solicitudService.getHistorial(evento.id).subscribe({
       next: (res) => {
         this.historialDetalle = res.data?.aprobaciones || [];
+        this.creadorDetalle = res.data?.creador || null;
         this.isLoadingHistorialDetalle = false;
       },
       error: () => {
         this.historialDetalle = [];
+        this.creadorDetalle = null;
         this.isLoadingHistorialDetalle = false;
       }
     });
@@ -691,6 +754,30 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     return rechazo.paso?.nombre_paso || rechazo.paso?.nombre || null;
   }
 
+  accionTrazabilidad(movimiento: any): string {
+    const accion = String(movimiento?.accion || '').toLowerCase();
+    const paso = String(movimiento?.paso?.nombre_paso || movimiento?.paso?.nombre || '').toLowerCase();
+    const rol = String(movimiento?.paso?.rol_aprobador || '').toLowerCase();
+
+    if (accion === 'rechazado') return 'Rechazó';
+    if (accion === 'observacion') {
+      return /corregid/i.test(String(movimiento?.comentario || '')) ? 'Corrección' : 'Observación';
+    }
+    if (accion === 'devuelto') return 'Devolvió';
+    if (accion === 'aprobado') {
+      if (rol === 'autorizador' || paso.startsWith('autorizar')) return 'Autorizó';
+      if (rol === 'digitalizador' || paso.startsWith('digitalizar')) return 'Digitalizó';
+      return 'Aprobó';
+    }
+    return movimiento?.accion || '—';
+  }
+
+  nombreUsuarioTrazabilidad(movimiento: any): string {
+    return movimiento?.user?.name
+      || movimiento?.user?.nombre
+      || (movimiento?.id_user ? `Usuario ${movimiento.id_user}` : '—');
+  }
+
   private getEntradaRechazoHistorial(): any | null {
     const entradas = this.historialDetalle.filter(h =>
       String(h.accion || '').toLowerCase().includes('rechaz')
@@ -739,10 +826,13 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
       const totalMin = Math.round(diffMs / 60000);
       const horas = Math.floor(totalMin / 60);
       const minutos = totalMin % 60;
-      const decimal = (totalMin / 60).toFixed(2);
 
-      const legible = minutos === 0 ? `${horas} h` : `${horas} h ${minutos} min`;
-      return `${legible} (${decimal} h)`;
+      // Desde 0.55 h se redondea a la hora siguiente: 4.55 h pasa a 5 h.
+      if (minutos / 60 >= (this.reglas.redondeo_desde || 0.55) - 1e-9) {
+        return `${horas + 1} h`;
+      }
+
+      return minutos === 0 ? `${horas} h` : `${horas} h ${minutos} min`;
     } catch {
       return '—';
     }
@@ -868,12 +958,18 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.showHistorialDialog = true;
     this.isLoadingHistorial = true;
     this.historial = [];
+    this.creadorHistorial = null;
     this.solicitudService.getHistorial(evento.id).subscribe({
       next: (res) => {
         this.historial = res.data?.aprobaciones || [];
+        this.creadorHistorial = res.data?.creador || null;
         this.isLoadingHistorial = false;
       },
-      error: () => { this.historial = []; this.isLoadingHistorial = false; }
+      error: () => {
+        this.historial = [];
+        this.creadorHistorial = null;
+        this.isLoadingHistorial = false;
+      }
     });
   }
 
@@ -1228,6 +1324,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   abrirFormulario(): void {
     this.edicionRequestId++;
     this.editMode = false;
+    this.editandoRechazo = false;
     this.currentId = undefined;
     this.submitted = false;
     this.isLoadingEdicion = false;
@@ -1245,6 +1342,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   editarNovedad(novedad: EventSolicitud): void {
     const requestId = ++this.edicionRequestId;
     this.editMode = true;
+    this.editandoRechazo = novedad.puede_corregir === true;
     this.currentId = novedad.id;
     this.submitted = false;
     this.sinNovedadesEmpresa = false;
@@ -1256,6 +1354,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.solicitudService.getSolicitudById(novedad.id).subscribe({
       next: (detalle) => {
         if (requestId !== this.edicionRequestId) return;
+        this.editandoRechazo = detalle.puede_corregir === true || this.editandoRechazo;
         this.hidratarFormularioEdicion(detalle);
         this.isLoadingEdicion = false;
       },
@@ -1277,6 +1376,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.edicionRequestId++;
     this.showFormDialog = false;
     this.editMode = false;
+    this.editandoRechazo = false;
     this.currentId = undefined;
     this.submitted = false;
     this.isLoadingEdicion = false;
@@ -1394,6 +1494,12 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     this.mostrarEmpleadoCubre = !!(opt && (opt.cubre === true || opt.cubre == 1 || opt.cubre === '1'));
   }
 
+  /** El calendario de Fin abre en la fecha y hora elegidas en Inicio. */
+  get fechaBaseFin(): Date {
+    const inicio = this.formData.fecha_inicial;
+    return inicio instanceof Date && !isNaN(inicio.getTime()) ? inicio : new Date();
+  }
+
   validarFechas(): void {
     const ini = this.formData.fecha_inicial;
     const fin = this.formData.fecha_final;
@@ -1405,8 +1511,37 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     }
 
     const duracionMs = fin.getTime() - ini.getTime();
-    this.fechaInicialInvalida = duracionMs < 30 * 60 * 1000;
+    const minutos = duracionMs / 60000;
+    const horas = duracionMs / 3600000;
+    this.fechaInicialInvalida = minutos < this.reglas.duracion_minima_minutos
+      || (this.reglas.duracion_maxima_horas != null && horas > this.reglas.duracion_maxima_horas)
+      || !this.fechaDentroDeReglas(ini)
+      || !this.fechaDentroDeReglas(fin);
     this.validarSolapamiento();
+  }
+
+  mensajeDuracion(): string {
+    if (this.reglas.duracion_maxima_horas != null) {
+      return `La duración debe estar entre ${this.reglas.duracion_minima_minutos} minutos y ${this.reglas.duracion_maxima_horas} horas, y las fechas deben estar permitidas.`;
+    }
+    return `La fecha de fin debe ser al menos ${this.reglas.duracion_minima_minutos} minutos posterior a la de inicio, y las fechas deben estar permitidas.`;
+  }
+
+  private fechaDentroDeReglas(fecha: Date): boolean {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const dia = new Date(fecha);
+    dia.setHours(0, 0, 0, 0);
+    const diff = Math.round((dia.getTime() - hoy.getTime()) / 86400000);
+    if (!this.reglas.permitir_fechas_pasadas && diff < 0) return false;
+    if (!this.reglas.permitir_fechas_futuras && diff > 0) return false;
+    if (this.reglas.dias_atras != null && diff < -this.reglas.dias_atras) return false;
+    if (this.reglas.dias_adelante != null && diff > this.reglas.dias_adelante) return false;
+    return true;
+  }
+
+  campoCorreccionBloqueado(campo: string): boolean {
+    return this.editandoRechazo && this.reglas.campos_bloqueados_correccion.includes(campo);
   }
 
   onCambioEmpleado(): void {
@@ -1476,6 +1611,7 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
   }
 
   get submitLabel(): string {
+    if (this.editMode && this.editandoRechazo) return 'Corregir y reenviar';
     if (this.editMode) return 'Actualizar Solicitud';
     const total = this.formData.empleado_ids.length;
     return total > 1 ? `Realizar ${total} solicitudes` : 'Realizar Solicitud';
@@ -1536,8 +1672,13 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
       this.messageService.add({
         severity: 'warn',
         summary: 'Fechas inválidas',
-        detail: 'La fecha de fin debe ser al menos 30 minutos posterior a la de inicio.'
+        detail: this.mensajeDuracion()
       });
+      return;
+    }
+
+    if (this.reglas.comentario_obligatorio_crear && !this.formData.descripcion?.trim()) {
+      this.messageService.add({ severity: 'warn', summary: 'Comentario', detail: 'La descripción o comentario es obligatorio.' });
       return;
     }
 
@@ -1601,7 +1742,14 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
 
       this.solicitudService.updateSolicitud(this.currentId, payload).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Solicitud actualizada' });
+          const corregida = this.editandoRechazo;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Éxito',
+            detail: corregida
+              ? 'Solicitud corregida y enviada nuevamente al flujo'
+              : 'Solicitud actualizada'
+          });
           this.cerrarFormulario();
           this.isSubmitting = false;
           this.loadNovedades();
@@ -1672,8 +1820,22 @@ export class DashboardEventosComponent implements OnInit, OnDestroy {
     return this.getEstadoCodigo(novedad.estado) === 1;
   }
 
+  puedeAnularSolicitud(novedad: EventSolicitud): boolean {
+    return this.reglas.estados_anular.includes(this.getEstadoCodigo(novedad.estado));
+  }
+
+  puedeEditarSolicitud(novedad: EventSolicitud): boolean {
+    return this.reglas.estados_editar.includes(this.getEstadoCodigo(novedad.estado))
+      || (this.reglas.permitir_corregir_rechazo && novedad.puede_corregir === true);
+  }
+
+  tooltipEditarSolicitud(novedad: EventSolicitud): string {
+    if (novedad.puede_corregir) return 'Corregir y reenviar al flujo';
+    return this.puedeGestionarSolicitud(novedad) ? 'Editar' : 'Solo disponible en estado Registrado o Rechazado devuelto';
+  }
+
   anularNovedad(novedad: EventSolicitud): void {
-    if (!this.puedeGestionarSolicitud(novedad)) {
+    if (!this.puedeAnularSolicitud(novedad)) {
       return;
     }
 

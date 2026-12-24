@@ -46,6 +46,9 @@ import { switchMap } from 'rxjs/operators';
               <option value="cierre_automatico">Cierre Automático</option>
               <option value="mantenimiento_db">Mantenimiento DB</option>
               <option value="envio_reportes">Envío Reportes</option>
+              <option value="integracion_fracttal">Integración GLPI → Fracttal</option>
+              <option value="integracion_glpi">Integración GLPI → Fracttal y QSystem</option>
+              <option value="notificar_tablero_tic">Notificación Tablero TIC</option>
             </select>
           </div>
 

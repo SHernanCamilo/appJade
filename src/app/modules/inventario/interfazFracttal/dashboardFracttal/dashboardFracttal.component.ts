@@ -1,9 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 
-// PrimeNG Imports
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { MessageService } from 'primeng/api';
@@ -15,6 +14,7 @@ import { ChartModule } from 'primeng/chart';
 import { DropdownModule } from 'primeng/dropdown';
 import { CalendarModule } from 'primeng/calendar';
 import { InputTextModule } from 'primeng/inputtext';
+import { FracttalIntegracionService, SolicitudFracttal } from './fracttal-integracion.service';
 
 @Component({
   selector: 'app-dashboard-fracttal',
@@ -39,57 +39,91 @@ import { InputTextModule } from 'primeng/inputtext';
   styleUrl: './dashboardFracttal.component.css'
 })
 export class DashboardFracttalComponent implements OnInit {
-  
-  // Estados de carga
+
   isLoadingStats = false;
   isLoadingChart = false;
   isLoadingTable = false;
-  
-  // Estadísticas
+  ejecutando = false;
+
   stats = {
-    totalEquipos: 0,
-    sincronizados: 0,
-    pendientes: 0,
-    errores: 0
+    total: 0,
+    porEnviar: 0,
+    creadas: 0,
+    cerradas: 0
   };
-  
-  // Datos para gráficos
+
   chartData: any = {};
   chartOptions: any = {};
-  
-  // Datos de tabla
-  equipos: any[] = [];
-  totalRecords = 0;
-  
-  // Filtros
-  selectedEstado: string | null = null;
+
+  solicitudes: SolicitudFracttal[] = [];
+  modo: 'old' | 'fracttal' | 'qsystem' = 'old';
+
+  selectedEstado: number | null = null;
   selectedFecha: Date | null = null;
   searchTerm = '';
-  
-  // Opciones de filtros
+
   estadosOptions = [
     { label: 'Todos', value: null },
-    { label: 'Sincronizado', value: 'sincronizado' },
-    { label: 'Pendiente', value: 'pendiente' },
-    { label: 'Error', value: 'error' }
+    { label: 'Por enviar', value: 0 },
+    { label: 'Rechazada por Fracttal', value: 1 },
+    { label: 'Creada en Fracttal', value: 2 },
+    { label: 'OT en proceso', value: 3 },
+    { label: 'Cancelada o rechazada', value: 4 }
   ];
 
   constructor(
-    private messageService: MessageService
+    private messageService: MessageService,
+    private fracttal: FracttalIntegracionService,
+    private route: ActivatedRoute
   ) {
     this.initChartOptions();
   }
 
   ngOnInit(): void {
-    this.loadStats();
-    this.loadChartData();
-    this.loadEquipos();
+    this.route.data.subscribe((data) => {
+      const modo = data['integracion'];
+      this.modo = modo === 'fracttal' || modo === 'qsystem' ? modo : 'old';
+      this.cargar();
+    });
   }
 
-  /**
-   * Inicializar opciones del gráfico
-   */
+  get titulo(): string {
+    if (this.modo === 'fracttal') {
+      return 'Integración GLPI - Fracttal';
+    }
+    if (this.modo === 'qsystem') {
+      return 'Integración GLPI - QSystem';
+    }
+    return 'Integración GLPI - Fracttal OLD';
+  }
+
+  get subtitulo(): string {
+    if (this.modo === 'fracttal') {
+      return 'Plugin nuevo. El ticket de GLPI elige Fracttal.';
+    }
+    if (this.modo === 'qsystem') {
+      return 'Plugin nuevo. El ticket de GLPI elige QSystem.';
+    }
+    return 'Plugin anterior. Envía el ticket de GLPI a Fracttal.';
+  }
+
+  get etiquetaCreadas(): string {
+    return this.modo === 'qsystem' ? 'Creadas en QSystem' : 'Creadas en Fracttal';
+  }
+
+  get etiquetaSolicitud(): string {
+    return this.modo === 'qsystem' ? 'Solicitud QSystem' : 'Solicitud Fracttal';
+  }
+
+  get etiquetaEstadoExterno(): string {
+    return this.modo === 'qsystem' ? 'Estado QSystem' : 'Estado Fracttal';
+  }
+
   private initChartOptions(): void {
+    this.chartData = {
+      labels: ['Por enviar', 'Rechazada por Fracttal', 'Creada en Fracttal', 'OT en proceso', 'Cancelada o rechazada'],
+      datasets: [{ data: [0, 0, 0, 0, 0], backgroundColor: ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#7f1d1d'] }]
+    };
     this.chartOptions = {
       responsive: true,
       maintainAspectRatio: false,
@@ -105,159 +139,131 @@ export class DashboardFracttalComponent implements OnInit {
     };
   }
 
-  /**
-   * Cargar estadísticas
-   */
-  loadStats(): void {
+  cargar(): void {
     this.isLoadingStats = true;
-    
-    // Simulación de carga de datos
-    setTimeout(() => {
-      this.stats = {
-        totalEquipos: 150,
-        sincronizados: 120,
-        pendientes: 25,
-        errores: 5
-      };
-      this.isLoadingStats = false;
-    }, 1000);
-  }
-
-  /**
-   * Cargar datos del gráfico
-   */
-  loadChartData(): void {
     this.isLoadingChart = true;
-    
-    // Simulación de carga de datos
-    setTimeout(() => {
-      this.chartData = {
-        labels: ['Sincronizados', 'Pendientes', 'Errores'],
-        datasets: [
-          {
-            data: [120, 25, 5],
-            backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
-            hoverBackgroundColor: ['#059669', '#d97706', '#dc2626']
-          }
-        ]
-      };
-      this.isLoadingChart = false;
-    }, 1200);
-  }
-
-  /**
-   * Cargar equipos
-   */
-  loadEquipos(): void {
     this.isLoadingTable = true;
-    
-    // Simulación de carga de datos
-    setTimeout(() => {
-      this.equipos = [
-        {
-          id: 1,
-          nombre: 'PC-001',
-          tipo: 'Desktop',
-          estado: 'sincronizado',
-          fechaSincronizacion: new Date(),
-          glpiId: 'GLPI-001',
-          fracttalId: 'FRAC-001'
-        },
-        {
-          id: 2,
-          nombre: 'PC-002',
-          tipo: 'Laptop',
-          estado: 'pendiente',
-          fechaSincronizacion: null,
-          glpiId: 'GLPI-002',
-          fracttalId: null
-        },
-        {
-          id: 3,
-          nombre: 'PC-003',
-          tipo: 'Desktop',
-          estado: 'error',
-          fechaSincronizacion: new Date(),
-          glpiId: 'GLPI-003',
-          fracttalId: null
-        }
-      ];
-      this.totalRecords = this.equipos.length;
-      this.isLoadingTable = false;
-    }, 1500);
+
+    this.fracttal.dashboard({
+      estado: this.selectedEstado,
+      fecha: this.fechaParam(this.selectedFecha),
+      q: this.searchTerm.trim(),
+      integracion: this.modo
+    }).subscribe({
+      next: (respuesta) => {
+        const data = respuesta.data;
+        this.stats = {
+          total: data.resumen.total,
+          porEnviar: data.resumen.por_enviar,
+          creadas: data.resumen.creadas,
+          cerradas: data.resumen.cerradas
+        };
+        this.solicitudes = data.solicitudes;
+        this.chartData = {
+          labels: data.estados.map((estado) => estado.label),
+          datasets: [
+            {
+              data: data.estados.map((estado) => estado.total),
+              backgroundColor: ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#7f1d1d'],
+              hoverBackgroundColor: ['#d97706', '#dc2626', '#059669', '#2563eb', '#991b1b']
+            }
+          ]
+        };
+        this.isLoadingStats = false;
+        this.isLoadingChart = false;
+        this.isLoadingTable = false;
+      },
+      error: (error) => {
+        this.isLoadingStats = false;
+        this.isLoadingChart = false;
+        this.isLoadingTable = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Fracttal',
+          detail: error?.error?.message || 'No se pudo cargar el dashboard.',
+          life: 4000
+        });
+      }
+    });
   }
 
-  /**
-   * Sincronizar equipos
-   */
-  sincronizarEquipos(): void {
+  ejecutarIntegracion(): void {
+    if (this.ejecutando) {
+      return;
+    }
+
+    this.ejecutando = true;
+    const pluginNuevo = this.modo === 'fracttal' || this.modo === 'qsystem';
     this.messageService.add({
       severity: 'info',
-      summary: 'Sincronización',
-      detail: 'Iniciando sincronización de equipos...',
+      summary: 'Integración',
+      detail: pluginNuevo
+        ? 'Leyendo el plugin nuevo de GLPI...'
+        : 'Leyendo tickets de GLPI y enviándolos a Fracttal...',
       life: 3000
     });
-    
-    // Aquí iría la lógica de sincronización
-    setTimeout(() => {
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Éxito',
-        detail: 'Equipos sincronizados correctamente',
-        life: 3000
-      });
-      this.loadStats();
-      this.loadChartData();
-      this.loadEquipos();
-    }, 2000);
+
+    const peticion = pluginNuevo
+      ? this.fracttal.ejecutarPlugin(this.modo as 'fracttal' | 'qsystem')
+      : this.fracttal.ejecutar();
+
+    peticion.subscribe({
+      next: (respuesta) => {
+        this.ejecutando = false;
+        this.messageService.add({
+          severity: respuesta.success ? 'success' : 'warn',
+          summary: respuesta.success ? 'Listo' : 'Integración',
+          detail: respuesta.message,
+          life: 5000
+        });
+        this.cargar();
+      },
+      error: (error) => {
+        this.ejecutando = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Integración',
+          detail: error?.error?.message || 'No se pudo ejecutar la integración.',
+          life: 5000
+        });
+        this.cargar();
+      }
+    });
   }
 
-  /**
-   * Aplicar filtros
-   */
   aplicarFiltros(): void {
-    this.loadEquipos();
+    this.cargar();
   }
 
-  /**
-   * Limpiar filtros
-   */
   limpiarFiltros(): void {
     this.selectedEstado = null;
     this.selectedFecha = null;
     this.searchTerm = '';
-    this.loadEquipos();
+    this.cargar();
   }
 
-  /**
-   * Obtener clase de severidad según estado
-   */
-  getSeverity(estado: string): 'success' | 'warn' | 'danger' | 'info' {
+  getSeverity(estado: number | null): 'success' | 'warn' | 'danger' | 'info' {
     switch (estado) {
-      case 'sincronizado':
+      case 2:
         return 'success';
-      case 'pendiente':
+      case 0:
         return 'warn';
-      case 'error':
+      case 1:
+      case 4:
         return 'danger';
+      case 3:
+        return 'info';
       default:
         return 'info';
     }
   }
 
-  /**
-   * Obtener etiqueta de estado
-   */
-  getEstadoLabel(estado: string): string {
-    switch (estado) {
-      case 'sincronizado':
-        return 'Sincronizado';
-      case 'pendiente':
-        return 'Pendiente';
-      case 'error':
-        return 'Error';
-      default:
-        return estado;
+  private fechaParam(fecha: Date | null): string | null {
+    if (!fecha) {
+      return null;
     }
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${fecha.getFullYear()}-${mes}-${dia}`;
   }
 }

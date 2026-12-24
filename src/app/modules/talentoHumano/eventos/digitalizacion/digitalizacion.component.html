@@ -2,47 +2,42 @@
   <p-toast></p-toast>
   <p-confirmDialog></p-confirmDialog>
 
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" *ngIf="vista === 'selector'" routerLink="/talentoHumano">
-        <i class="pi pi-arrow-left"></i>
-        Volver
+  <div class="topbar">
+    <div class="migas">
+      <a routerLink="/talentoHumano"><i class="pi pi-arrow-left"></i> Talento Humano</a>
+      <span class="sep">/</span>
+      <span>Eventos</span>
+      <span class="sep">/</span>
+      <strong *ngIf="vista === 'selector'">Digitalización</strong>
+      <button *ngIf="vista === 'cola'" type="button" class="miga-btn" (click)="volverAlSelector()">Digitalización</button>
+      <button *ngIf="vista === 'digitalizados'" type="button" class="miga-btn" (click)="volverDesdeDigitalizados()">Digitalización</button>
+      <ng-container *ngIf="vista === 'cola'">
+        <span class="sep">/</span>
+        <strong>{{ etiquetaAmbito }}</strong>
+      </ng-container>
+      <ng-container *ngIf="vista === 'digitalizados'">
+        <span class="sep">/</span>
+        <strong>Digitalizados</strong>
+      </ng-container>
+    </div>
+    <div class="header-actions" *ngIf="vista === 'selector'">
+      <button class="btn-action btn-action-secondary" type="button" (click)="abrirRangoDigitalizados()">
+        <i class="pi pi-check-circle"></i>
+        Ver digitalizados
       </button>
-      <button class="btn-back-modern" *ngIf="vista === 'cola'" type="button" (click)="volverAlSelector()">
-        <i class="pi pi-arrow-left"></i>
-        Cambiar sucursal
-      </button>
-      <button class="btn-back-modern" *ngIf="vista === 'digitalizados'" type="button" (click)="volverDesdeDigitalizados()">
-        <i class="pi pi-arrow-left"></i>
-        Volver
+      <button class="btn-action btn-action-secondary" type="button" (click)="showExcelDialog = true">
+        <i class="pi pi-upload"></i>
+        Cargue masivo
       </button>
     </div>
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="pi pi-upload me-2"></i>
-          Digitalización
-        </h1>
-        <p class="page-subtitle-modern" *ngIf="vista === 'selector'">
-          Elige la empresa o sucursal para ver los eventos autorizados pendientes de cargue a nómina.
-        </p>
-        <p class="page-subtitle-modern" *ngIf="vista === 'cola'">
-          {{ etiquetaAmbito }}. Al digitalizar, nómina guarda el evento para realizar el pago.
-        </p>
-        <p class="page-subtitle-modern" *ngIf="vista === 'digitalizados'">
-          Eventos digitalizados{{ etiquetaAmbito ? ' · ' + etiquetaAmbito : '' }}{{ etiquetaRango ? ' · ' + etiquetaRango : '' }}.
-        </p>
-      </div>
-      <div class="header-actions" *ngIf="vista === 'selector'">
-        <button class="btn-action btn-action-secondary" type="button" (click)="abrirRangoDigitalizados()">
-          <i class="pi pi-check-circle"></i>
-          Ver digitalizados
-        </button>
-        <button class="btn-action btn-action-secondary" (click)="showExcelDialog = true">
-          <i class="pi pi-upload"></i>
-          Cargue masivo
-        </button>
-      </div>
+  </div>
+
+  <div class="titulo-wrap">
+    <div class="titulo-bloque">
+      <h1>Digitalización</h1>
+      <p *ngIf="vista === 'selector'">Elige la empresa o sucursal para ver los eventos autorizados pendientes de cargue a nómina.</p>
+      <p *ngIf="vista === 'cola'">{{ etiquetaAmbito }}. Al digitalizar, nómina guarda el evento para realizar el pago.</p>
+      <p *ngIf="vista === 'digitalizados'">Eventos digitalizados{{ etiquetaAmbito ? ' · ' + etiquetaAmbito : '' }}{{ etiquetaRango ? ' · ' + etiquetaRango : '' }}.</p>
     </div>
   </div>
 
@@ -214,7 +209,7 @@
                 pTooltip="Digitalizar" tooltipPosition="top"
                 [disabled]="isProcesando"
                 (click)="$event.stopPropagation(); digitalizarUno(row)">
-                <i class="pi pi-upload"></i>
+                <i class="pi pi-check"></i>
               </button>
               <button type="button" class="btn-action-icon btn-action-danger"
                 pTooltip="Rechazar" tooltipPosition="top"
@@ -388,10 +383,23 @@
     <div class="mt-3" *ngIf="isLoadingHistorial">
       <p-skeleton width="100%" height="40px"></p-skeleton>
     </div>
-    <div class="historial-mini mt-3" *ngIf="!isLoadingHistorial && historial.length">
-      <h4>Flujo</h4>
+    <div class="historial-mini mt-3" *ngIf="!isLoadingHistorial && (creador || historial.length)">
+      <h4>Trazabilidad</h4>
+      <div class="historial-row historial-head">
+        <span>Acción</span>
+        <span>Responsable</span>
+        <span>Paso</span>
+        <span>Fecha</span>
+      </div>
+      <div class="historial-row" *ngIf="creador">
+        <span>Creó</span>
+        <span>{{ creador.nombre || '—' }}</span>
+        <span>Solicitud</span>
+        <span>{{ formatearFecha(creador.fecha) }}</span>
+      </div>
       <div class="historial-row" *ngFor="let h of historial">
-        <span>{{ accionHistorial(h.accion) }}</span>
+        <span>{{ accionHistorial(h.accion, h) }}</span>
+        <span>{{ nombreUsuarioHistorial(h) }}</span>
         <span>{{ h.paso?.nombre_paso || h.paso?.nombre || '—' }}</span>
         <span>{{ formatearFecha(h.fecha_accion) }}</span>
       </div>
@@ -408,7 +416,7 @@
             </button>
             <button class="btn-action btn-action-success" type="button"
               [disabled]="isProcesando" (click)="digitalizarUno(detalle)">
-              <i class="pi pi-upload"></i> Digitalizar
+              <i class="pi pi-check"></i> Digitalizar
             </button>
           </ng-container>
           <ng-container *ngIf="mostrarMotivoRechazoDetalle">
@@ -488,9 +496,15 @@
       Columna <strong>A</strong>: consecutivo del evento (el mismo de la exportación).
       Solo se digitalizan eventos que sigan <strong>autorizados</strong> y pendientes de este paso.
     </p>
-    <label class="filter-label">Comentario (opcional)</label>
-    <textarea pTextarea [(ngModel)]="comentarioMasivo" rows="2" class="w-100 mb-3"
-      placeholder="Observación de nómina..."></textarea>
+    <div class="excel-maestro mb-3">
+      <a class="btn-action btn-action-secondary"
+        href="assets/plantillas/MAESTRO_CARGUE_MASIVO_DIGITALIZACION.xlsx"
+        download="MAESTRO_CARGUE_MASIVO_DIGITALIZACION.xlsx">
+        <i class="pi pi-download"></i>
+        Descargar maestro
+      </a>
+      <small>Plantilla con la columna A de consecutivos para el cargue masivo.</small>
+    </div>
     <input type="file" accept=".xlsx,.xls" (change)="onArchivoExcel($event)" [disabled]="isImportando">
     <p class="text-muted mt-2" *ngIf="isImportando">
       <i class="pi pi-spin pi-spinner me-1"></i> Procesando archivo...

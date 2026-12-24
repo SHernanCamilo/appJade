@@ -30,6 +30,12 @@ export const TALENTOHUMANO_ROUTES: Routes = [
         canActivate: [moduleGuard],
         data: { moduleCode: 'TALHUM-EVENT-DIGIT', title: 'Digitalización de Eventos' }
       },
+      {
+        path: 'reportes',
+        loadComponent: () => import('./eventos/reportes/reportes.component').then(m => m.ReportesEventosComponent),
+        canActivate: [moduleGuard],
+        data: { moduleCode: 'TALHUM-EVENT-REPORTE', title: 'Reportería de Eventos' }
+      },
       { path: 'cargue', redirectTo: 'digitalizacion', pathMatch: 'full' }
     ]
   },

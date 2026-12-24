@@ -48,11 +48,50 @@
 .rp-nota, .rp-vacio { color: #6b7280; font-size: 0.875rem; }
 .rp-vacio { text-align: center; padding: 1.2rem; }
 
+:host ::ng-deep .rp-tabs .p-tabview-nav {
+  border: none;
+  background: transparent;
+  gap: 0.35rem;
+}
+:host ::ng-deep .rp-tabs .p-tabview-nav li .p-tabview-nav-link {
+  border: none;
+  border-radius: 10px;
+  padding: 0.6rem 1.05rem;
+  font-weight: 650;
+  color: #64748b;
+  background: transparent;
+}
+:host ::ng-deep .rp-tabs .p-tabview-nav li .p-tabview-nav-link:hover {
+  background: #f1f5f9;
+  color: #334155;
+}
+:host ::ng-deep .rp-tabs .p-tabview-nav li.p-highlight .p-tabview-nav-link {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+:host ::ng-deep .rp-tabs .p-tabview-panels {
+  padding: 1rem 0 0;
+  background: transparent;
+}
+:host ::ng-deep .rp-campo .p-dropdown { width: 100%; }
+.rp-filtros--general { grid-template-columns: 1fr 1fr 1fr 200px; }
+.rp-grupos { display: flex; flex-direction: column; gap: 0.85rem; padding: 0.35rem 0; }
+.rp-grupos-cabeza { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.rp-grupos h3 { margin: 0 0 0.4rem; }
+.rp-modal-form { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.75rem; }
+.rp-campo--ancho { grid-column: 1 / -1; }
+.rp-modal-acciones { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+::ng-deep .p-dropdown-panel { z-index: 12000; }
+.rp-tabla--interna { margin-top: 0.15rem; }
+.rp-tabla--interna th, .rp-tabla--interna td { background: transparent; }
+.rp-nota-col { white-space: normal; min-width: 120px; }
+
 @media (max-width: 1100px) {
   .rp-kpis, .rp-dash-mid, .rp-dash-low { grid-template-columns: 1fr 1fr; }
   .rp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rp-filtros--general { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 800px) {
-  .rp-filtros, .rp-kpis, .rp-dash-mid, .rp-dash-low, .rp-stats { grid-template-columns: 1fr; }
+  .rp-filtros, .rp-filtros--general, .rp-kpis, .rp-dash-mid, .rp-dash-low, .rp-stats, .rp-modal-form { grid-template-columns: 1fr; }
   .rp-comparar { align-items: stretch; }
 }

@@ -4,12 +4,18 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DropdownModule } from 'primeng/dropdown';
 import { ChartModule } from 'primeng/chart';
+import { TabViewModule } from 'primeng/tabview';
+import { DialogModule } from 'primeng/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
+import { PermissionService } from '../../../../core/services/permission.service';
 import * as XLSX from 'xlsx';
 import {
+  FilaInventarioGeneral,
   FilaReportePropio,
   RopaEmpresa,
   RopaInventarioService,
+  RopaMovimientoFila,
+  RopaPrendaOpcion,
   RopaUnidadOpcion
 } from '../services/ropa-inventario.service';
 
@@ -41,15 +47,27 @@ interface FilaComparada {
   faltanteB: number;
 }
 
+type TipoMovimiento = 'baja' | 'entrega';
+
+interface FormMovimiento {
+  prendaId: number | null;
+  unidadId: number | null;
+  cantidad: number | null;
+  fecha: string;
+  nota: string;
+  error: string;
+}
+
 @Component({
   selector: 'app-reporte-propio',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DropdownModule, ChartModule],
+  imports: [CommonModule, FormsModule, RouterLink, DropdownModule, ChartModule, TabViewModule, DialogModule],
   templateUrl: './reporte-propio.component.html',
   styleUrls: ['./reporte-propio.component.css', '../shared/ropa-page-header.css']
 })
 export class ReportePropioComponent implements OnInit {
   private readonly service = inject(RopaInventarioService);
+  private readonly permisos = inject(PermissionService);
 
   unidades: RopaUnidadOpcion[] = [];
   empresas: RopaEmpresa[] = [];
@@ -79,6 +97,48 @@ export class ReportePropioComponent implements OnInit {
   filasVs: FilaComparada[] = [];
   graficaVs: { labels: string[]; datasets: unknown[] } | null = null;
   errorComparar = '';
+  pestana = 0;
+  prendas: RopaPrendaOpcion[] = [];
+  genEmpresaId: number | null = null;
+  genSucursalId: number | null = null;
+  genSedeId: number | null = null;
+  genPeriodo = '';
+  genPeriodos: Array<{ valor: string; etiqueta: string }> = [];
+  periodosCargando = false;
+  private periodosToken = 0;
+  genBusqueda = '';
+  genFilas: FilaInventarioGeneral[] = [];
+  genAbierta: number | null = null;
+  detalleVisible = false;
+  detallePrendaId: number | null = null;
+  genCargando = false;
+  genConsultado = false;
+  genError = '';
+  prendasError = '';
+  movimientos: RopaMovimientoFila[] = [];
+  movCargando = false;
+  movError = '';
+  guardandoMovimiento: TipoMovimiento | null = null;
+  modalVisible = false;
+  modalTipo: TipoMovimiento | null = null;
+  readonly tiposMovimiento: Array<{ tipo: TipoMovimiento; titulo: string; boton: string; nota: string }> = [
+    {
+      tipo: 'entrega',
+      titulo: 'Entradas',
+      boton: 'Entrada',
+      nota: 'Indique cuántas unidades entran, la prenda y la unidad funcional afectada. No cambia el conteo.'
+    },
+    {
+      tipo: 'baja',
+      titulo: 'Bajas',
+      boton: 'Baja',
+      nota: 'Indique cuántas unidades se dan de baja, la prenda y la unidad funcional afectada. No cambia el conteo.'
+    }
+  ];
+  movForm: Record<TipoMovimiento, FormMovimiento> = {
+    baja: this.formMovimientoVacio(),
+    entrega: this.formMovimientoVacio()
+  };
   private comparacionToken = 0;
   private readonly meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   readonly opcionesFijo = {
@@ -121,9 +181,16 @@ export class ReportePropioComponent implements OnInit {
       next: resp => {
         this.empresas = resp.data ?? [];
         this.debeElegirEmpresa = resp.debe_elegir;
-        if (!this.debeElegirEmpresa && this.empresas.length === 1) this.empresaId = this.empresas[0].id;
+        if (!this.debeElegirEmpresa && this.empresas.length === 1) {
+          this.empresaId = this.empresas[0].id;
+          this.genEmpresaId = this.empresas[0].id;
+        }
       },
       error: () => { this.error = 'No se pudieron cargar las empresas.'; }
+    });
+    this.service.prendas().subscribe({
+      next: resp => { this.prendas = resp.data ?? []; },
+      error: () => { this.prendasError = 'No se pudieron cargar las prendas.'; }
     });
     this.service.unidades().subscribe({
       next: resp => { this.unidades = resp.data ?? []; },
@@ -559,6 +626,359 @@ export class ReportePropioComponent implements OnInit {
         ? { nombre: mayorSobrante.nombre, valor: Math.abs(mayorSobrante.faltante) }
         : null
     };
+  }
+
+  get puedeInventarioGeneral(): boolean {
+    return this.permisos.hasPermission('inv-ropa-general');
+  }
+
+  get puedeMovimientos(): boolean {
+    return this.permisos.hasPermission('inv-ropa-movimiento');
+  }
+
+  alCambiarPestana(indice: number): void {
+    this.pestana = indice;
+    if (indice === 1 && this.puedeInventarioGeneral) this.consultarGeneral();
+  }
+
+  get genSucursales(): Opcion[] {
+    return this.opcionesSucursal(this.genEmpresaId);
+  }
+
+  get genSedes(): Opcion[] {
+    return this.opcionesSede(this.genSucursalId);
+  }
+
+  get genUnidades(): Array<{ id: number; etiqueta: string }> {
+    return this.unidades
+      .filter(unidad => this.unidadEnUbicacion(unidad, this.genSucursalId, this.genSedeId, this.genSedes.length))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+      .map(unidad => ({ id: unidad.id, etiqueta: `${unidad.codigo} — ${unidad.nombre}` }));
+  }
+
+  get prendasOpcion(): Array<{ id: number; etiqueta: string }> {
+    return this.prendas.map(prenda => ({
+      id: prenda.id,
+      etiqueta: `${prenda.codigo ? prenda.codigo + ' — ' : ''}${prenda.nombre}`
+    }));
+  }
+
+  get tieneInventario(): boolean {
+    return this.genConsultado && !this.genCargando && this.genFilas.length > 0;
+  }
+
+  get genListo(): boolean {
+    return this.genSucursalId !== null && !!this.genPeriodo && (this.genSedes.length === 0 || this.genSedeId !== null);
+  }
+
+  get genFechaMin(): string {
+    return this.genPeriodo ? `${this.genPeriodo}-01` : '';
+  }
+
+  get genFechaMax(): string {
+    if (!this.genPeriodo) return '';
+    const [anio, mes] = this.genPeriodo.split('-').map(Number);
+    const ultimo = new Date(anio, mes, 0).getDate();
+    return `${this.genPeriodo}-${String(ultimo).padStart(2, '0')}`;
+  }
+
+  get genFilasVisibles(): FilaInventarioGeneral[] {
+    const texto = this.genBusqueda.trim().toLowerCase();
+    if (!texto) return this.genFilas;
+    return this.genFilas.filter(fila => {
+      const campos = [fila.prenda, fila.ubicacion, ...fila.detalle.map(detalle => detalle.unidad)];
+      return campos.some(campo => (campo ?? '').toLowerCase().includes(texto));
+    });
+  }
+
+  get genUbicacion(): string {
+    const fila = this.genFilas[0];
+    if (!fila) return '';
+    return `${fila.ubicacion_tipo === 'sede' ? 'Sede' : 'Sucursal'} ${fila.ubicacion}`;
+  }
+
+  alElegirGenEmpresa(id: number | null): void {
+    this.genEmpresaId = id;
+    this.genSucursalId = null;
+    this.genSedeId = null;
+    this.limpiarUnidadesMovimiento();
+    this.cargarPeriodos();
+  }
+
+  alElegirGenSucursal(id: number | null): void {
+    this.genSucursalId = id;
+    this.genSedeId = null;
+    this.limpiarUnidadesMovimiento();
+    this.cargarPeriodos();
+  }
+
+  alElegirGenSede(id: number | null): void {
+    this.genSedeId = id;
+    this.limpiarUnidadesMovimiento();
+    this.cargarPeriodos();
+  }
+
+  alElegirGenPeriodo(valor: string | null): void {
+    this.genPeriodo = valor ?? '';
+    this.ajustarFechas();
+    this.consultarGeneral();
+  }
+
+  alternarGeneral(indice: number): void {
+    this.genAbierta = this.genAbierta === indice ? null : indice;
+  }
+
+  listaMovimientos(tipo: TipoMovimiento): RopaMovimientoFila[] {
+    return this.movimientos.filter(fila => fila.tipo === tipo);
+  }
+
+  get prendaEnDetalle(): FilaInventarioGeneral | null {
+    if (this.detallePrendaId === null) return null;
+    return this.genFilas.find(fila => fila.prenda_id === this.detallePrendaId) ?? null;
+  }
+
+  verDetalle(fila: FilaInventarioGeneral): void {
+    this.detallePrendaId = fila.prenda_id;
+    this.detalleVisible = true;
+  }
+
+  movimientosDe(tipo: TipoMovimiento, prendaId: number): RopaMovimientoFila[] {
+    return this.listaMovimientos(tipo).filter(fila => fila.prenda_id === prendaId);
+  }
+
+  cantidadMovimiento(tipo: TipoMovimiento, prendaId: number): number {
+    return this.listaMovimientos(tipo).reduce((suma, fila) => fila.prenda_id === prendaId ? suma + fila.cantidad : suma, 0);
+  }
+
+  notaMovimiento(tipo: TipoMovimiento): string {
+    return this.tiposMovimiento.find(item => item.tipo === tipo)?.nota ?? '';
+  }
+
+  abrirMovimiento(tipo: TipoMovimiento): void {
+    if (!this.puedeMovimientos || !this.tieneInventario) return;
+    const form = this.movForm[tipo];
+    form.prendaId = null;
+    form.unidadId = null;
+    form.cantidad = null;
+    form.nota = '';
+    form.error = '';
+    form.fecha = this.fechaDelPeriodo(this.genPeriodo);
+    this.modalTipo = tipo;
+    this.modalVisible = true;
+  }
+
+  alCerrarModal(): void {
+    this.modalTipo = null;
+  }
+
+  puedeRegistrar(tipo: TipoMovimiento): boolean {
+    const form = this.movForm[tipo];
+    const cantidad = Number(form.cantidad);
+    return this.puedeMovimientos
+      && this.tieneInventario
+      && this.guardandoMovimiento === null
+      && form.prendaId !== null
+      && form.unidadId !== null
+      && Number.isInteger(cantidad)
+      && cantidad >= 1
+      && !!form.fecha;
+  }
+
+  consultarGeneral(): void {
+    if (!this.puedeInventarioGeneral || !this.genListo || this.genSucursalId === null) {
+      this.limpiarGeneral();
+      return;
+    }
+    const sucursalId = this.genSucursalId;
+    const sedeId = this.genSedes.length > 0 ? this.genSedeId : null;
+    const periodo = this.genPeriodo;
+    this.genCargando = true;
+    this.genError = '';
+    this.genAbierta = null;
+    this.service.inventarioGeneral(sucursalId, sedeId, periodo).subscribe({
+      next: resp => {
+        if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
+        this.genCargando = false;
+        this.genConsultado = true;
+        this.genFilas = resp.data ?? [];
+      },
+      error: (err: HttpErrorResponse) => {
+        if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
+        this.genCargando = false;
+        this.genConsultado = true;
+        this.genFilas = [];
+        this.genError = err.error?.message || 'No se pudo consultar el inventario general.';
+      }
+    });
+    this.cargarMovimientos(sucursalId, sedeId, periodo);
+  }
+
+  registrarMovimiento(tipo: TipoMovimiento): void {
+    if (!this.puedeRegistrar(tipo) || this.genSucursalId === null) return;
+    const form = this.movForm[tipo];
+    form.error = '';
+    this.movError = '';
+    this.guardandoMovimiento = tipo;
+    this.service.crearMovimiento({
+      tipo,
+      id_sucursal: this.genSucursalId,
+      id_sede: this.genSedes.length > 0 ? this.genSedeId : null,
+      id_unidad: form.unidadId as number,
+      id_prenda: form.prendaId as number,
+      cantidad: Number(form.cantidad),
+      fecha: form.fecha,
+      periodo: this.genPeriodo,
+      observacion: form.nota.trim() || null
+    }).subscribe({
+      next: () => {
+        this.guardandoMovimiento = null;
+        this.modalVisible = false;
+        form.prendaId = null;
+        form.unidadId = null;
+        form.cantidad = null;
+        form.nota = '';
+        this.cargarMovimientos(this.genSucursalId as number, this.genSedes.length > 0 ? this.genSedeId : null, this.genPeriodo);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.guardandoMovimiento = null;
+        form.error = err.error?.message || 'No se pudo guardar el registro.';
+      }
+    });
+  }
+
+  quitarMovimiento(fila: RopaMovimientoFila): void {
+    if (!this.puedeMovimientos) return;
+    const accion = fila.tipo === 'baja' ? 'baja' : 'entrega';
+    if (!confirm(`¿Quitar la ${accion} de ${fila.cantidad} ${fila.prenda} en ${fila.unidad}?`)) return;
+    this.movError = '';
+    this.service.quitarMovimiento(fila.id).subscribe({
+      next: () => {
+        this.movimientos = this.movimientos.filter(item => item.id !== fila.id);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.movError = err.error?.message || 'No se pudo quitar el registro.';
+      }
+    });
+  }
+
+  private formMovimientoVacio(): FormMovimiento {
+    return { prendaId: null, unidadId: null, cantidad: null, fecha: '', nota: '', error: '' };
+  }
+
+  private opcionesSucursal(empresaId: number | null): Opcion[] {
+    const mapa = new Map<number, string>();
+    for (const unidad of this.unidades) {
+      if (empresaId !== null && Number(unidad.empresa_id) !== Number(empresaId)) continue;
+      if (unidad.sucursal_id && unidad.sucursal_nombre) mapa.set(unidad.sucursal_id, unidad.sucursal_nombre);
+    }
+    return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+
+  private opcionesSede(sucursalId: number | null): Opcion[] {
+    const mapa = new Map<number, string>();
+    for (const unidad of this.unidades) {
+      if (sucursalId && unidad.sucursal_id !== sucursalId) continue;
+      if (unidad.sede_id && unidad.sede_nombre) mapa.set(unidad.sede_id, unidad.sede_nombre);
+    }
+    return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  }
+
+  private unidadEnUbicacion(unidad: RopaUnidadOpcion, sucursalId: number | null, sedeId: number | null, sedes: number): boolean {
+    if (sucursalId && unidad.sucursal_id !== sucursalId) return false;
+    if (sedes === 0) return true;
+    return unidad.sede_id === sedeId;
+  }
+
+  private cargarPeriodos(): void {
+    if (this.genSucursalId === null || (this.genSedes.length > 0 && this.genSedeId === null)) {
+      this.periodosToken++;
+      this.periodosCargando = false;
+      this.genPeriodos = [];
+      this.genPeriodo = '';
+      this.limpiarGeneral();
+      return;
+    }
+    const token = ++this.periodosToken;
+    const sucursalId = this.genSucursalId;
+    const sedeId = this.genSedes.length > 0 ? this.genSedeId : null;
+    this.periodosCargando = true;
+    this.service.periodosInventario(sucursalId, sedeId).subscribe({
+      next: resp => {
+        if (token !== this.periodosToken) return;
+        this.periodosCargando = false;
+        const lista = resp.data ?? [];
+        this.genPeriodos = lista.map(valor => ({ valor, etiqueta: this.nombrePeriodo(valor) }));
+        if (!lista.includes(this.genPeriodo)) {
+          this.genPeriodo = resp.primero && lista.includes(resp.primero) ? resp.primero : (lista[0] ?? '');
+        }
+        this.ajustarFechas();
+        if (!this.genPeriodo) {
+          this.limpiarGeneral();
+          return;
+        }
+        this.consultarGeneral();
+      },
+      error: (err: HttpErrorResponse) => {
+        if (token !== this.periodosToken) return;
+        this.periodosCargando = false;
+        this.genPeriodos = [];
+        this.genPeriodo = '';
+        this.limpiarGeneral();
+        this.genError = err.error?.message || 'No se pudieron cargar los periodos inventariados.';
+        this.genConsultado = true;
+      }
+    });
+  }
+
+  private ajustarFechas(): void {
+    if (!this.genPeriodo) return;
+    const fecha = this.fechaDelPeriodo(this.genPeriodo);
+    (['baja', 'entrega'] as TipoMovimiento[]).forEach(tipo => {
+      if (!this.movForm[tipo].fecha.startsWith(this.genPeriodo)) this.movForm[tipo].fecha = fecha;
+    });
+  }
+
+  private fechaDelPeriodo(periodo: string): string {
+    const hoy = new Date();
+    const actual = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    return actual.startsWith(periodo) ? actual : `${periodo}-01`;
+  }
+
+  private cargarMovimientos(sucursalId: number, sedeId: number | null, periodo: string): void {
+    this.movCargando = true;
+    this.movError = '';
+    this.service.movimientos(sucursalId, sedeId, periodo).subscribe({
+      next: resp => {
+        if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
+        this.movCargando = false;
+        this.movimientos = resp.data ?? [];
+      },
+      error: (err: HttpErrorResponse) => {
+        if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
+        this.movCargando = false;
+        this.movimientos = [];
+        this.movError = err.error?.message || 'No se pudo consultar la trazabilidad.';
+      }
+    });
+  }
+
+  private limpiarUnidadesMovimiento(): void {
+    this.movForm.baja.unidadId = null;
+    this.movForm.entrega.unidadId = null;
+  }
+
+  private limpiarGeneral(): void {
+    this.genFilas = [];
+    this.movimientos = [];
+    this.genConsultado = false;
+    this.genAbierta = null;
+    this.detalleVisible = false;
+    this.detallePrendaId = null;
+    this.genError = '';
+    this.movError = '';
+    this.genCargando = false;
+    this.movCargando = false;
+    this.modalVisible = false;
   }
 
   private limpiar(): void {

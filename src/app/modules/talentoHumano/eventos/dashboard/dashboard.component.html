@@ -2,25 +2,22 @@
   <p-toast></p-toast>
   <p-confirmDialog></p-confirmDialog>
 
-  <!-- Header -->
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" routerLink="/talento-humano">
-        <i class="pi pi-arrow-left"></i>
-        Volver
-      </button>
+  <div class="topbar">
+    <div class="migas">
+      <a routerLink="/talentoHumano"><i class="pi pi-arrow-left"></i> Talento Humano</a>
+      <span class="sep">/</span>
+      <span>Eventos</span>
+      <span class="sep">/</span>
+      <strong>Dashboard</strong>
     </div>
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="pi pi-calendar me-2"></i>
-          Eventos Laborales
-        </h1>
-        <p class="page-subtitle-modern">Configuración y gestión de eventos del personal</p>
-      </div>
+  </div>
+
+  <div class="dashboard-content">
+    <div class="titulo-bloque">
+      <h1>Eventos Laborales</h1>
+      <p>Configuración y gestión de eventos del personal.</p>
     </div>
 
-    <!-- Tabs -->
     <div class="tabs-nav">
       <button class="tab-btn" [class.active]="activeTab === 'Solicitar Evento'" (click)="setTab('Solicitar Evento')">
         <i class="bi bi-envelope-paper me-2"></i>Solicitar Evento
@@ -29,9 +26,6 @@
         <i class="pi pi-list me-2"></i>Gestionar
       </button>
     </div>
-  </div>
-
-  <div class="dashboard-content">
 
     <!-- ===== Tab: Solicitar Evento ===== -->
     <ng-container *ngIf="activeTab === 'Solicitar Evento'">
@@ -135,17 +129,17 @@
                 </button>
                 <button
                   class="btn-action-icon btn-action-primary"
-                  [pTooltip]="puedeGestionarSolicitud(row) ? 'Editar' : 'Solo disponible en estado Registrado'"
+                  [pTooltip]="tooltipEditarSolicitud(row)"
                   tooltipPosition="top"
-                  [disabled]="!puedeGestionarSolicitud(row)"
+                  [disabled]="!puedeEditarSolicitud(row)"
                   (click)="editarNovedad(row)">
                   <i class="pi pi-pencil"></i>
                 </button>
                 <button
                   class="btn-action-icon btn-action-danger"
-                  [pTooltip]="puedeGestionarSolicitud(row) ? 'Anular' : 'Solo disponible en estado Registrado'"
+                  [pTooltip]="puedeAnularSolicitud(row) ? 'Anular' : 'Solo disponible en estado Registrado o Rechazado'"
                   tooltipPosition="top"
-                  [disabled]="!puedeGestionarSolicitud(row)"
+                  [disabled]="!puedeAnularSolicitud(row)"
                   (click)="anularNovedad(row)">
                   <i class="pi pi-ban"></i>
                 </button>
@@ -288,7 +282,7 @@
 
   <!-- Dialog Nueva / Editar Solicitud -->
   <p-dialog
-    [header]="editMode ? 'Editar Solicitud de Novedad' : 'Nueva Solicitud de Novedad'"
+    [header]="editMode ? (editandoRechazo ? 'Corregir Solicitud Rechazada' : 'Editar Solicitud de Novedad') : 'Nueva Solicitud de Novedad'"
     [(visible)]="showFormDialog"
     [modal]="true"
     [closable]="true"
@@ -380,6 +374,7 @@
               *ngIf="editMode"
               [options]="empleadoOptions"
               [(ngModel)]="formData.empleado_id"
+              [disabled]="campoCorreccionBloqueado('empleado')"
               placeholder="Buscar por identificación o nombre…"
               optionLabel="label"
               optionValue="value"
@@ -414,6 +409,7 @@
             <p-dropdown
               [options]="unidadFuncionalOptions"
               [(ngModel)]="formData.unidad_funcional_id"
+              [disabled]="campoCorreccionBloqueado('unidad_funcional')"
               placeholder="Buscar por código o nombre…"
               optionLabel="label"
               optionValue="value"
@@ -484,6 +480,7 @@
             <p-dropdown
               [options]="empleadoCubreOptions"
               [(ngModel)]="formData.empleado_cubre_id"
+              [disabled]="campoCorreccionBloqueado('empleado_cubre')"
               placeholder="Buscar por identificación o nombre…"
               optionLabel="label"
               optionValue="value"
@@ -600,6 +597,7 @@
               [appendTo]="'body'"
               styleClass="w-100"
               [ngModelOptions]="{standalone: true}"
+              [defaultDate]="fechaBaseFin"
               (onSelect)="validarFechas()"
               (onBlur)="validarFechas()"
               (onInput)="validarFechas()"
@@ -610,7 +608,7 @@
         </div>
         <div *ngIf="fechaInicialInvalida" class="nov-warning mt-2">
           <i class="pi pi-exclamation-triangle me-2"></i>
-          La fecha de fin debe ser al menos 30 minutos posterior a la de inicio.
+          {{ mensajeDuracion() }}
         </div>
         <div *ngFor="let msg of mensajesSolapamiento" class="nov-warning mt-2">
           <i class="pi pi-exclamation-triangle me-2"></i>
@@ -756,6 +754,24 @@
           </ng-container>
         </div>
 
+        <div class="detalle-section" *ngIf="isLoadingHistorialDetalle || creadorDetalle || historialDetalle.length">
+          <h4 class="detalle-section-title"><i class="pi pi-history"></i>Trazabilidad</h4>
+          <div *ngIf="isLoadingHistorialDetalle" class="text-muted small">
+            <i class="pi pi-spin pi-spinner me-1"></i>Cargando trazabilidad...
+          </div>
+          <ng-container *ngIf="!isLoadingHistorialDetalle">
+            <p class="rechazo-linea mb-1" *ngIf="creadorDetalle">
+              Creó <strong>{{ creadorDetalle.nombre }}</strong>
+              <span *ngIf="creadorDetalle.fecha"> · {{ formatearFecha(creadorDetalle.fecha) }}</span>
+            </p>
+            <p class="rechazo-linea mb-1" *ngFor="let h of historialDetalle">
+              {{ accionTrazabilidad(h) }} <strong>{{ nombreUsuarioTrazabilidad(h) }}</strong>
+              <span *ngIf="h.paso?.nombre_paso || h.paso?.nombre"> · {{ h.paso?.nombre_paso || h.paso?.nombre }}</span>
+              <span *ngIf="h.fecha_accion"> · {{ formatearFecha(h.fecha_accion) }}</span>
+            </p>
+          </ng-container>
+        </div>
+
         <!-- Motivo de rechazo (formulario aprobador) -->
         <div *ngIf="!detalleSoloLectura && mostrarMotivoRechazoDetalle" class="rechazo-detalle">
           <label class="form-label"><i class="pi pi-exclamation-triangle me-1"></i>Motivo del rechazo <span class="text-danger">*</span></label>
@@ -779,7 +795,7 @@
 
           <label class="form-label mt-3"><i class="pi pi-comment me-1"></i>Comentario adicional</label>
           <textarea pInputText [(ngModel)]="rechazoComentario" rows="3"
-            placeholder="Opcional: agregue un comentario adicional"
+            [placeholder]="reglas.comentario_obligatorio_rechazar ? 'Comentario obligatorio' : 'Opcional: agregue un comentario adicional'"
             class="w-100" [ngModelOptions]="{standalone: true}" style="resize: vertical;">
           </textarea>
         </div>
@@ -857,7 +873,7 @@
 
       <label class="form-label mt-3">Descripción / comentario</label>
       <textarea pInputText [(ngModel)]="rechazoComentario" rows="3"
-        placeholder="Opcional: agregue una descripción o comentario adicional"
+        [placeholder]="reglas.comentario_obligatorio_rechazar ? 'Comentario obligatorio' : 'Opcional: agregue una descripción o comentario adicional'"
         class="w-100" [ngModelOptions]="{standalone: true}" style="resize: vertical;">
       </textarea>
     </div>
@@ -871,8 +887,19 @@
           severity="danger"
           (onClick)="confirmarRechazo()"
           [loading]="isProcesando || isProcesandoMasivo"
-          [disabled]="!rechazoMotivoId"></p-button>
+          [disabled]="!puedeConfirmarRechazoPublico()"></p-button>
       </div>
+    </ng-template>
+  </p-dialog>
+
+  <p-dialog header="Comentario de aprobación" [(visible)]="showAprobarDialog" [modal]="true"
+    [style]="{width: '460px', maxWidth: '95vw'}">
+    <label class="form-label">Comentario <span class="text-danger">*</span></label>
+    <textarea pInputText [(ngModel)]="aprobarComentario" rows="3" class="w-100"
+      placeholder="Escriba el comentario" [ngModelOptions]="{standalone: true}"></textarea>
+    <ng-template pTemplate="footer">
+      <p-button label="Cancelar" severity="secondary" [outlined]="true" (onClick)="showAprobarDialog = false"></p-button>
+      <p-button label="Continuar" (onClick)="confirmarAprobacion()" [disabled]="!aprobarComentario.trim()"></p-button>
     </ng-template>
   </p-dialog>
 
@@ -887,13 +914,21 @@
       <i class="pi pi-spin pi-spinner" style="font-size: 2rem;"></i>
     </div>
     <div *ngIf="!isLoadingHistorial">
-      <p *ngIf="historial.length === 0" class="text-muted text-center py-3">
+      <p *ngIf="historial.length === 0 && !creadorHistorial" class="text-muted text-center py-3">
         Sin movimientos registrados.
       </p>
-      <ul class="list-group" *ngIf="historial.length > 0">
+      <ul class="list-group" *ngIf="historial.length > 0 || creadorHistorial">
+        <li class="list-group-item" *ngIf="creadorHistorial">
+          <div class="d-flex justify-content-between">
+            <strong>Creó</strong>
+            <small class="text-muted" *ngIf="creadorHistorial.fecha">{{ formatearFecha(creadorHistorial.fecha) }}</small>
+          </div>
+          <div><small>Por: {{ creadorHistorial.nombre }}</small></div>
+          <div><small>Paso: Solicitud</small></div>
+        </li>
         <li class="list-group-item" *ngFor="let h of historial">
           <div class="d-flex justify-content-between">
-            <strong>{{ h.accion | titlecase }}</strong>
+            <strong>{{ accionTrazabilidad(h) }}</strong>
             <small class="text-muted">{{ formatearFecha(h.fecha_accion) }}</small>
           </div>
           <div><small>Por: {{ h.user?.name || h.user?.nombre || 'Usuario ' + h.id_user }}</small></div>

@@ -1,7 +1,6 @@
 <div class="page-container">
   <p-toast></p-toast>
 
-  <!-- Header -->
   <div class="page-header-modern">
     <div class="header-top">
       <button class="btn-back-modern" routerLink="/inventario">
@@ -9,33 +8,31 @@
         Volver
       </button>
     </div>
-    
+
     <div class="header-main">
       <div class="header-title-section">
         <h1 class="page-title-modern">
           <i class="pi pi-sync me-2"></i>
-          Dashboard Fracttal-GLPI
+          {{ titulo }}
         </h1>
-        <p class="page-subtitle-modern">Sincronización de equipos entre Fracttal y GLPI</p>
+        <p class="page-subtitle-modern">{{ subtitulo }}</p>
       </div>
-      
+
       <div class="header-actions">
-        <button 
+        <button
           class="btn-action btn-action-primary"
-          (click)="sincronizarEquipos()">
+          (click)="ejecutarIntegracion()"
+          [disabled]="ejecutando">
           <i class="pi pi-refresh"></i>
-          Sincronizar Equipos
+          {{ ejecutando ? 'Ejecutando...' : 'Ejecutar integración' }}
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Dashboard Content -->
   <div class="dashboard-content">
-    
-    <!-- Tarjetas de Estadísticas -->
+
     <div class="stats-cards-row mb-4">
-      <!-- Spinner de carga -->
       <ng-container *ngIf="isLoadingStats">
         <div class="stat-card" *ngFor="let i of [1,2,3,4]">
           <div class="stat-icon" style="background: #e5e7eb;">
@@ -47,26 +44,15 @@
           </div>
         </div>
       </ng-container>
-      
-      <!-- Tarjetas con datos -->
+
       <ng-container *ngIf="!isLoadingStats">
         <div class="stat-card stat-card-total">
           <div class="stat-icon">
-            <i class="pi pi-desktop"></i>
+            <i class="pi pi-ticket"></i>
           </div>
           <div class="stat-content">
-            <div class="stat-number">{{ stats.totalEquipos }}</div>
-            <div class="stat-label">Total de Equipos</div>
-          </div>
-        </div>
-
-        <div class="stat-card stat-card-optimo">
-          <div class="stat-icon">
-            <i class="pi pi-check-circle"></i>
-          </div>
-          <div class="stat-content">
-            <div class="stat-number">{{ stats.sincronizados }}</div>
-            <div class="stat-label">Sincronizados</div>
+            <div class="stat-number">{{ stats.total }}</div>
+            <div class="stat-label">Total de solicitudes</div>
           </div>
         </div>
 
@@ -75,46 +61,51 @@
             <i class="pi pi-clock"></i>
           </div>
           <div class="stat-content">
-            <div class="stat-number">{{ stats.pendientes }}</div>
-            <div class="stat-label">Pendientes</div>
+            <div class="stat-number">{{ stats.porEnviar }}</div>
+            <div class="stat-label">Por enviar</div>
           </div>
         </div>
 
-        <div class="stat-card stat-card-obsoleto">
+        <div class="stat-card stat-card-optimo">
           <div class="stat-icon">
-            <i class="pi pi-times-circle"></i>
+            <i class="pi pi-check-circle"></i>
           </div>
           <div class="stat-content">
-            <div class="stat-number">{{ stats.errores }}</div>
-            <div class="stat-label">Errores</div>
+            <div class="stat-number">{{ stats.creadas }}</div>
+            <div class="stat-label">{{ etiquetaCreadas }}</div>
+          </div>
+        </div>
+
+        <div class="stat-card stat-card-proceso">
+          <div class="stat-icon">
+            <i class="pi pi-cog"></i>
+          </div>
+          <div class="stat-content">
+            <div class="stat-number">{{ stats.cerradas }}</div>
+            <div class="stat-label">OT en proceso</div>
           </div>
         </div>
       </ng-container>
     </div>
 
-    <!-- Grid Principal -->
     <div class="main-grid">
-      
-      <!-- Panel Izquierdo: Gráfico -->
       <div class="left-panel">
         <div class="chart-card">
           <div class="chart-header">
-            <h3>Estado de Sincronización</h3>
-            <small class="text-muted">Distribución de equipos por estado</small>
+            <h3>Estado local</h3>
+            <small class="text-muted">Solicitudes según el estado guardado en JadeOne</small>
           </div>
-          
-          <!-- Gráfico -->
+
           <div class="chart-container" *ngIf="!isLoadingChart">
-            <p-chart 
-              type="doughnut" 
-              [data]="chartData" 
+            <p-chart
+              type="doughnut"
+              [data]="chartData"
               [options]="chartOptions"
               width="300"
               height="300">
             </p-chart>
           </div>
-          
-          <!-- Skeleton de carga -->
+
           <div class="chart-container" *ngIf="isLoadingChart">
             <div class="text-center py-4">
               <p-skeleton width="300px" height="300px" borderRadius="50%"></p-skeleton>
@@ -124,7 +115,6 @@
         </div>
       </div>
 
-      <!-- Panel Derecho: Filtros -->
       <div class="right-panel">
         <div class="filters-card">
           <div class="filters-header">
@@ -132,15 +122,15 @@
               <i class="pi pi-filter me-2"></i>
               Filtros
             </h3>
-            <button 
-              class="btn-clear-filters" 
+            <button
+              class="btn-clear-filters"
               (click)="limpiarFiltros()"
-              *ngIf="selectedEstado || selectedFecha || searchTerm">
+              *ngIf="selectedEstado !== null || selectedFecha || searchTerm">
               <i class="pi pi-times me-1"></i>
               Limpiar
             </button>
           </div>
-          
+
           <div class="filters-body">
             <div class="mb-3">
               <label class="filter-label">
@@ -157,11 +147,11 @@
                 styleClass="w-100">
               </p-dropdown>
             </div>
-            
+
             <div class="mb-3">
               <label class="filter-label">
                 <i class="pi pi-calendar me-1"></i>
-                Fecha
+                Fecha del ticket
               </label>
               <p-calendar
                 [(ngModel)]="selectedFecha"
@@ -171,21 +161,21 @@
                 styleClass="w-100">
               </p-calendar>
             </div>
-            
+
             <div class="mb-3">
               <label class="filter-label">
                 <i class="pi pi-search me-1"></i>
                 Buscar
               </label>
-              <input 
+              <input
                 type="text"
                 pInputText
                 [(ngModel)]="searchTerm"
-                placeholder="Buscar equipo..."
+                placeholder="Ticket, placa, solicitud o solicitante"
                 class="w-100">
             </div>
-            
-            <button 
+
+            <button
               class="btn-action btn-action-primary w-100"
               (click)="aplicarFiltros()">
               <i class="pi pi-filter"></i>
@@ -194,96 +184,76 @@
           </div>
         </div>
       </div>
-
     </div>
 
-    <!-- Tabla de Equipos -->
     <div class="table-section">
       <div class="table-header">
-        <h2>Equipos Sincronizados</h2>
+        <h2>Solicitudes</h2>
       </div>
 
-      <!-- Skeleton de carga -->
       <div *ngIf="isLoadingTable" class="p-4">
         <p-skeleton width="100%" height="50px" styleClass="mb-2"></p-skeleton>
         <p-skeleton width="100%" height="50px" styleClass="mb-2"></p-skeleton>
         <p-skeleton width="100%" height="50px" styleClass="mb-2"></p-skeleton>
         <p-skeleton width="100%" height="50px" styleClass="mb-2"></p-skeleton>
-        <p class="text-muted text-center mt-3">Cargando equipos...</p>
+        <p class="text-muted text-center mt-3">Cargando solicitudes...</p>
       </div>
 
-      <!-- Tabla -->
       <div class="modern-table-container" *ngIf="!isLoadingTable">
-        <p-table 
-          [value]="equipos" 
-          [paginator]="true" 
+        <p-table
+          [value]="solicitudes"
+          [paginator]="true"
           [rows]="10"
           [showCurrentPageReport]="true"
-          currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} equipos"
+          currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} solicitudes"
           [rowsPerPageOptions]="[10, 25, 50]"
           styleClass="modern-table">
-          
+
           <ng-template pTemplate="header">
             <tr>
-              <th>Nombre</th>
-              <th>Tipo</th>
+              <th>Ticket</th>
+              <th>Título</th>
+              <th>Placa</th>
+              <th>Técnico</th>
+              <th>Solicitante</th>
               <th>Estado</th>
-              <th>ID GLPI</th>
-              <th>ID Fracttal</th>
-              <th>Fecha Sincronización</th>
-              <th>Acciones</th>
+              <th>{{ etiquetaSolicitud }}</th>
+              <th>{{ etiquetaEstadoExterno }}</th>
+              <th>Fecha</th>
             </tr>
           </ng-template>
-          
-          <ng-template pTemplate="body" let-equipo>
+
+          <ng-template pTemplate="body" let-solicitud>
             <tr>
+              <td>{{ solicitud.ticket_id || 'N/A' }}</td>
               <td>
-                <div class="equipment-info">
-                  <div class="equipment-avatar">
-                    <i class="pi pi-desktop"></i>
-                  </div>
-                  <div class="equipment-details">
-                    <div class="equipment-name">{{ equipo.nombre }}</div>
-                  </div>
+                <div class="equipment-details">
+                  <div class="equipment-name">{{ solicitud.titulo || 'Sin título' }}</div>
                 </div>
               </td>
-              <td>{{ equipo.tipo }}</td>
+              <td>{{ solicitud.placa || 'N/A' }}</td>
+              <td>{{ solicitud.tecnico || 'N/A' }}</td>
+              <td>{{ solicitud.solicitante || 'N/A' }}</td>
               <td>
-                <p-tag 
-                  [value]="getEstadoLabel(equipo.estado)" 
-                  [severity]="getSeverity(equipo.estado)">
+                <p-tag
+                  [value]="solicitud.estado_label"
+                  [severity]="getSeverity(solicitud.estado)">
                 </p-tag>
               </td>
-              <td>{{ equipo.glpiId || 'N/A' }}</td>
-              <td>{{ equipo.fracttalId || 'N/A' }}</td>
+              <td>{{ solicitud.solicitud_f_id || 'N/A' }}</td>
+              <td>{{ solicitud.status_label || 'N/A' }}</td>
               <td>
-                <span *ngIf="equipo.fechaSincronizacion">{{ equipo.fechaSincronizacion | date:'dd/MM/yyyy HH:mm' }}</span>
-                <span *ngIf="!equipo.fechaSincronizacion">N/A</span>
-              </td>
-              <td>
-                <div class="action-buttons">
-                  <button 
-                    class="btn-action-icon btn-action-primary"
-                    pTooltip="Ver detalles"
-                    tooltipPosition="top">
-                    <i class="pi pi-eye"></i>
-                  </button>
-                  <button 
-                    class="btn-action-icon btn-action-success"
-                    pTooltip="Sincronizar"
-                    tooltipPosition="top">
-                    <i class="pi pi-sync"></i>
-                  </button>
-                </div>
+                <span *ngIf="solicitud.fecha">{{ solicitud.fecha | date:'dd/MM/yyyy HH:mm' }}</span>
+                <span *ngIf="!solicitud.fecha">N/A</span>
               </td>
             </tr>
           </ng-template>
-          
+
           <ng-template pTemplate="emptymessage">
             <tr>
-              <td colspan="7" class="text-center py-4">
+              <td colspan="9" class="text-center py-4">
                 <i class="pi pi-inbox" style="font-size: 3rem; color: #9ca3af;"></i>
-                <p class="text-muted mt-2">No hay equipos para mostrar</p>
+                <p class="text-muted mt-2">No hay solicitudes para mostrar</p>
               </td>
             </tr>
           </ng-template>

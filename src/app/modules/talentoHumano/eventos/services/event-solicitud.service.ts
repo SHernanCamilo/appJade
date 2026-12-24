@@ -4,6 +4,52 @@ import { Observable, of } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../../environments/environment';
 
+export interface ReglasEvento {
+  duracion_minima_minutos: number;
+  duracion_maxima_horas: number | null;
+  suma_horas_maxima: number | null;
+  cruce_activo: boolean;
+  cruce_estados: number[];
+  permitir_fechas_pasadas: boolean;
+  permitir_fechas_futuras: boolean;
+  dias_atras: number | null;
+  dias_adelante: number | null;
+  redondeo_desde: number;
+  estados_editar: number[];
+  permitir_corregir_rechazo: boolean;
+  estados_anular: number[];
+  rechazo_devuelve_aprobar: boolean;
+  rechazo_devuelve_autorizar: boolean;
+  rechazo_devuelve_digitalizar: boolean;
+  campos_bloqueados_correccion: string[];
+  comentario_obligatorio_crear: boolean;
+  comentario_obligatorio_aprobar: boolean;
+  comentario_obligatorio_rechazar: boolean;
+}
+
+export const REGLAS_EVENTO_DEFECTO: ReglasEvento = {
+  duracion_minima_minutos: 30,
+  duracion_maxima_horas: null,
+  suma_horas_maxima: null,
+  cruce_activo: true,
+  cruce_estados: [1, 2, 3, 5],
+  permitir_fechas_pasadas: true,
+  permitir_fechas_futuras: true,
+  dias_atras: null,
+  dias_adelante: null,
+  redondeo_desde: 0.55,
+  estados_editar: [1],
+  permitir_corregir_rechazo: true,
+  estados_anular: [1, 4],
+  rechazo_devuelve_aprobar: true,
+  rechazo_devuelve_autorizar: true,
+  rechazo_devuelve_digitalizar: false,
+  campos_bloqueados_correccion: ['empleado', 'unidad_funcional', 'empleado_cubre'],
+  comentario_obligatorio_crear: false,
+  comentario_obligatorio_aprobar: false,
+  comentario_obligatorio_rechazar: false
+};
+
 export interface EventSolicitud {
   id: number;
   consecutivo: string;
@@ -33,6 +79,8 @@ export interface EventSolicitud {
   id_motivo_rechazo?: number | null;
   motivo_rechazo?: MotivoRechazoOption | null;
   paso_actual?: string | null;
+  /** El rechazo en aprobación o autorización devolvió el evento a quien lo creó. */
+  puede_corregir?: boolean;
   aprobador_pendiente?: string | null;
   wf_instancia_id?: number | null;
   /** Acción que el usuario realizó sobre el evento (aprobado/rechazado). */
@@ -325,6 +373,16 @@ export class EventSolicitudService {
   }
 
   /** Historial de aprobaciones del evento. */
+  getReglas(): Observable<ReglasEvento> {
+    return this.http.get<{ success: boolean; data: ReglasEvento }>(`${this.base}/parametros/reglas`)
+      .pipe(map(r => r.data));
+  }
+
+  guardarReglas(reglas: ReglasEvento): Observable<ReglasEvento> {
+    return this.http.put<{ success: boolean; data: ReglasEvento }>(`${this.base}/parametros/reglas`, reglas)
+      .pipe(map(r => r.data));
+  }
+
   getHistorial(id: number): Observable<{ success: boolean; data: any }> {
     return this.http.get<{ success: boolean; data: any }>(
       `${this.base}/solicitudes/${id}/historial`

@@ -57,7 +57,10 @@ export type TaskType =
   | 'sync_activos' 
   | 'cierre_automatico' 
   | 'mantenimiento_db' 
-  | 'envio_reportes';
+  | 'envio_reportes'
+  | 'integracion_fracttal'
+  | 'integracion_glpi'
+  | 'notificar_tablero_tic';
 
 export type TaskStatus = 
   | 'pending' 

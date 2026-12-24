@@ -330,6 +330,14 @@ import { CreateTaskRequest, TaskTypeConfig, RecurrenceType, RecurrenceValue, Sch
               </label>
             </div>
 
+            <div *ngIf="task.type === 'integracion_fracttal'" class="parameters-panel">
+              <p class="parameters-note">No pide parámetros. Cada corrida lee tickets de GLPI, crea la solicitud en Fracttal y actualiza el estado. Para repetirla, elige la frecuencia Cada minuto.</p>
+            </div>
+
+            <div *ngIf="task.type === 'integracion_glpi'" class="parameters-panel">
+              <p class="parameters-note">No pide parámetros. Cada corrida lee el plugin nuevo, crea la solicitud en Fracttal o QSystem y devuelve el estado al ticket. Para repetirla, elige la frecuencia.</p>
+            </div>
+
             <!-- Parámetros para envio_reportes -->
             <div *ngIf="task.type === 'envio_reportes'" class="parameters-grid">
               <div class="param-group">

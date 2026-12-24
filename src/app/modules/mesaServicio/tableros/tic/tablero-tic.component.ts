@@ -1,9 +1,9 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 
-import { TableModule } from 'primeng/table';
+import { Table, TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { TagModule } from 'primeng/tag';
@@ -65,6 +65,8 @@ interface RendimientoPanel {
   styleUrl: './tablero-tic.component.css'
 })
 export class TableroTicComponent implements OnInit, OnDestroy {
+  @ViewChild(Table) private tabla?: Table;
+
   tablero: GlpiTableroTic | null = null;
   isLoading = false;
   busqueda = '';
@@ -75,14 +77,6 @@ export class TableroTicComponent implements OnInit, OnDestroy {
   private refresco: ReturnType<typeof setInterval> | null = null;
 
   readonly nivelProveedor = 4;
-
-  readonly opcionesAlerta: { label: string; value: FiltroEstado }[] = [
-    { label: 'Vencidos', value: 'vencido' },
-    { label: 'Por vencer (2h)', value: 'por_vencer' },
-    { label: 'En tiempo', value: 'en_tiempo' },
-    { label: 'Sin asignar', value: 'sin_asignar' },
-    { label: 'Sin ANS', value: 'sin_ans' }
-  ];
 
   constructor(
     private ticketsService: GlpiTicketsTicService,
@@ -229,21 +223,19 @@ export class TableroTicComponent implements OnInit, OnDestroy {
     });
   }
 
-  filtrarAlerta(alerta: FiltroEstado | null): void {
-    if (!alerta) {
+  seleccionarKpi(id: KpiCard['id']): void {
+    if (id === 'abiertos' || this.kpiActivo(id)) {
       this.alertasSeleccionadas = null;
-      return;
+    } else {
+      this.alertasSeleccionadas = [id];
     }
-    const actuales = this.alertasSeleccionadas ?? [];
-    const siguientes = actuales.includes(alerta)
-      ? actuales.filter((item) => item !== alerta)
-      : [...actuales, alerta];
-    this.alertasSeleccionadas = siguientes.length ? siguientes : null;
+    this.reiniciarPagina();
   }
 
   filtrarNivel(nivel: number | null): void {
     this.nivelSeleccionado = this.nivelSeleccionado === nivel ? null : nivel;
     this.gruposSeleccionados = null;
+    this.reiniciarPagina();
   }
 
   filtrarEntidad(nombre: string): void {
@@ -252,6 +244,25 @@ export class TableroTicComponent implements OnInit, OnDestroy {
       ? actuales.filter((item) => item !== nombre)
       : [...actuales, nombre];
     this.entidadesSeleccionadas = siguientes.length ? siguientes : null;
+    this.reiniciarPagina();
+  }
+
+  trackKpi(_indice: number, kpi: KpiCard): string {
+    return kpi.id;
+  }
+
+  trackNivel(_indice: number, nivel: GlpiTicketNivelResumen): number {
+    return nivel.nivel;
+  }
+
+  trackEntidad(_indice: number, entidad: EntidadPanel): string {
+    return entidad.nombre;
+  }
+
+  reiniciarPagina(): void {
+    if (this.tabla) {
+      this.tabla.first = 0;
+    }
   }
 
   entidadActiva(nombre: string): boolean {
@@ -266,16 +277,13 @@ export class TableroTicComponent implements OnInit, OnDestroy {
     return alertas.includes(id);
   }
 
-  seleccionarKpi(id: KpiCard['id']): void {
-    this.filtrarAlerta(id === 'abiertos' ? null : id);
-  }
-
   limpiarFiltros(): void {
     this.busqueda = '';
     this.entidadesSeleccionadas = null;
     this.alertasSeleccionadas = null;
     this.nivelSeleccionado = null;
     this.gruposSeleccionados = null;
+    this.reiniciarPagina();
   }
 
   exportarCsv(): void {
