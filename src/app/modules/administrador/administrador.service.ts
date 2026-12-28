@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
 import {
   AccesoAdmin, ConfirmacionMfa, EstadoMfa, InicioMfa, VerificacionMfa, ConfiguracionItem, GuardarRol, PermisoCatalogo, RolAdmin, EmpresaDetalle, EmpresaListado, FiltroAuditoria, FiltroUsuarios,
   GuardarAzure, GuardarConexion, GuardarConfiguracion, NuevaEmpresa, PropositoAzure, RegistroAuditoria,
-  RespuestaApi, RespuestaPaginada, ResultadoPrueba, ResumenPlataforma, UsuarioAcceso,
+  RespuestaApi, RespuestaPaginada, ResultadoPrueba, ResumenPlataforma, UsuarioAcceso, EstructuraBase, TrabajoEstructura,
 } from './administrador.models';
 
 @Injectable({ providedIn: 'root' })
@@ -129,6 +129,15 @@ export class AdministradorService {
 
   probarConexion(id: number): Observable<ResultadoPrueba> {
     return this.http.post<RespuestaApi<ResultadoPrueba>>(`${this.base}/empresas/${id}/conexion/probar`, {}).pipe(map(r => r.data));
+  }
+
+  // Estructura de la base propia de la empresa (solo super administradores)
+  estructura(id: number): Observable<EstructuraBase> {
+    return this.http.get<RespuestaApi<EstructuraBase>>(`${this.base}/empresas/${id}/estructura`).pipe(map(r => r.data));
+  }
+
+  prepararEstructura(id: number): Observable<TrabajoEstructura> {
+    return this.http.post<RespuestaApi<TrabajoEstructura>>(`${this.base}/empresas/${id}/estructura/preparar`, {}).pipe(map(r => r.data));
   }
 
   guardarAzure(id: number, proposito: PropositoAzure, datos: GuardarAzure): Observable<EmpresaDetalle> {

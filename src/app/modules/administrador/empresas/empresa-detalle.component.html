@@ -46,7 +46,10 @@
             </div>
             }
           }
-          @case ('conexion') { <app-empresa-conexion [detalle]="d" [lectura]="!puedeConexion()" (guardado)="actualizado($event)" /> }
+          @case ('conexion') {
+            <app-empresa-conexion [detalle]="d" [lectura]="!puedeConexion()" (guardado)="actualizado($event)" />
+            @if (actuaComoSuper() && d.conexion) { <app-empresa-estructura [detalle]="d" /> }
+          }
           @case ('azure') { <app-empresa-azure [detalle]="d" [lectura]="!puedeAzure()" (guardado)="actualizado($event)" /> }
           @case ('config') { <app-config-editor [empresaId]="d.empresa.id" [items]="d.configuraciones" [lectura]="!puedeEditarConfig()" (guardado)="cargar(d.empresa.id)" /> }
         }

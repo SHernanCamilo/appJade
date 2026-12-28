@@ -123,6 +123,37 @@ export interface ResultadoPrueba {
   milisegundos: number;
 }
 
+export type EstadoTrabajoEstructura = 'en_cola' | 'ejecutando' | 'ok' | 'error';
+
+export interface TrabajoEstructura {
+  estado: EstadoTrabajoEstructura;
+  solicitado_por?: number;
+  solicitado_at?: string;
+  inicio_at?: string;
+  fin_at?: string;
+  salida?: string;
+}
+
+/** Estado de la base propia de una empresa (tablas, vistas centrales y migraciones). */
+export interface EstructuraBase {
+  empresa_id: number;
+  base_datos: string;
+  estado_conexion: EstadoConexion;
+  es_principal: boolean;
+  mismo_servidor: boolean;
+  conecta: boolean;
+  lista: boolean;
+  error?: string;
+  tablas?: number;
+  vistas?: number;
+  tablas_principal?: number;
+  faltan_tablas?: number;
+  faltan_vistas?: string[];
+  migraciones_registradas?: number;
+  migraciones_pendientes?: number;
+  trabajo: TrabajoEstructura | null;
+}
+
 export interface AccesoEmpresa {
   empresa_id: number;
   nombre: string | null;

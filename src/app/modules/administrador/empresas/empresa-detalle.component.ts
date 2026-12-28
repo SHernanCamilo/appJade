@@ -6,6 +6,7 @@ import { AdministradorService } from '../administrador.service';
 import { EmpresaDetalle } from '../administrador.models';
 import { EmpresaConexionComponent } from './empresa-conexion.component';
 import { EmpresaAzureComponent } from './empresa-azure.component';
+import { EmpresaEstructuraComponent } from './empresa-estructura.component';
 import { ConfigEditorComponent } from '../configuracion/config-editor.component';
 
 type Seccion = 'general' | 'conexion' | 'azure' | 'config';
@@ -13,7 +14,7 @@ type Seccion = 'general' | 'conexion' | 'azure' | 'config';
 @Component({
   selector: 'app-empresa-detalle',
   standalone: true,
-  imports: [SkeletonModule, EmpresaConexionComponent, EmpresaAzureComponent, ConfigEditorComponent],
+  imports: [SkeletonModule, EmpresaConexionComponent, EmpresaAzureComponent, EmpresaEstructuraComponent, ConfigEditorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './empresa-detalle.component.html',
   styleUrls: ['../administrador.shared.css', './empresa-detalle.component.css'],
@@ -25,6 +26,8 @@ export class EmpresaDetalleComponent {
   readonly puedeAzure = computed(() => this.api.permisos().has('admin.azure.editar'));
   readonly puedeVerConfig = computed(() => this.api.permisos().has('admin.config.ver'));
   readonly puedeEditarConfig = computed(() => this.api.permisos().has('admin.config.editar'));
+  /** Preparar la base de la empresa es exclusivo del super administrador (y no en vista previa de otro rol). */
+  readonly actuaComoSuper = this.api.actuaComoSuper;
   private readonly toast = inject(MessageService);
   private readonly destroyRef = inject(DestroyRef);
 

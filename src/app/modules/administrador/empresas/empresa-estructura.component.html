@@ -1,0 +1,79 @@
+<section class="estructura" aria-labelledby="est-titulo">
+  <header class="est-head">
+    <div>
+      <h3 id="est-titulo" class="est-title">Estructura de la base</h3>
+      <p class="est-desc">Crea en la base de la empresa las tablas que faltan y las vistas que la conectan con la base principal. No borra ni reemplaza nada.</p>
+    </div>
+    <button type="button" class="btn-x ghost sm" [disabled]="cargando()" (click)="cargar()" aria-label="Actualizar estado">
+      <i class="bi bi-arrow-clockwise" [class.spin]="cargando()"></i> Actualizar
+    </button>
+  </header>
+
+  @if (error(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+
+  @if (estado(); as e) {
+    @if (e.es_principal) {
+      <div class="chip info banner"><i class="bi bi-info-circle"></i> Esta empresa usa la base principal. No hay nada que preparar.</div>
+    } @else if (!e.conecta) {
+      <div class="chip bad banner"><i class="bi bi-x-circle"></i> {{ e.error ?? 'No se pudo conectar.' }} Guarde y pruebe la conexión primero.</div>
+    } @else {
+      <dl class="cifras">
+        <div><dt>Tablas</dt><dd>{{ e.tablas }} <span>de {{ e.tablas_principal }}</span></dd></div>
+        <div><dt>Vistas centrales</dt><dd>{{ e.vistas }} <span>de 6</span></dd></div>
+        <div><dt>Migraciones registradas</dt><dd>{{ e.migraciones_registradas }}</dd></div>
+        <div><dt>Migraciones pendientes</dt><dd>{{ e.migraciones_pendientes }}</dd></div>
+      </dl>
+
+      @if (e.lista) {
+        <div class="chip ok banner"><i class="bi bi-check-circle"></i> La base está lista: tiene todas las tablas y vistas de la base principal.</div>
+      } @else {
+        <div class="chip warn banner"><i class="bi bi-exclamation-triangle"></i>
+          Faltan {{ e.faltan_tablas }} tablas@if (e.faltan_vistas?.length) { y {{ e.faltan_vistas?.length }} vistas }.
+        </div>
+      }
+      @if (!e.mismo_servidor) {
+        <div class="chip bad banner"><i class="bi bi-hdd-network"></i> La base está en otro servidor. Las vistas centrales exigen el mismo servidor que la base principal.</div>
+      }
+      @if (e.estado_conexion === 'activa' && !e.lista) {
+        <div class="chip warn banner"><i class="bi bi-cone-striped"></i> La conexión está Activa con la base incompleta. Lo recomendado es dejarla en Mantenimiento hasta terminar.</div>
+      }
+
+      @if (e.trabajo; as t) {
+        <div class="trabajo" [class.ok]="t.estado === 'ok'" [class.bad]="t.estado === 'error'" role="status" aria-live="polite">
+          @switch (t.estado) {
+            @case ('en_cola') { <i class="bi bi-hourglass-split"></i> En cola desde {{ t.solicitado_at | slice:11:19 }}. }
+            @case ('ejecutando') { <i class="bi bi-arrow-repeat spin"></i> Creando tablas y vistas... }
+            @case ('ok') { <i class="bi bi-check-circle"></i> Última preparación terminada a las {{ t.fin_at | slice:11:19 }}. }
+            @case ('error') { <i class="bi bi-x-circle"></i> La última preparación no terminó. }
+          }
+          @if (t.salida) {
+            <button type="button" class="link" (click)="verSalida.set(!verSalida())">{{ verSalida() ? 'Ocultar detalle' : 'Ver detalle' }}</button>
+          }
+        </div>
+        @if (colaDetenida()) {
+          <div class="chip warn banner"><i class="bi bi-exclamation-triangle"></i>
+            Sigue en cola: el servidor no tiene un trabajador de colas activo. Ejecute en la consola
+            <code>php artisan queue:work --once</code>, o configure <code>CONTROL_ESTRUCTURA_EN_COLA=false</code>.
+          </div>
+        }
+        @if (verSalida() && t.salida) { <pre class="salida">{{ t.salida }}</pre> }
+      }
+
+      <div class="row-actions">
+        @if (!confirmando()) {
+          <button type="button" class="btn-x primary" [disabled]="!puedePreparar() || e.lista" (click)="confirmando.set(true)">
+            <i class="bi bi-database-add"></i> Preparar base
+          </button>
+        } @else {
+          <span class="pregunta">Se crearán {{ e.faltan_tablas }} tablas y las vistas en <strong class="mono">{{ e.base_datos }}</strong>. ¿Continuar?</span>
+          <button type="button" class="btn-x primary" [disabled]="enviando()" (click)="preparar()">
+            @if (enviando()) { <i class="bi bi-arrow-repeat spin"></i> Iniciando... } @else { Sí, preparar }
+          </button>
+          <button type="button" class="btn-x ghost" [disabled]="enviando()" (click)="confirmando.set(false)">Cancelar</button>
+        }
+      </div>
+    }
+  } @else if (cargando()) {
+    <p class="est-desc"><i class="bi bi-arrow-repeat spin"></i> Consultando la base de la empresa...</p>
+  }
+</section>
