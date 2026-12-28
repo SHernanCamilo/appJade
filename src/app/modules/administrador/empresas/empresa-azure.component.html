@@ -28,6 +28,26 @@
       }
 
       @if (editando() === item.info.clave) {
+        <div class="copiar edit">
+          <div class="copiar-texto">
+            <strong>Copiar de otra empresa</strong>
+            <span>Usa la misma aplicación de Microsoft, con su secreto, sin volver a escribirla. El secreto no pasa por el navegador.</span>
+          </div>
+          @if (origenes().length) {
+            <div class="copiar-accion">
+              <label class="sr-only" [attr.for]="'or-' + item.info.clave">Empresa de origen</label>
+              <select [id]="'or-' + item.info.clave" class="input" [value]="origen() ?? ''" (change)="elegirOrigen($any($event.target).value)">
+                <option value="">Elija la empresa</option>
+                @for (o of origenes(); track o.id) { <option [value]="o.id">{{ o.nombre }}</option> }
+              </select>
+              <button type="button" class="btn-x ghost" [disabled]="!origen() || copiando()" (click)="copiar()">
+                @if (copiando()) { <i class="bi bi-arrow-repeat spin"></i> Copiando... } @else { <i class="bi bi-files"></i> Copiar }
+              </button>
+            </div>
+          } @else {
+            <span class="hint">{{ cargandoOrigenes() ? 'Buscando empresas con esta aplicación...' : 'Ninguna otra empresa tiene configurada esta aplicación.' }}</span>
+          }
+        </div>
         <form [formGroup]="form" (ngSubmit)="guardar()" class="form edit" novalidate>
           <div class="grid-2">
             <div class="field"><label [attr.for]="'tn-' + item.info.clave">Tenant ID</label>

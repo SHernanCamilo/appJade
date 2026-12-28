@@ -144,6 +144,8 @@ export interface EstructuraBase {
   conecta: boolean;
   lista: boolean;
   error?: string;
+  superadmins?: number;
+  superadmins_con_rol?: number;
   tablas?: number;
   vistas?: number;
   tablas_principal?: number;

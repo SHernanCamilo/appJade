@@ -22,14 +22,13 @@
         <div><dt>Vistas centrales</dt><dd>{{ e.vistas }} <span>de 6</span></dd></div>
         <div><dt>Migraciones registradas</dt><dd>{{ e.migraciones_registradas }}</dd></div>
         <div><dt>Migraciones pendientes</dt><dd>{{ e.migraciones_pendientes }}</dd></div>
+        <div><dt>Super administradores con rol</dt><dd>{{ e.superadmins_con_rol }} <span>de {{ e.superadmins }}</span></dd></div>
       </dl>
 
       @if (e.lista) {
-        <div class="chip ok banner"><i class="bi bi-check-circle"></i> La base está lista: tiene todas las tablas y vistas de la base principal.</div>
+        <div class="chip ok banner"><i class="bi bi-check-circle"></i> La base está lista: tablas, vistas y super administradores completos.</div>
       } @else {
-        <div class="chip warn banner"><i class="bi bi-exclamation-triangle"></i>
-          Faltan {{ e.faltan_tablas }} tablas@if (e.faltan_vistas?.length) { y {{ e.faltan_vistas?.length }} vistas }.
-        </div>
+        <div class="chip warn banner"><i class="bi bi-exclamation-triangle"></i> {{ pendiente(e) }}</div>
       }
       @if (!e.mismo_servidor) {
         <div class="chip bad banner"><i class="bi bi-hdd-network"></i> La base está en otro servidor. Las vistas centrales exigen el mismo servidor que la base principal.</div>
@@ -65,7 +64,7 @@
             <i class="bi bi-database-add"></i> Preparar base
           </button>
         } @else {
-          <span class="pregunta">Se crearán {{ e.faltan_tablas }} tablas y las vistas en <strong class="mono">{{ e.base_datos }}</strong>. ¿Continuar?</span>
+          <span class="pregunta">{{ pendiente(e) }} Se completará en <strong class="mono">{{ e.base_datos }}</strong> y los super administradores quedarán con acceso y rol. ¿Continuar?</span>
           <button type="button" class="btn-x primary" [disabled]="enviando()" (click)="preparar()">
             @if (enviando()) { <i class="bi bi-arrow-repeat spin"></i> Iniciando... } @else { Sí, preparar }
           </button>

@@ -131,6 +131,15 @@ export class AdministradorService {
     return this.http.post<RespuestaApi<ResultadoPrueba>>(`${this.base}/empresas/${id}/conexion/probar`, {}).pipe(map(r => r.data));
   }
 
+  // Copiar la aplicación de Azure de otra empresa
+  origenesAzure(id: number, proposito: PropositoAzure): Observable<{ id: number; nombre: string }[]> {
+    return this.http.get<RespuestaApi<{ id: number; nombre: string }[]>>(`${this.base}/empresas/${id}/azure/${proposito}/origenes`).pipe(map(r => r.data));
+  }
+
+  copiarAzure(id: number, proposito: PropositoAzure, desde: number): Observable<EmpresaDetalle> {
+    return this.http.post<RespuestaApi<EmpresaDetalle>>(`${this.base}/empresas/${id}/azure/${proposito}/copiar`, { desde }).pipe(map(r => r.data));
+  }
+
   // Estructura de la base propia de la empresa (solo super administradores)
   estructura(id: number): Observable<EstructuraBase> {
     return this.http.get<RespuestaApi<EstructuraBase>>(`${this.base}/empresas/${id}/estructura`).pipe(map(r => r.data));

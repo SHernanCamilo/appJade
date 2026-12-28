@@ -53,8 +53,54 @@ export class EmpresaAzureComponent {
     activo: [true],
   });
 
+  // Copiar la aplicación de otra empresa
+  readonly origenes = signal<{ id: number; nombre: string }[]>([]);
+  readonly origen = signal<number | null>(null);
+  readonly cargandoOrigenes = signal(false);
+  readonly copiando = signal(false);
+
+  elegirOrigen(valor: string): void {
+    this.origen.set(valor ? Number(valor) : null);
+  }
+
+  copiar(): void {
+    const p = this.editando();
+    const desde = this.origen();
+    if (!p || !desde || this.copiando()) return;
+    const nombre = this.origenes().find(o => o.id === desde)?.nombre ?? 'la otra empresa';
+    this.copiando.set(true);
+    this.errorServidor.set(null);
+    this.api.copiarAzure(this.detalle().empresa.id, p, desde).subscribe({
+      next: d => {
+        this.copiando.set(false);
+        this.editando.set(null);
+        this.toast.add({ severity: 'success', summary: 'Aplicación copiada', detail: `Se copió la configuración de ${nombre}, con su secreto cifrado.` });
+        this.guardado.emit(d);
+      },
+      error: (e: HttpErrorResponse) => {
+        this.copiando.set(false);
+        this.errorServidor.set(e.error?.message ?? 'No se pudo copiar la aplicación.');
+      },
+    });
+  }
+
+  private cargarOrigenes(p: PropositoAzure): void {
+    this.origenes.set([]);
+    this.origen.set(null);
+    this.cargandoOrigenes.set(true);
+    this.api.origenesAzure(this.detalle().empresa.id, p).subscribe({
+      next: lista => {
+        if (this.editando() !== p) return;
+        this.cargandoOrigenes.set(false);
+        this.origenes.set(lista);
+      },
+      error: () => this.cargandoOrigenes.set(false),
+    });
+  }
+
   editar(p: PropositoAzure, app: AzureApp | null): void {
     this.errorServidor.set(null);
+    this.cargarOrigenes(p);
     this.form.reset({
       tenant_id: app?.tenant_id ?? '',
       client_id: app?.client_id ?? '',

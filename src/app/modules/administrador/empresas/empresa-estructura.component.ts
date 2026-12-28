@@ -102,6 +102,16 @@ export class EmpresaEstructuraComponent {
     });
   }
 
+  /** Qué le falta a la base, en una frase. */
+  pendiente(e: EstructuraBase): string {
+    const partes: string[] = [];
+    if (e.faltan_tablas) partes.push(`${e.faltan_tablas} tablas`);
+    if (e.faltan_vistas?.length) partes.push(`${e.faltan_vistas.length} vistas`);
+    const sinRol = (e.superadmins ?? 0) - (e.superadmins_con_rol ?? 0);
+    if (sinRol > 0) partes.push(`${sinRol} super administradores sin rol`);
+    return partes.length ? `Faltan ${partes.join(', ')}.` : 'No falta nada.';
+  }
+
   private programar(): void {
     this.detener();
     if (this.enCurso()) {
