@@ -7,14 +7,15 @@ import { EmpresaDetalle } from '../administrador.models';
 import { EmpresaConexionComponent } from './empresa-conexion.component';
 import { EmpresaAzureComponent } from './empresa-azure.component';
 import { EmpresaEstructuraComponent } from './empresa-estructura.component';
+import { EmpresaDominiosComponent } from './empresa-dominios.component';
 import { ConfigEditorComponent } from '../configuracion/config-editor.component';
 
-type Seccion = 'general' | 'conexion' | 'azure' | 'config';
+type Seccion = 'general' | 'conexion' | 'azure' | 'dominios' | 'config';
 
 @Component({
   selector: 'app-empresa-detalle',
   standalone: true,
-  imports: [SkeletonModule, EmpresaConexionComponent, EmpresaAzureComponent, EmpresaEstructuraComponent, ConfigEditorComponent],
+  imports: [SkeletonModule, EmpresaConexionComponent, EmpresaAzureComponent, EmpresaEstructuraComponent, EmpresaDominiosComponent, ConfigEditorComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './empresa-detalle.component.html',
   styleUrls: ['../administrador.shared.css', './empresa-detalle.component.css'],

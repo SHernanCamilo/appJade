@@ -171,26 +171,4 @@ export class OdataLinksService {
       `${this.baseUrl}/odata/allowed-domains`
     ).pipe(map(r => r.domains ?? []));
   }
-
-  addAllowedDomain(payload: { domain: string; tenant_id: string; tenant_name: string; id_empresa?: number; descripcion?: string }): Observable<{ domain: AllowedDomain }> {
-    return this.http.post<{ domain: AllowedDomain }>(
-      `${this.baseUrl}/odata/allowed-domains`, payload
-    );
-  }
-
-  updateAllowedDomain(id: number, payload: Partial<{ domain: string; tenant_id: string; tenant_name: string; id_empresa: number; activo: boolean; descripcion: string }>): Observable<{ domain: AllowedDomain }> {
-    return this.http.put<{ domain: AllowedDomain }>(
-      `${this.baseUrl}/odata/allowed-domains/${id}`, payload
-    );
-  }
-
-  removeAllowedDomain(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/odata/allowed-domains/${id}`);
-  }
-
-  toggleDomainStatus(id: number): Observable<{ domain: AllowedDomain }> {
-    return this.http.patch<{ domain: AllowedDomain }>(
-      `${this.baseUrl}/odata/allowed-domains/${id}/toggle`, {}
-    );
-  }
 }

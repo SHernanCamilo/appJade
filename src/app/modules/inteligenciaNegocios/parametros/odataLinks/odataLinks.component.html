@@ -353,30 +353,10 @@
             </div>
 
             <div style="padding: 0 1rem;">
-              <!-- Agregar dominio desde los existentes -->
-              <div class="permissions-add-row" style="margin-bottom: 1rem;">
-                <div class="param-group" style="flex: 1;">
-                  <label class="param-label">Seleccionar dominio</label>
-                  <p-dropdown
-                    [(ngModel)]="selectedDomainId"
-                    [options]="inactiveDomainOptions"
-                    placeholder="Seleccionar dominio a activar..."
-                    [showClear]="true"
-                    [filter]="true"
-                    filterBy="label"
-                    optionLabel="label"
-                    optionValue="value"
-                    styleClass="w-full"
-                    appendTo="body">
-                  </p-dropdown>
-                </div>
-                <button
-                  class="btn-action btn-action-primary btn-add-user"
-                  (click)="activateDomain()"
-                  [disabled]="!selectedDomainId || isAddingDomain">
-                  <i class="pi pi-check" [class.pi-spin]="isAddingDomain"></i>
-                  {{ isAddingDomain ? 'Activando...' : 'Activar' }}
-                </button>
+              <div class="toolbar-info" style="margin-bottom: 1rem;">
+                <i class="pi pi-lock"></i>
+                Los dominios se administran en <strong>Administrador &rsaquo; Empresas &rsaquo; Dominios</strong>
+                (marca &laquo;Permite OData&raquo;). Aqu&iacute; solo se consultan.
               </div>
 
               <!-- Tabla de dominios -->
@@ -392,7 +372,6 @@
                     <th>Empresa</th>
                     <th>Descripción</th>
                     <th>Estado</th>
-                    <th style="width: 100px;">Acción</th>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="body" let-domain>
@@ -405,21 +384,13 @@
                         {{ domain.activo ? 'Activo' : 'Inactivo' }}
                       </span>
                     </td>
-                    <td>
-                      <button class="btn-icon-toggle" (click)="toggleDomain(domain)" [pTooltip]="domain.activo ? 'Desactivar' : 'Activar'" tooltipPosition="top">
-                        <i class="pi" [class.pi-eye]="domain.activo" [class.pi-eye-slash]="!domain.activo"></i>
-                      </button>
-                      <button class="btn-icon-danger" (click)="removeDomain(domain)" pTooltip="Eliminar" tooltipPosition="top">
-                        <i class="pi pi-trash"></i>
-                      </button>
-                    </td>
                   </tr>
                 </ng-template>
                 <ng-template pTemplate="emptymessage">
                   <tr>
-                    <td colspan="5" class="text-center py-4">
+                    <td colspan="4" class="text-center py-4">
                       <i class="pi pi-globe text-muted" style="font-size: 2rem;"></i>
-                      <p class="text-muted mt-2 mb-0">No hay dominios configurados</p>
+                      <p class="text-muted mt-2 mb-0">No hay dominios habilitados para OData</p>
                     </td>
                   </tr>
                 </ng-template>

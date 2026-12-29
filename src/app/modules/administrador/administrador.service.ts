@@ -4,7 +4,7 @@ import { Observable, catchError, map, of, shareReplay, tap } from 'rxjs';
 import {
   AccesoAdmin, ConfirmacionMfa, EstadoMfa, InicioMfa, VerificacionMfa, ConfiguracionItem, GuardarRol, PermisoCatalogo, RolAdmin, EmpresaDetalle, EmpresaListado, FiltroAuditoria, FiltroUsuarios,
   GuardarAzure, GuardarConexion, GuardarConfiguracion, NuevaEmpresa, PropositoAzure, RegistroAuditoria,
-  RespuestaApi, RespuestaPaginada, ResultadoPrueba, ResumenPlataforma, UsuarioAcceso, EstructuraBase, TrabajoEstructura,
+  RespuestaApi, RespuestaPaginada, ResultadoPrueba, ResumenPlataforma, UsuarioAcceso, EstructuraBase, TrabajoEstructura, DominioEmpresa, GuardarDominio,
 } from './administrador.models';
 
 @Injectable({ providedIn: 'root' })
@@ -129,6 +129,25 @@ export class AdministradorService {
 
   probarConexion(id: number): Observable<ResultadoPrueba> {
     return this.http.post<RespuestaApi<ResultadoPrueba>>(`${this.base}/empresas/${id}/conexion/probar`, {}).pipe(map(r => r.data));
+  }
+
+  // Dominios de correo de la empresa
+  dominiosEmpresa(id: number): Observable<DominioEmpresa[]> {
+    return this.http.get<RespuestaApi<DominioEmpresa[]>>(`${this.base}/empresas/${id}/dominios`).pipe(map(r => r.data));
+  }
+
+  guardarDominio(empresaId: number, id: number | null, d: GuardarDominio): Observable<DominioEmpresa> {
+    const url = `${this.base}/empresas/${empresaId}/dominios${id === null ? '' : '/' + id}`;
+    const pick: GuardarDominio = {
+      dominio: d.dominio, tenant_id: d.tenant_id, tenant_nombre: d.tenant_nombre, descripcion: d.descripcion,
+      activo: d.activo, permite_login: d.permite_login, permite_odata: d.permite_odata,
+    };
+    const req = id === null ? this.http.post<RespuestaApi<DominioEmpresa>>(url, pick) : this.http.put<RespuestaApi<DominioEmpresa>>(url, pick);
+    return req.pipe(map(r => r.data));
+  }
+
+  eliminarDominio(empresaId: number, id: number): Observable<void> {
+    return this.http.delete<RespuestaApi<null>>(`${this.base}/empresas/${empresaId}/dominios/${id}`).pipe(map(() => undefined));
   }
 
   // Copiar la aplicación de Azure de otra empresa

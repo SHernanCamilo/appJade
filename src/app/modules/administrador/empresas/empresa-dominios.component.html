@@ -1,0 +1,84 @@
+<div class="dominios">
+  <div class="panel-note"><i class="bi bi-globe2"></i>
+    <span>Los correos de estos dominios pueden iniciar sesión con Microsoft y, si se marca, actualizar datos desde Excel.
+      El Tenant ID asegura que solo entren cuentas de la organización de la empresa.</span></div>
+
+  <div class="toolbar-row">
+    <h3 class="titulo">Dominios <span class="cuenta">{{ dominios().length }}</span></h3>
+    @if (!lectura() && editando() === null) {
+      <button type="button" class="btn-x primary sm" (click)="nuevo()"><i class="bi bi-plus-lg"></i> Agregar dominio</button>
+    }
+  </div>
+
+  @if (error(); as msg) { <div class="chip bad banner" role="alert"><i class="bi bi-exclamation-circle"></i> {{ msg }}</div> }
+
+  @if (editando() !== null) {
+    <form [formGroup]="form" (ngSubmit)="guardar()" class="form editor" novalidate>
+      <div class="grid-2">
+        <div class="field">
+          <label for="dm-dominio">Dominio *</label>
+          <div class="con-prefijo"><span>&#64;</span>
+            <input id="dm-dominio" class="input mono" formControlName="dominio" placeholder="clinicaprimavera.com" autocomplete="off" /></div>
+          @if (invalido('dominio')) { <span class="hint err">Escriba solo el dominio, por ejemplo clinicaprimavera.com.</span> }
+        </div>
+        <div class="field">
+          <label for="dm-tenant">Tenant ID de Microsoft</label>
+          <input id="dm-tenant" class="input mono" formControlName="tenant_id" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off" />
+          @if (invalido('tenant_id')) { <span class="hint err">Formato 00000000-0000-0000-0000-000000000000.</span> }
+          @else { <span class="hint">Recomendado. Sin él no se valida la organización de la cuenta.</span> }
+        </div>
+        <div class="field">
+          <label for="dm-tnom">Nombre del tenant</label>
+          <input id="dm-tnom" class="input" formControlName="tenant_nombre" placeholder="Corporación Clínica Primavera" />
+        </div>
+        <div class="field">
+          <label for="dm-desc">Descripción</label>
+          <input id="dm-desc" class="input" formControlName="descripcion" />
+        </div>
+      </div>
+      <fieldset class="marcas">
+        <legend class="sr-only">Permisos del dominio</legend>
+        <label class="check"><input type="checkbox" formControlName="activo" /> Activo</label>
+        <label class="check"><input type="checkbox" formControlName="permite_login" /> Permite iniciar sesión</label>
+        <label class="check"><input type="checkbox" formControlName="permite_odata" /> Permite actualizar desde Excel (OData)</label>
+      </fieldset>
+      <div class="foot">
+        <button type="button" class="btn-x ghost" (click)="cancelar()">Cancelar</button>
+        <button type="submit" class="btn-x primary" [disabled]="guardando()">
+          @if (guardando()) { <i class="bi bi-arrow-repeat spin"></i> Guardando... } @else { <i class="bi bi-floppy"></i> Guardar }
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (cargando()) {
+    <p class="muted"><i class="bi bi-arrow-repeat spin"></i> Cargando dominios...</p>
+  } @else if (!dominios().length) {
+    <div class="empty"><i class="bi bi-globe"></i> Esta empresa no tiene dominios. Sus usuarios no pueden entrar con Microsoft.</div>
+  } @else {
+    <ul class="filas">
+      @for (d of dominios(); track d.id) {
+        <li class="fila" [class.apagada]="!d.activo">
+          <div class="principal">
+            <span class="mono nombre">&#64;{{ d.dominio }}</span>
+            <span class="sub">{{ d.tenant_nombre ?? 'Sin nombre de tenant' }} · <span class="mono">{{ d.tenant_id ? (d.tenant_id | slice:0:8) + '…' : 'sin Tenant ID' }}</span></span>
+          </div>
+          <div class="marcas-ver">
+            <span class="chip" [class.ok]="d.activo && d.permite_login">Inicio de sesión</span>
+            <span class="chip" [class.ok]="d.activo && d.permite_odata">Excel (OData)</span>
+            @if (!d.tenant_id) { <span class="chip warn" title="Sin Tenant ID no se valida la organización">Sin Tenant ID</span> }
+          </div>
+          @if (!lectura()) {
+            <div class="acciones">
+              <button type="button" class="btn-x ghost sm" (click)="editar(d)" [attr.aria-label]="'Editar ' + d.dominio"><i class="bi bi-pencil"></i></button>
+              <button type="button" class="btn-x ghost sm" [disabled]="guardando()" (click)="alternar(d)">{{ d.activo ? 'Desactivar' : 'Activar' }}</button>
+              <button type="button" class="btn-x danger sm" (click)="eliminar(d)" (blur)="borrando.set(null)">
+                {{ borrando() === d.id ? '¿Quitar?' : 'Quitar' }}
+              </button>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

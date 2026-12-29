@@ -123,6 +123,30 @@ export interface ResultadoPrueba {
   milisegundos: number;
 }
 
+/** Dominio de correo de una empresa (base de control). */
+export interface DominioEmpresa {
+  id: number;
+  dominio: string;
+  empresa_id: number | null;
+  tenant_id: string | null;
+  tenant_nombre: string | null;
+  activo: boolean;
+  permite_login: boolean;
+  permite_odata: boolean;
+  descripcion: string | null;
+  actualizado?: string | null;
+}
+
+export interface GuardarDominio {
+  dominio: string;
+  tenant_id: string | null;
+  tenant_nombre: string | null;
+  descripcion: string | null;
+  activo: boolean;
+  permite_login: boolean;
+  permite_odata: boolean;
+}
+
 export type EstadoTrabajoEstructura = 'en_cola' | 'ejecutando' | 'ok' | 'error';
 
 export interface TrabajoEstructura {

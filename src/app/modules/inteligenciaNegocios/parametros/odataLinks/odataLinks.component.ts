@@ -90,8 +90,6 @@ export class OdataLinksComponent implements OnInit {
   // ─── Dominios Permitidos ────────────────────────────
   allowedDomains: AllowedDomain[] = [];
   isLoadingDomains = false;
-  isAddingDomain = false;
-  selectedDomainId: number | null = null;
 
   // ─── Crear Link Dialog ──────────────────────────────
   showCreateDialog = false;
@@ -536,13 +534,6 @@ export class OdataLinksComponent implements OnInit {
 
   // ─── Dominios Permitidos ────────────────────────────
 
-  /** Opciones para el dropdown: dominios inactivos que se pueden activar */
-  get inactiveDomainOptions(): { label: string; value: number }[] {
-    return this.allowedDomains
-      .filter(d => !d.activo)
-      .map(d => ({ label: `${d.domain} (${d.tenant_name ?? 'Sin empresa'})`, value: d.id }));
-  }
-
   loadAllowedDomains(): void {
     this.isLoadingDomains = true;
     this.odataService.getAllowedDomains().subscribe({
@@ -554,46 +545,6 @@ export class OdataLinksComponent implements OnInit {
         this.isLoadingDomains = false;
         this.showError('Error al cargar dominios permitidos');
       }
-    });
-  }
-
-  activateDomain(): void {
-    if (!this.selectedDomainId) return;
-
-    this.isAddingDomain = true;
-    this.odataService.toggleDomainStatus(this.selectedDomainId).subscribe({
-      next: () => {
-        this.isAddingDomain = false;
-        this.selectedDomainId = null;
-        this.loadAllowedDomains();
-        this.showSuccess('Dominio activado correctamente');
-      },
-      error: () => {
-        this.isAddingDomain = false;
-        this.showError('Error al activar dominio');
-      }
-    });
-  }
-
-  toggleDomain(domain: AllowedDomain): void {
-    this.odataService.toggleDomainStatus(domain.id).subscribe({
-      next: () => {
-        domain.activo = !domain.activo;
-        this.showSuccess(`Dominio ${domain.activo ? 'activado' : 'desactivado'}`);
-      },
-      error: () => this.showError('Error al cambiar estado del dominio')
-    });
-  }
-
-  removeDomain(domain: AllowedDomain): void {
-    if (!confirm(`¿Eliminar el dominio ${domain.domain}? Los usuarios de este dominio perderán acceso OData.`)) return;
-
-    this.odataService.removeAllowedDomain(domain.id).subscribe({
-      next: () => {
-        this.allowedDomains = this.allowedDomains.filter(d => d.id !== domain.id);
-        this.showSuccess('Dominio eliminado');
-      },
-      error: () => this.showError('Error al eliminar dominio')
     });
   }
 }

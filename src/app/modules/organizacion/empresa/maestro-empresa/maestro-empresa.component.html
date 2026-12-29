@@ -29,7 +29,7 @@
           </button>
         </ng-container>
         <!-- Botón Nuevo Dominio - Solo visible en pestaña dominios -->
-        <button *ngIf="activeTab === 'dominios'" class="btn-action btn-action-primary" (click)="openDomainDialog()">
+        <button *ngIf="false" class="btn-action btn-action-primary" (click)="openDomainDialog()">
           <i class="pi pi-plus"></i>
           Nuevo Dominio
         </button>
@@ -283,6 +283,10 @@
 
   <!-- Tab: Dominios -->
   <div class="content-card" *ngIf="activeTab === 'dominios'">
+    <div class="alert alert-info d-flex align-items-center gap-2 m-3" role="note">
+      <i class="bi bi-shield-lock"></i>
+      <span>Los dominios permitidos se administran en <a routerLink="/administrador/empresas">Administrador &rsaquo; Empresas &rsaquo; Dominios</a>. Aqu&iacute; solo se consultan.</span>
+    </div>
     <p-table #dtDomains [value]="domains" [paginator]="true" [rows]="10" [showCurrentPageReport]="true"
       [rowsPerPageOptions]="[10, 25, 50]" [loading]="loadingDomains"
       [globalFilterFields]="['domain', 'tenant_name', 'tenant_id']"
@@ -317,7 +321,6 @@
           <th>Empresa</th>
           <th>Descripción</th>
           <th>Estado</th>
-          <th style="width: 150px">Acciones</th>
         </tr>
       </ng-template>
 
@@ -349,30 +352,14 @@
             <p-tag [value]="domain.activo ? 'Activo' : 'Inactivo'" [severity]="domain.activo ? 'success' : 'danger'">
             </p-tag>
           </td>
-          <td>
-            <div class="d-flex gap-2">
-              <p-button icon="pi pi-pencil" styleClass="p-button-rounded p-button-text p-button-info"
-                (onClick)="openDomainDialog(domain)" pTooltip="Editar" tooltipPosition="top">
-              </p-button>
-              <p-button icon="pi pi-ban" styleClass="p-button-rounded p-button-text p-button-warning"
-                (onClick)="toggleDomainStatus(domain)" [pTooltip]="domain.activo ? 'Desactivar' : 'Activar'"
-                tooltipPosition="top">
-              </p-button>
-              <p-button icon="pi pi-trash" styleClass="p-button-rounded p-button-text p-button-danger"
-                (onClick)="deleteDomain(domain)" pTooltip="Eliminar" tooltipPosition="top">
-              </p-button>
-            </div>
-          </td>
         </tr>
       </ng-template>
 
       <ng-template pTemplate="emptymessage">
         <tr>
-          <td colspan="7" class="text-center py-5">
+          <td colspan="6" class="text-center py-5">
             <i class="pi pi-globe" style="font-size: 3rem; color: #94a3b8;"></i>
             <p class="text-muted mt-3">No hay dominios registrados</p>
-            <p-button label="Crear Primer Dominio" icon="pi pi-plus" (onClick)="openDomainDialog()">
-            </p-button>
           </td>
         </tr>
       </ng-template>

@@ -20,6 +20,7 @@
           <button type="button" role="tab" [class.on]="seccion() === 'general'" [attr.aria-selected]="seccion() === 'general'" (click)="seccion.set('general')">General</button>
           <button type="button" role="tab" [class.on]="seccion() === 'conexion'" [attr.aria-selected]="seccion() === 'conexion'" (click)="seccion.set('conexion')">Base de datos</button>
           <button type="button" role="tab" [class.on]="seccion() === 'azure'" [attr.aria-selected]="seccion() === 'azure'" (click)="seccion.set('azure')">Microsoft Azure</button>
+          <button type="button" role="tab" [class.on]="seccion() === 'dominios'" [attr.aria-selected]="seccion() === 'dominios'" (click)="seccion.set('dominios')">Dominios</button>
           @if (puedeVerConfig()) {
             <button type="button" role="tab" [class.on]="seccion() === 'config'" [attr.aria-selected]="seccion() === 'config'" (click)="seccion.set('config')">Configuración</button>
           }
@@ -51,6 +52,7 @@
             @if (actuaComoSuper() && d.conexion) { <app-empresa-estructura [detalle]="d" /> }
           }
           @case ('azure') { <app-empresa-azure [detalle]="d" [lectura]="!puedeAzure()" (guardado)="actualizado($event)" /> }
+          @case ('dominios') { <app-empresa-dominios [empresaId]="d.empresa.id" [lectura]="!puedeEditar()" /> }
           @case ('config') { <app-config-editor [empresaId]="d.empresa.id" [items]="d.configuraciones" [lectura]="!puedeEditarConfig()" (guardado)="cargar(d.empresa.id)" /> }
         }
       </div>
