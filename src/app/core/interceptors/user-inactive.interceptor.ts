@@ -37,6 +37,18 @@ export const userInactiveInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => new Error('Usuario inactivo'));
       }
       
+      // Usuarios por empresa: sin perfil en la empresa activa, se elige otra empresa
+      if (error.status === 403 && error.error?.codigo === 'SIN_PERFIL_EMPRESA' && !router.url.startsWith('/seleccionar-empresa')) {
+        messageService.add({
+          severity: 'warn',
+          summary: 'Sin acceso en esta empresa',
+          detail: error.error.message || 'Tu usuario no tiene perfil en esta empresa. Elige otra.',
+          life: 8000
+        });
+        router.navigate(['/seleccionar-empresa'], { queryParams: { returnUrl: '/dashboard' } });
+        return throwError(() => error);
+      }
+
       // Para otros errores, propagar normalmente
       return throwError(() => error);
     })
