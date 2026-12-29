@@ -1,8 +1,10 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { tap, catchError } from 'rxjs/operators';
-import { throwError, BehaviorSubject, Observable, firstValueFrom } from 'rxjs';
+import { HttpContext } from '@angular/common/http';
+import { tap, catchError, map } from 'rxjs/operators';
+import { throwError, BehaviorSubject, Observable, firstValueFrom, of } from 'rxjs';
+import { SIN_AVISO_SESION } from '../../core/interceptors/auth.interceptor';
 import { PermissionService } from '../../core/services/permission.service';
 import { TokenService } from '../../core/services/token.service';
 import { SessionAvisoService } from '../../core/services/session-aviso.service';
@@ -158,27 +160,7 @@ export class AuthService {
   }
 
   private clearSession(): void {
-    this.cierrePendiente = false;
-    this.sessionAviso.ocultar();
-    if (this.maxSessionTimer) {
-      clearTimeout(this.maxSessionTimer);
-      this.maxSessionTimer = null;
-    }
-    // Detener validación de token
-    this.tokenService.stopTokenCheck();
-    // Limpiar localStorage
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('sidebar_modules');
-    this.empresaSesion.limpiar();
-    // Verificación en dos pasos del Administrador
-    sessionStorage.removeItem('admin_mfa');
-    // Actualizar el subject
-    this.currentUserSubject.next(null);
-    // Limpiar permisos
-    this.permissionService.clearPermissions();
-    // Limpiar sidebar
-    this.sidebarService.limpiarModulos();
+    this.descartarSesionLocal();
     this.router.navigate(['/login']);
   }
 
@@ -286,8 +268,45 @@ export class AuthService {
     return this.currentUserSubject.value;
   }
 
+  /** Hay sesión si el token existe y no ha vencido (el servidor lo vuelve a validar en cada llamada). */
   isAuthenticated(): boolean {
-    return !!this.token;
+    return this.tokenService.tokenVigente(this.token);
+  }
+
+  /**
+   * Pregunta al servidor si el token sigue vivo (pudo cerrarse en otra pestaña o invalidarse al renovar).
+   * No muestra avisos ni redirige: lo usa el guard de la página de inicio de sesión.
+   */
+  sesionViva(): Observable<boolean> {
+    if (!this.isAuthenticated()) {
+      return of(false);
+    }
+    return this.http.post(`${this.apiUrl}/me`, {}, { context: new HttpContext().set(SIN_AVISO_SESION, true) }).pipe(
+      map(() => true),
+      catchError((e: { status?: number }) => of(e?.status === 401 ? false : true)),
+    );
+  }
+
+  /** Limpia la sesión del navegador sin avisos ni navegación. */
+  descartarSesionLocal(): void {
+    this.cierrePendiente = false;
+    this.sessionAviso.ocultar();
+    if (this.maxSessionTimer) {
+      clearTimeout(this.maxSessionTimer);
+      this.maxSessionTimer = null;
+    }
+    // Detener validación de token
+    this.tokenService.stopTokenCheck();
+    // Limpiar localStorage
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('sidebar_modules');
+    this.empresaSesion.limpiar();
+    // Verificación en dos pasos del Administrador
+    sessionStorage.removeItem('admin_mfa');
+    this.currentUserSubject.next(null);
+    this.permissionService.clearPermissions();
+    this.sidebarService.limpiarModulos();
   }
 
   // Método para obtener datos del usuario actual desde el backend

@@ -2,14 +2,17 @@ import { Routes } from '@angular/router';
 import { LoginComponent } from './modules/auth/login/login.component';
 import { DashboardComponent } from './modules/dashboard/dashboard.component';
 import { authGuard } from './modules/auth/auth.guard';
+import { invitadoGuard } from './modules/auth/invitado.guard';
 import { tableroGuard } from './core/guards/tablero.guard';
 import { MainLayoutComponent } from './complements/layout/main-layout/main-layout.component';
 
 export const routes: Routes = [
   // Rutas públicas - Auth
-  { 
-    path: 'login', 
-    component: LoginComponent 
+  {
+    path: 'login',
+    component: LoginComponent,
+    // Con sesion viva no se muestra el formulario: se continua adentro
+    canActivate: [invitadoGuard]
   },
   // Administrador de la plataforma: página propia, fuera del layout de la aplicación
   {

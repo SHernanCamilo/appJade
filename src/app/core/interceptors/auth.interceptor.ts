@@ -7,6 +7,9 @@ import { TokenService } from '../services/token.service';
 
 const AUTH_REINTENTO = new HttpContextToken<boolean>(() => false);
 
+/** La petición solo pregunta si la sesión sigue viva: un 401 se devuelve sin avisos ni redirección. */
+export const SIN_AVISO_SESION = new HttpContextToken<boolean>(() => false);
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const tokenService = inject(TokenService);
@@ -34,7 +37,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status !== 401 || esLogin || esRenovacion || esTableroPublico) {
+      if (error.status !== 401 || esLogin || esRenovacion || esTableroPublico || req.context.get(SIN_AVISO_SESION)) {
         return throwError(() => error);
       }
 

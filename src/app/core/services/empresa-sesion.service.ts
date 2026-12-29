@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, tap } from 'rxjs';
+import { esRutaInterna, urlApp } from '../utils/url-app';
 
 /** Empresa a la que el usuario puede entrar (base de control). */
 export interface EmpresaSesion {
@@ -96,7 +97,8 @@ export class EmpresaSesionService {
         localStorage.removeItem('sidebar_modules');
         localStorage.removeItem(CLAVE_PENDIENTE);
         this.guardarDesdeRespuesta(r);
-        window.location.assign(destino.startsWith('/') ? destino : '/dashboard');
+        // Recarga completa respetando /plataform (la raíz del dominio es otra aplicación)
+        window.location.assign(urlApp(esRutaInterna(destino) ? destino : '/dashboard'));
       }),
       map(() => undefined),
     );

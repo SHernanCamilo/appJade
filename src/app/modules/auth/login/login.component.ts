@@ -5,6 +5,7 @@ import { AuthService } from '../auth.service';
 import { MicrosoftAuthService } from '../microsoft-auth.service';
 import { InactivityService } from '../../../core/services/inactivity.service';
 import { EmpresaSesionService } from '../../../core/services/empresa-sesion.service';
+import { esRutaInterna } from '../../../core/utils/url-app';
 import { CommonModule } from '@angular/common';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
@@ -49,10 +50,7 @@ export class LoginComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute
   ) {
-    // Redirigir si ya está autenticado
-    if (this.auth.isAuthenticated()) {
-      this.router.navigate(['/dashboard']);
-    }
+    // Si ya hay sesión viva, invitadoGuard (app.routes.ts) redirige antes de llegar aquí
 
     this.loginForm = this.fb.group({
       email: ['', [Validators.required, Validators.email, Validators.minLength(3)]],
@@ -61,7 +59,9 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
+    // Solo rutas internas: evita volver al login o salir de la aplicación tras iniciar sesión
+    const pedido = this.route.snapshot.queryParams['returnUrl'];
+    this.returnUrl = esRutaInterna(pedido) ? pedido : '/dashboard';
     
     const reason = this.route.snapshot.queryParams['reason'];
     if (reason === 'session_expired') {

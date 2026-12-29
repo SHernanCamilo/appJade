@@ -67,7 +67,8 @@
                   "maximumError": "15MB"
                 }
               ],
-              "outputHashing": "all"
+              "outputHashing": "all",
+              "baseHref": "/plataform/"
             },
             "development": {
               "optimization": false,

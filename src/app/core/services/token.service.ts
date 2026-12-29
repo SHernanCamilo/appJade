@@ -14,8 +14,31 @@ export class TokenService {
   private refresco: Promise<string | null> | null = null;
   private alActividad: (() => void) | null = null;
   private alExpirar: (() => void) | null = null;
+  /** Lo que hace la sesión cuando el token vence (lo registra startTokenCheck). */
+  private alVencer: (() => void) | null = null;
 
   constructor(private ngZone: NgZone) {}
+
+  /** Hay un token guardado y su fecha de vencimiento no ha pasado. */
+  tokenVigente(token: string | null = localStorage.getItem('token')): boolean {
+    return !!token && !this.isTokenExpired(token);
+  }
+
+  /**
+   * Revisa el token en el momento: al volver a la pestaña, o cuando otra pestaña cierra la sesión.
+   * Los temporizadores se frenan en pestañas en segundo plano, así que el chequeo cada minuto no basta.
+   */
+  private revisarAhora(): void {
+    if (!this.alVencer) {
+      return;
+    }
+    const token = localStorage.getItem('token');
+    if (!this.tokenVigente(token)) {
+      const fn = this.alVencer;
+      this.stopTokenCheck();
+      this.ngZone.run(() => fn());
+    }
+  }
 
   /**
    * Decodifica un token JWT y retorna el payload
@@ -136,6 +159,7 @@ export class TokenService {
    */
   startTokenCheck(onExpired: () => void, checkIntervalMs: number = 60000): void {
     this.stopTokenCheck();
+    this.alVencer = onExpired;
     this.iniciarEscucha();
 
     this.checkInterval = setInterval(() => {
@@ -171,6 +195,7 @@ export class TokenService {
     this.quitarEscucha?.();
     this.quitarEscucha = null;
     this.avisoEnviadoPara = null;
+    this.alVencer = null;
   }
 
   /**
@@ -226,7 +251,24 @@ export class TokenService {
     window.addEventListener('touchstart', onEvento, opciones);
     window.addEventListener('scroll', onEvento, { passive: true, capture: true });
 
+    // Al volver a la pestaña se revisa el token de inmediato
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        this.revisarAhora();
+      }
+    };
+    // Otra pestaña cerró la sesión (borró el token): esta también se cierra
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'token' && !e.newValue) {
+        this.revisarAhora();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('storage', onStorage);
+
     this.quitarEscucha = () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('storage', onStorage);
       window.removeEventListener('mousemove', onEvento);
       window.removeEventListener('keydown', onEvento);
       window.removeEventListener('mousedown', onEvento);

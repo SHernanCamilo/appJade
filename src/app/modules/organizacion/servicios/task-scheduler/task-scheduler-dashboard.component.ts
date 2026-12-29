@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { urlApp } from '../../../../core/utils/url-app';
 import { FormsModule } from '@angular/forms';
 import { TaskSchedulerService } from './services/task-scheduler.service';
 import { TaskStats, ScheduledTask, TaskListParams } from './models/scheduled-task.model';
@@ -315,7 +316,7 @@ export class TaskSchedulerDashboardComponent implements OnInit, OnDestroy {
     if (type) queryParams.type = type;
     
     // Navegar con parámetros de consulta
-    window.location.href = `/organizacion/servicios/task-scheduler/list${Object.keys(queryParams).length ? '?' + new URLSearchParams(queryParams).toString() : ''}`;
+    window.location.href = urlApp(`/organizacion/servicios/task-scheduler/list${Object.keys(queryParams).length ? '?' + new URLSearchParams(queryParams).toString() : ''}`);
   }
 
   detailVisible = false;
