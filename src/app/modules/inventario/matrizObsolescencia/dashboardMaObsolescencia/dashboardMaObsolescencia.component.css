@@ -636,10 +636,45 @@
 }
 
 .tabla-matriz-completa {
-  border: 1px solid #dee2e6;
-  border-radius: 8px;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
   overflow: hidden;
+  background: #fff;
 }
+.mc-cabeza { padding: 10px 14px; border-bottom: 1px solid #e4e4e7; color: #5f5f69; font-size: 12px; }
+.mc-grid { width: 100%; }
+:host ::ng-deep .mc-grid.ag-theme-alpine {
+  --ag-background-color: #fff;
+  --ag-header-background-color: #f7f7f8;
+  --ag-header-foreground-color: #5f5f69;
+  --ag-foreground-color: #18181b;
+  --ag-border-color: #e4e4e7;
+  --ag-row-border-color: #e4e4e7;
+  --ag-row-hover-color: #f7f7f8;
+  --ag-odd-row-background-color: #fff;
+  --ag-font-size: 13px;
+  --ag-header-column-separator-display: none;
+  --ag-borders: none;
+  --ag-wrapper-border-radius: 0;
+  --ag-cell-horizontal-padding: 12px;
+}
+:host ::ng-deep .mc-grid .ag-root-wrapper { border: 0; }
+:host ::ng-deep .mc-grid .ag-header { border-bottom: 1px solid #e4e4e7; }
+:host ::ng-deep .mc-grid .ag-header-cell-text { font-size: 12.5px; font-weight: 500; }
+:host ::ng-deep .mc-grid .ag-floating-filter { background: #f7f7f8; }
+:host ::ng-deep .mc-grid .ag-paging-panel { border-top: 1px solid #e4e4e7; color: #5f5f69; }
+:host ::ng-deep .mc-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+:host ::ng-deep .mc-tag--success { color: #047857; background: #d1fae5; }
+:host ::ng-deep .mc-tag--info { color: #1d4ed8; background: #dbeafe; }
+:host ::ng-deep .mc-tag--warn { color: #b45309; background: #fef3c7; }
+:host ::ng-deep .mc-tag--danger { color: #b91c1c; background: #fee2e2; }
 
 .matriz-completa-table {
   font-size: 0.85rem;

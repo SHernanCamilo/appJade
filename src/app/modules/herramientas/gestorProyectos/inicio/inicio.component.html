@@ -1,0 +1,215 @@
+@if (data(); as d) {
+  <div class="rejilla" [class.con-agenda]="agenda()">
+    <div class="gp-pagina">
+      <section class="gp-tarjeta resumen">
+        <div class="gp-entre">
+          <h2>Resumen de desempeño</h2>
+          <div class="gp-fila">
+            <div class="gp-segmento">
+              @for (p of periodos; track p.id) {
+                <button type="button" [class.activo]="periodo() === p.id" (click)="cambiarPeriodo(p.id)">{{ p.nombre }}</button>
+              }
+            </div>
+            <button type="button" class="gp-icono" [title]="agenda() ? 'Ocultar agenda' : 'Mostrar agenda'" (click)="agenda.set(!agenda())">
+              <i class="bi bi-layout-sidebar-reverse"></i>
+            </button>
+          </div>
+        </div>
+        <div class="kpis">
+          <div>
+            <span><i class="bi bi-check-circle"></i> Completadas</span>
+            <div><strong>{{ d.kpis.completadas }}</strong><gp-tendencia [valores]="tendencias().completadas" /></div>
+            <p>
+              @if (d.kpis.completadas_variacion !== null) {
+                <b [class.bien]="d.kpis.completadas_variacion >= 0" [class.alerta]="d.kpis.completadas_variacion < 0">{{ signo(d.kpis.completadas_variacion, '%') }}</b>
+                frente al periodo anterior
+              } @else { Sin datos del periodo anterior }
+            </p>
+          </div>
+          <div>
+            <span><i class="bi bi-clock"></i> Abiertas</span>
+            <div><strong>{{ d.kpis.abiertas }}</strong><gp-tendencia [valores]="tendencias().abiertas" /></div>
+            <p><b>{{ signo(d.kpis.abiertas_diferencia) }}</b> {{ d.kpis.en_progreso }} en progreso</p>
+          </div>
+          <div>
+            <span><i class="bi bi-exclamation-triangle"></i> Vencidas</span>
+            <div><strong>{{ d.kpis.vencidas }}</strong><gp-tendencia [valores]="tendencias().vencidas" /></div>
+            <p>
+              <b [class.bien]="d.kpis.vencidas_diferencia < 0" [class.alerta]="d.kpis.vencidas_diferencia > 0">{{ signo(d.kpis.vencidas_diferencia) }}</b>
+              {{ d.kpis.vencidas ? 'Requieren atención' : 'Todo al día' }}
+            </p>
+          </div>
+          <div>
+            <span><i class="bi bi-bullseye"></i> Entrega a tiempo</span>
+            <div><strong>{{ d.kpis.a_tiempo === null ? '—' : d.kpis.a_tiempo + '%' }}</strong><gp-tendencia [valores]="tendencias().a_tiempo" /></div>
+            <p>
+              @if (d.kpis.a_tiempo_diferencia !== null) {
+                <b [class.bien]="d.kpis.a_tiempo_diferencia >= 0" [class.alerta]="d.kpis.a_tiempo_diferencia < 0">{{ signo(d.kpis.a_tiempo_diferencia, ' pts') }}</b>
+              }
+              {{ d.kpis.a_tiempo === null ? 'Sin entregas con fecha' : 'De las tareas con fecha' }}
+            </p>
+          </div>
+        </div>
+        <footer class="gp-entre">
+          <span class="gp-suave"><i class="bi bi-info-circle"></i>
+            Se completaron {{ d.kpis.completadas }} tareas {{ frase() }} y quedan {{ d.kpis.abiertas }} abiertas.
+            @if (seguimientosVencidos().length) {
+              <button type="button" class="gp-enlace gp-rojo" (click)="abrirSeguimiento(seguimientosVencidos()[0])">
+                · {{ seguimientosVencidos().length }} {{ seguimientosVencidos().length === 1 ? 'seguimiento vencido' : 'seguimientos vencidos' }}
+              </button>
+            }
+          </span>
+          <a routerLink="/herramientas/gestorProyectos/reportes"><strong>Ver analítica completa</strong> <i class="bi bi-arrow-right"></i></a>
+        </footer>
+      </section>
+
+      <div class="graficos">
+        <section class="gp-tarjeta">
+          <header class="gp-entre">
+            <div><h2>Ritmo de avance</h2><small>Tareas completadas frente a creadas</small></div>
+            <div class="gp-leyenda">
+              @for (s of ritmo(); track s.nombre) { <span><i [style.background]="s.color"></i>{{ s.nombre }}</span> }
+            </div>
+          </header>
+          <div class="cuerpo">
+            <div class="gp-cifras">
+              <div><small>Completadas</small><strong>{{ d.kpis.completadas }}</strong></div>
+              <div><small>Frente al anterior</small><strong>{{ signo(d.kpis.completadas_diferencia) }}</strong></div>
+              <div><small>A tiempo</small><strong>{{ d.kpis.a_tiempo === null ? '—' : d.kpis.a_tiempo + '%' }}</strong></div>
+            </div>
+            <gp-grafico [series]="ritmo()" [etiquetas]="etiquetas()" />
+          </div>
+        </section>
+
+        <section class="gp-tarjeta">
+          <header><h2>Carga por proyecto</h2><small>Tareas abiertas en cada momento</small></header>
+          <div class="cuerpo">
+            @if (principal(); as p) {
+              <div class="gp-cifras">
+                <div><small>Abiertas hoy</small><strong>{{ d.kpis.abiertas }}</strong></div>
+                <div class="gp-corta"><small>Mayor carga</small><strong class="gp-corta">{{ p.nombre }} · {{ p.parte }}%</strong></div>
+              </div>
+              <div class="gp-leyenda">
+                @for (p of d.carga.proyectos; track p.id) { <span><i [style.background]="p.color"></i>{{ p.nombre }}</span> }
+              </div>
+              <div class="barras">
+                @for (b of barras(); track $index) {
+                  <div>
+                    <div class="columna">
+                      @for (p of b.partes; track p.id) {
+                        <span [style.height.%]="p.valor / maximoCarga() * 100" [style.background-color]="p.color" [title]="p.nombre + ': ' + p.valor"></span>
+                      }
+                    </div>
+                    <small>{{ b.etiqueta }}</small>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="gp-vacio"><i class="bi bi-inbox"></i>No hay tareas abiertas.</div>
+            }
+          </div>
+        </section>
+      </div>
+
+      <section class="gp-tarjeta">
+        <header class="gp-entre">
+          <div><h2>Cola de tareas</h2><small>{{ cola().length }} de {{ d.cola.length }} tareas</small></div>
+          <div class="gp-fila">
+            <div class="gp-con-icono"><i class="bi bi-search"></i>
+              <input #texto class="gp-control" type="text" placeholder="Buscar tareas" [value]="buscar()" (input)="filtrar(texto.value)"></div>
+            <button type="button" class="gp-boton" [class.marcado]="excepciones()" title="Solo vencidas o bloqueadas"
+              (click)="excepciones.set(!excepciones()); pagina.set(0)"><i class="bi bi-funnel"></i> Excepciones</button>
+          </div>
+        </header>
+        @if (visibles().length) {
+          <div class="gp-tabla-marco">
+            <table class="gp-tabla">
+              <thead>
+                <tr>
+                  @for (c of columnas; track c.id) {
+                    <th><button type="button" (click)="ordenar(c.id)">{{ c.nombre }}
+                      <i class="bi" [class]="orden()?.columna !== c.id ? 'bi-chevron-expand' : orden()!.asc ? 'bi-arrow-up' : 'bi-arrow-down'"></i></button></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of visibles(); track t.id) {
+                  <tr tabindex="0" (click)="abrir(t)" (keydown.enter)="abrir(t)">
+                    <td><strong>{{ t.codigo }}</strong><small>{{ fechaCorta(t.created_at) }}</small></td>
+                    <td><div class="gp-persona-linea"><gp-avatares [nombres]="t.responsables" [tam]="28" />
+                      <div class="gp-corta">{{ t.asignado || 'Sin asignar' }}<small class="gp-corta">{{ t.asignado_cargo }}</small></div></div></td>
+                    <td class="entregable"><div class="gp-corta"><strong>{{ t.titulo }}</strong></div><small class="gp-corta">{{ t.proyecto }}</small></td>
+                    <td><div class="gp-fila"><div class="gp-barra-avance" [style.--c]="colorEstado[t.estado]"><span [style.width.%]="t.progreso"></span></div>
+                      <small>{{ t.progreso }}%</small></div></td>
+                    <td><strong>{{ t.estimacion_horas ? t.estimacion_horas + ' h' : '—' }}</strong>
+                      <small>{{ t.subtareas ? t.subtareas_hechas + '/' + t.subtareas + ' subtareas' : 'Sin subtareas' }}</small></td>
+                    <td [class.gp-rojo]="t.vencida">{{ fechaCorta(t.fecha_vencimiento) }}</td>
+                    <td><gp-estado [valor]="t.estado" [editable]="estado.puedeEditar(t)" (cambio)="estado.actualizar(t.id, { estado: $event })" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="gp-pie">
+            <label class="gp-fila">Filas
+              <gp-select class="gp-select-auto" [valor]="porPagina()" (valorChange)="porPagina.set(+$event!); pagina.set(0)"
+                [opciones]="opcionesFilas" etiqueta="Filas" /></label>
+            <div class="gp-fila">
+              <span>Página {{ pagina() + 1 }} de {{ paginas() }}</span>
+              <button type="button" class="gp-icono" aria-label="Anterior" [disabled]="pagina() === 0" (click)="pagina.set(pagina() - 1)"><i class="bi bi-chevron-left"></i></button>
+              <button type="button" class="gp-icono" aria-label="Siguiente" [disabled]="pagina() + 1 >= paginas()" (click)="pagina.set(pagina() + 1)"><i class="bi bi-chevron-right"></i></button>
+            </div>
+          </div>
+        } @else {
+          <div class="gp-vacio"><i class="bi bi-check2-all"></i>{{ d.cola.length ? 'Ninguna tarea coincide con el filtro.' : 'No hay tareas pendientes.' }}</div>
+        }
+      </section>
+    </div>
+
+    @if (agenda()) {
+      <aside class="gp-tarjeta agenda">
+        <div class="gp-entre">
+          <h2>{{ tituloMes() }}</h2>
+          <div>
+            <button type="button" class="gp-icono" aria-label="Mes anterior" (click)="moverMes(-1)"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" class="gp-icono" aria-label="Mes siguiente" (click)="moverMes(1)"><i class="bi bi-chevron-right"></i></button>
+          </div>
+        </div>
+        <div class="mes">
+          @for (n of diasSemana; track n) { <small>{{ n }}</small> }
+          @for (c of calendario(); track c.iso) {
+            <button type="button" [class.fuera]="c.fuera" [class.hoy]="c.hoy" [class.elegido]="c.iso === dia()" [class.con-tareas]="c.tareas" [class.con-seguimiento]="c.seguimiento" (click)="dia.set(c.iso)">{{ c.numero }}</button>
+          }
+        </div>
+        <div class="gp-entre titulo-dia">
+          <h2>{{ dia() === hoy ? 'Hoy' : tituloDia() }}</h2>
+          <span class="gp-suave">{{ delDia().length }}</span>
+        </div>
+        @for (t of delDia(); track t.id) {
+          <button type="button" class="evento" [style.--c]="t.proyecto_color" (click)="abrir(t)">
+            <span class="gp-corta">{{ t.titulo }}</span>
+            <small class="gp-corta">{{ t.codigo }} · {{ rango(t) }} · {{ t.asignado || 'Sin asignar' }}</small>
+          </button>
+        } @empty {
+          @if (!seguimientosDelDia().length) { <p class="gp-suave">No quedan tareas este día.</p> }
+        }
+        @if (seguimientosDelDia().length) {
+          <h2 class="titulo-dia">Seguimientos del {{ tituloDia() }}</h2>
+          @for (s of seguimientosDelDia(); track s.id_tarea) {
+            <button type="button" class="evento seguimiento" [class.gp-rojo]="s.vencido" [style.--c]="s.proyecto_color" (click)="abrirSeguimiento(s)">
+              <span class="gp-corta">{{ s.titulo }}</span><small class="gp-corta">{{ s.codigo }} · {{ s.asignado || 'Sin asignar' }}</small>
+            </button>
+          }
+        }
+        @if (estado.puede('tareas-crear')) {
+          <button type="button" class="gp-boton" (click)="estado.nuevaTarea({ fecha_vencimiento: dia() })"><i class="bi bi-plus-lg"></i> Tarea para este día</button>
+        }
+      </aside>
+    }
+  </div>
+} @else if (fallo()) {
+  <div class="gp-tarjeta gp-vacio"><i class="bi bi-cloud-slash"></i>No se pudo cargar el resumen.<br>
+    <button type="button" class="gp-boton" (click)="cargar()">Reintentar</button></div>
+} @else {
+  <div class="gp-pagina"><div class="gp-carga"></div><div class="gp-carga"></div></div>
+}

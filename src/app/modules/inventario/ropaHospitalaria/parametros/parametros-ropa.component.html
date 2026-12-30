@@ -2,43 +2,35 @@
   <p-toast position="top-right"></p-toast>
   <p-confirmDialog></p-confirmDialog>
 
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" routerLink="/inventario">
-        <i class="pi pi-arrow-left"></i>
-        Volver
-      </button>
+  <div class="topbar">
+    <div class="migas">
+      <a routerLink="/inventario"><i class="pi pi-arrow-left"></i> Inventario</a>
+      <span class="sep">/</span>
+      <span>Ropa Hospitalaria</span>
+      <span class="sep">/</span>
+      <strong>Parámetros</strong>
     </div>
-
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="bi bi-sliders me-2"></i>
-          Par&aacute;metros
-        </h1>
-        <p class="page-subtitle-modern">
-          Prendas, cupos de cada unidad y la constante que el conteo copia al agregar una l&iacute;nea.
-        </p>
-      </div>
-
-      <div class="header-actions">
-        <button *ngIf="pestana === 'prendas'" type="button" class="btn-action btn-action-primary" (click)="abrirCrearPrenda()">
-          <i class="pi pi-plus"></i>
-          Nuevo
-        </button>
-        <button *ngIf="pestana === 'cupos'" type="button" class="btn-action btn-action-primary" (click)="abrirAgregarUnidad()">
-          <i class="pi pi-plus"></i>
-          Agregar unidad
-        </button>
-        <button *ngIf="pestana === 'constantes'" type="button" class="btn-action btn-action-primary" (click)="abrirCrearConstante()">
-          <i class="pi pi-plus"></i>
-          Nuevo
-        </button>
-      </div>
+    <div class="header-actions">
+      <button *ngIf="pestana === 'prendas'" type="button" class="btn-action btn-action-dark" (click)="abrirCrearPrenda()">
+        <i class="pi pi-plus"></i>
+        Nuevo
+      </button>
+      <button *ngIf="pestana === 'cupos'" type="button" class="btn-action btn-action-dark" (click)="abrirAgregarUnidad()">
+        <i class="pi pi-plus"></i>
+        Agregar unidad
+      </button>
+      <button *ngIf="pestana === 'constantes'" type="button" class="btn-action btn-action-dark" (click)="abrirCrearConstante()">
+        <i class="pi pi-plus"></i>
+        Nuevo
+      </button>
     </div>
   </div>
 
   <div class="dashboard-content">
+    <div class="titulo-bloque">
+      <h1>Parámetros</h1>
+      <p>Prendas, cupos de cada unidad y la constante que el conteo copia al agregar una línea.</p>
+    </div>
 <div class="rh-wrap">
 
   <nav class="rh-tabs">

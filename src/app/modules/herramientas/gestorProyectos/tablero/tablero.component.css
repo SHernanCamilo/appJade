@@ -1,0 +1,23 @@
+.filtros { flex-wrap: wrap; }
+.persona { width: 190px; }
+.tablero { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(280px, 1fr); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 12px; }
+.columna {
+  display: flex; flex-direction: column; gap: 8px; padding: 8px; min-height: 180px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 28%, var(--borde));
+  background: color-mix(in srgb, var(--c) 7%, var(--fondo));
+}
+.columna.destino { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--fondo)); }
+.columna > header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; min-height: 30px; }
+.columna h2 b { margin-left: 4px; padding: 1px 6px; border-radius: 5px; background: var(--activo); font-size: 11px; }
+.ficha {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px; border-radius: 10px; cursor: pointer;
+  background: color-mix(in srgb, var(--c) 4%, var(--tarjeta)); border: 1px solid var(--borde);
+}
+.ficha:hover { border-color: var(--borde-fuerte); }
+.ficha.tomada { opacity: .4; }
+.ficha h3 { font-size: 13.5px; font-weight: 600; line-height: 1.4; min-height: 34px; overflow-wrap: anywhere; }
+.linea { flex-wrap: nowrap; }
+.ficha small .gp-punto { display: inline-block; margin-right: 3px; vertical-align: 1px; }
+.ficha footer { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+.persona-nombre { flex: 1; }
+.hueco { padding: 26px 8px; text-align: center; border: 1px dashed var(--borde); border-radius: 10px; color: var(--tenue) !important; }

@@ -1,0 +1,145 @@
+<section class="gp-tarjeta gantt">
+  <header class="gp-entre">
+    <div class="gp-fila">
+      <button type="button" class="gp-boton" (click)="irHoy()">Hoy</button>
+      <button type="button" class="gp-icono" aria-label="Mes anterior" (click)="mover(-1)"><i class="bi bi-chevron-left"></i></button>
+      <button type="button" class="gp-icono" aria-label="Mes siguiente" (click)="mover(1)"><i class="bi bi-chevron-right"></i></button>
+      <h2>{{ titulo() }}</h2>
+    </div>
+    <div class="gp-fila">
+      @if (estado.verTodo()) {
+        <div class="gp-segmento">
+          <button type="button" [class.activo]="!equipo()" (click)="verEquipo(false)">Mías</button>
+          <button type="button" [class.activo]="equipo()" (click)="verEquipo(true)">Todo el equipo</button>
+        </div>
+      }
+      <button type="button" class="gp-boton" [class.marcado]="conHechas()" (click)="alternarTerminadas()"><i class="bi bi-check2"></i> Terminadas</button>
+      @if (estado.puede('tareas-crear')) {
+        <label class="gp-boton">
+          <i class="bi bi-upload"></i> Cargar plan
+          <input type="file" accept=".xlsx,.xls" hidden (change)="elegirPlan($event)">
+        </label>
+      }
+      <div class="gp-segmento">
+        @for (e of escalas; track e.px) {
+          <button type="button" [class.activo]="px() === e.px" (click)="escalar(e.px)">{{ e.nombre }}</button>
+        }
+      </div>
+    </div>
+  </header>
+
+  @if (cargue(); as plan) {
+    <div class="cargue">
+      @if (plan.hojas?.length) {
+        <p>El archivo tiene varias hojas. Elige la que vas a cargar.</p>
+        <div class="gp-fila">
+          @for (hoja of plan.hojas; track hoja) {
+            <button type="button" class="gp-boton" (click)="elegirHoja(hoja)">{{ hoja }}</button>
+          }
+        </div>
+      } @else {
+        <div class="gp-entre">
+          <div>
+            <strong>Hoja {{ plan.hoja }}</strong>
+            <p>{{ plan.proyectos?.length }} proyectos · {{ plan.tareas }} tareas · {{ plan.subtareas }} subtareas</p>
+          </div>
+          <div class="gp-fila">
+            <button type="button" class="gp-boton" (click)="cancelarCargue()">Cancelar</button>
+            <button type="button" class="gp-boton gp-boton-fuerte" [disabled]="cargandoPlan()" (click)="confirmarCargue()">Cargar</button>
+          </div>
+        </div>
+        <ul>
+          @for (p of plan.proyectos; track p.nombre) {
+            <li>{{ p.nombre }} · {{ p.tareas }} tareas · {{ p.subtareas }} subtareas @if (p.existe) { · ya existe }</li>
+          }
+        </ul>
+        @for (aviso of plan.avisos; track aviso) {
+          <p class="gp-suave">{{ aviso }}</p>
+        }
+      }
+    </div>
+  }
+
+  <div #marco class="marco" [class.con-cargue]="!!cargue()">
+    <div class="lienzo" [style.--px.px]="px()" [style.width]="'calc(var(--tabla) + ' + anchoTotal() + 'px)'">
+      <div class="fila cabecera">
+        <div class="tabla"><span>Nombre</span><span>Estado</span><span>Resp.</span><span>Vence</span></div>
+        <div class="pista">
+          <div class="semanas">@for (s of semanas(); track s) { <span>{{ s }}</span> }</div>
+          <div class="dias">
+            @for (d of dias(); track d.iso) { <span [class.finde]="d.finde">@if (px() >= 40) { {{ d.nombre }} }@if (px() >= 40 || d.nombre === 'lun') { {{ d.numero }} }</span> }
+          </div>
+        </div>
+      </div>
+
+      <div class="cuerpo">
+        <div class="fondo" aria-hidden="true">
+          @if (xHoy() !== null) { <i class="hoy" [style.left.px]="xHoy()"></i> }
+        </div>
+        @for (f of filas(); track f.clave) {
+          @if (f.tipo === 'grupo') {
+            <div class="fila grupo">
+              <div class="tabla">
+                <span class="nombre">
+                  <button type="button" class="plegar" [attr.aria-expanded]="!cerrados().has(f.clave)" (click)="alternar(f.clave)">
+                    <i class="bi" [class]="cerrados().has(f.clave) ? 'bi-chevron-right' : 'bi-chevron-down'"></i></button>
+                  <i class="gp-punto" [style.background]="f.color"></i>
+                  <strong class="gp-corta">{{ f.nombre }}</strong><gp-anillo [valor]="f.avance" [tam]="14" />
+                </span>
+                <small>{{ f.total }} {{ f.total === 1 ? 'tarea' : 'tareas' }}</small><span></span>
+                @if (estado.puede('tareas-crear')) {
+                  <button type="button" class="gp-icono" title="Agregar tarea al proyecto"
+                    (click)="estado.nuevaTarea({ id_proyecto: f.id_proyecto })"><i class="bi bi-plus-lg"></i></button>
+                }
+              </div>
+              <div class="pista">
+                @if (f.barra; as b) {
+                  <div class="barra-grupo" [style.left.px]="b.x" [style.width.px]="b.ancho"><span [style.width.%]="f.avance"></span></div>
+                }
+              </div>
+            </div>
+          } @else {
+            <div class="fila">
+              <div class="tabla">
+                <span class="nombre" [style.padding-left.px]="18 + f.nivel * 20">
+                  @if (f.hijas) {
+                    <button type="button" class="plegar" [attr.aria-expanded]="!cerrados().has(f.clave)" (click)="alternar(f.clave)">
+                      <i class="bi" [class]="cerrados().has(f.clave) ? 'bi-chevron-right' : 'bi-chevron-down'"></i></button>
+                  }
+                  <i class="gp-punto" [attr.data-estado]="f.tarea.estado"></i>
+                  <button type="button" class="enlace gp-corta" [title]="f.tarea.titulo" (click)="estado.abrirTarea(f.tarea.id)">{{ f.tarea.titulo }}</button>
+                </span>
+                <gp-estado [valor]="f.tarea.estado" [editable]="estado.puedeEditar(f.tarea)" (cambio)="estado.actualizar(f.tarea.id, { estado: $event })" />
+                <gp-avatares [nombres]="f.tarea.responsables" [tam]="22" />
+                <span [class.gp-rojo]="f.tarea.vencida">{{ fechaCorta(f.tarea.fecha_vencimiento) }}</span>
+              </div>
+              <div class="pista">
+                @if (f.barra; as b) {
+                  <div class="barra" [style.--c]="f.tarea.proyecto_color" [style.left.px]="b.x" [style.width.px]="b.ancho"
+                    [class.arrastrando]="arrastre()?.id === f.tarea.id"
+                    [title]="f.tarea.titulo + ' · ' + f.tarea.progreso + '%'"
+                    (pointerdown)="tomar($event, f.tarea, 'mover')" (pointermove)="arrastrar($event)" (pointerup)="soltar($event, f.tarea)" (pointercancel)="arrastre.set(null)">
+                    <span [style.width.%]="f.tarea.progreso"></span>
+                    @if (estado.puedeEditar(f.tarea)) {
+                      <i class="asa" (pointerdown)="tomar($event, f.tarea, 'fin')" (pointermove)="arrastrar($event)" (pointerup)="soltar($event, f.tarea)"></i>
+                    }
+                  </div>
+                  <span class="rotulo" [style.left.px]="b.x + b.ancho + 7">{{ f.tarea.titulo }}</span>
+                } @else if (estado.puedeEditar(f.tarea) && f.tarea.estado !== 'hecha') {
+                  <button type="button" class="programar" [style.left.px]="(xHoy() ?? 0) + 10" (click)="programar(f.tarea)"><i class="bi bi-calendar-plus"></i> Programar</button>
+                }
+              </div>
+            </div>
+          }
+        } @empty {
+          <div class="gp-vacio vacio">
+            @if (cargando()) { Cargando tareas… } @else {
+              <i class="bi bi-calendar2-check"></i>{{ equipo() ? 'Aún no hay tareas.' : 'No tienes tareas asignadas.' }}
+            }
+          </div>
+        }
+        @if (filas().length) { <div class="fila resto"><div class="tabla"></div></div> }
+      </div>
+    </div>
+  </div>
+</section>

@@ -2,64 +2,45 @@
   <p-toast position="top-right"></p-toast>
   <p-confirmDialog></p-confirmDialog>
 
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" routerLink="/inventario">
-        <i class="pi pi-arrow-left"></i>
-        Volver
-      </button>
+  <div class="topbar ri-no-print">
+    <div class="migas">
+      <a routerLink="/inventario"><i class="pi pi-arrow-left"></i> Inventario</a>
+      <span class="sep">/</span>
+      <span>Ropa Hospitalaria</span>
+      <span class="sep">/</span>
+      <strong>{{ soloLectura && documento ? 'Inventario ' + documento.consecutivo : 'Inventario' }}</strong>
     </div>
-
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="bi bi-clipboard-check me-2"></i>
-          {{ soloLectura && documento ? 'Inventario ' + documento.consecutivo : 'Nuevo inventario' }}
-        </h1>
-        <p class="page-subtitle-modern">{{ subtitulo }}</p>
-      </div>
-
-      <div class="header-actions">
-        <button *ngIf="documento" type="button" class="btn-action btn-action-outline" (click)="imprimir()">
-          <i class="pi pi-print"></i>
-          Imprimir
-        </button>
-        <a *ngIf="soloLectura" class="btn-action btn-action-outline" routerLink="/inventario/ropaHospitalaria/inventario">Nueva toma</a>
-        <button *ngIf="documento && !soloLectura" type="button" class="btn-action btn-action-outline" (click)="limpiar()">
-          <i class="pi pi-eraser"></i>
-          Limpiar
-        </button>
-        <button *ngIf="documento && !soloLectura" type="button" class="btn-action btn-action-primary" [disabled]="!puedeGuardar" (click)="guardar()">
-          <i class="pi pi-save"></i>
-          Guardar
-        </button>
-      </div>
+    <div class="header-actions">
+      <button *ngIf="documento" type="button" class="btn-action btn-action-secondary" (click)="imprimir()">
+        <i class="pi pi-print"></i>
+        Imprimir
+      </button>
+      <a *ngIf="soloLectura" class="btn-action btn-action-secondary" routerLink="/inventario/ropaHospitalaria/inventario">Nueva toma</a>
+      <button *ngIf="documento && !soloLectura" type="button" class="btn-action btn-action-secondary" (click)="limpiar()">
+        <i class="pi pi-eraser"></i>
+        Limpiar
+      </button>
+      <button *ngIf="documento && !soloLectura && !borradorGuardado" type="button" class="btn-action btn-action-secondary" [disabled]="!puedeGuardar" (click)="guardar()">
+        <i class="pi pi-save"></i>
+        Guardar
+      </button>
+      <button *ngIf="documento && !soloLectura" type="button" class="btn-action btn-action-success" [disabled]="!puedeConfirmar" (click)="confirmarToma()">
+        <i class="pi pi-check"></i>
+        Confirmar
+      </button>
     </div>
   </div>
 
   <div class="dashboard-content">
+    <div class="titulo-bloque">
+      <h1>{{ soloLectura && documento ? 'Inventario ' + documento.consecutivo : 'Nuevo inventario' }}</h1>
+      <p>{{ subtitulo }}</p>
+    </div>
 <div class="ri-wrap" *ngIf="documento">
 
   <section class="ri-card">
     <h3>Unidad funcional</h3>
-    <div class="ri-grid ri-grid--5">
-      <label class="ri-campo">
-        Empresa
-        <p-dropdown
-          [options]="empresas"
-          [ngModel]="empresaId"
-          (ngModelChange)="alElegirEmpresa($event)"
-          optionLabel="nombre"
-          optionValue="id"
-          placeholder="Seleccionar"
-          [filter]="true"
-          filterBy="nombre"
-          [showClear]="debeElegirEmpresa && !soloLectura"
-          [disabled]="soloLectura || !debeElegirEmpresa"
-          appendTo="body"
-          styleClass="ropa-select">
-        </p-dropdown>
-      </label>
+    <div class="ri-grid ri-grid--4">
       <label class="ri-campo">
         Sucursal
         <p-dropdown
@@ -72,7 +53,7 @@
           [filter]="true"
           filterBy="nombre"
           [showClear]="!soloLectura"
-          [disabled]="soloLectura || !empresaId"
+          [disabled]="soloLectura"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>

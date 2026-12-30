@@ -6,7 +6,7 @@
 .ri-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 0.95rem 1rem 1rem; }
 .ri-card h3 { margin: 0 0 0.8rem; color: #374151; font-size: 0.95rem; font-weight: 650; }
 .ri-grid { display: grid; gap: 0.75rem; align-items: end; }
-.ri-grid--5 { grid-template-columns: 1.1fr 1.1fr 1.1fr 1.5fr 0.8fr; }
+.ri-grid--4 { grid-template-columns: 1.1fr 1.1fr 1.5fr 0.8fr; }
 .ri-grid--linea { grid-template-columns: 1.6fr 0.7fr 0.8fr 1.1fr 0.7fr auto; }
 .ri-campo { display: flex; flex-direction: column; gap: 0.3rem; color: #4b5563; font-size: 0.8rem; }
 .ri-input, .ri-comentario, .ri-btn { font: inherit; }
@@ -34,12 +34,12 @@
 .ri-estado a { margin-left: 0.5rem; }
 
 @media (max-width: 980px) {
-  .ri-grid--5, .ri-grid--linea { grid-template-columns: 1fr 1fr; }
+  .ri-grid--4, .ri-grid--linea { grid-template-columns: 1fr 1fr; }
   .ri-btn--add { width: auto; padding: 0 0.9rem; }
 }
 
 @media print {
-  .ri-no-print { display: none !important; }
+  .ri-no-print, .topbar { display: none !important; }
   .ri-wrap { max-width: none; padding: 0; }
   .ri-card { break-inside: avoid; box-shadow: none; }
 }

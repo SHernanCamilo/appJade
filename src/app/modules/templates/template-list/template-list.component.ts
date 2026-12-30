@@ -5,7 +5,9 @@ import { FormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { TemplateService } from '../services/template.service';
+import { ReportService } from '../services/report.service';
 import { Template } from '../interfaces/template.interface';
+import { ReportDefinition } from '../interfaces/report.interface';
 
 @Component({
   selector: 'app-template-list',
@@ -15,12 +17,15 @@ import { Template } from '../interfaces/template.interface';
   styleUrls: ['./template-list.component.css']
 })
 export class TemplateListComponent implements OnInit, OnDestroy {
+  activeTab: 'templates' | 'reports' = 'templates';
   templates: Template[] = [];
   filteredTemplates: Template[] = [];
+  reports: ReportDefinition[] = [];
+  filteredReports: ReportDefinition[] = [];
   selectedCategory: string | null = null;
   loading: boolean = false;
   error: string | null = null;
-  
+
   categories: string[] = [
     'Informes',
     'Contratos',
@@ -33,11 +38,13 @@ export class TemplateListComponent implements OnInit, OnDestroy {
 
   constructor(
     private templateService: TemplateService,
+    private reportService: ReportService,
     private router: Router
   ) {}
 
   ngOnInit(): void {
     this.loadTemplates();
+    this.loadReports();
   }
 
   ngOnDestroy(): void {
@@ -45,9 +52,12 @@ export class TemplateListComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  /**
-   * Cargar todas las plantillas
-   */
+  setTab(tab: 'templates' | 'reports'): void {
+    this.activeTab = tab;
+    this.selectedCategory = null;
+    this.applyFilter();
+  }
+
   loadTemplates(): void {
     this.loading = true;
     this.error = null;
@@ -60,87 +70,107 @@ export class TemplateListComponent implements OnInit, OnDestroy {
           this.applyFilter();
           this.loading = false;
         },
-        error: (err) => {
-          console.error('Error al cargar plantillas:', err);
+        error: () => {
           this.error = 'Error al cargar las plantillas. Por favor, intente nuevamente.';
           this.loading = false;
         }
       });
   }
 
-  /**
-   * Filtrar plantillas por categoría
-   */
+  loadReports(): void {
+    this.reportService.getAll()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: (reports) => {
+          this.reports = reports;
+          this.applyFilter();
+        },
+        error: () => {
+          if (this.activeTab === 'reports') {
+            this.error = 'Error al cargar los reportes. Por favor, intente nuevamente.';
+          }
+        }
+      });
+  }
+
   filterByCategory(category: string | null): void {
     this.selectedCategory = category;
     this.applyFilter();
   }
 
-  /**
-   * Aplicar filtro actual
-   */
   private applyFilter(): void {
     if (this.selectedCategory) {
-      this.filteredTemplates = this.templates.filter(
-        t => t.category === this.selectedCategory
-      );
+      this.filteredTemplates = this.templates.filter(t => t.category === this.selectedCategory);
+      this.filteredReports = this.reports.filter(r => r.category === this.selectedCategory);
     } else {
       this.filteredTemplates = [...this.templates];
+      this.filteredReports = [...this.reports];
     }
   }
 
-  /**
-   * Navegar a crear nueva plantilla
-   */
   navigateToCreate(): void {
     this.router.navigate(['/templates/create']);
   }
 
-  /**
-   * Navegar a editar plantilla
-   */
+  navigateToCreateReport(): void {
+    this.router.navigate(['/templates/reports/create']);
+  }
+
   navigateToEdit(id: number): void {
     this.router.navigate(['/templates/edit', id]);
   }
 
-  /**
-   * Navegar a generar documento
-   */
+  navigateToEditReport(id: number): void {
+    this.router.navigate(['/templates/reports/edit', id]);
+  }
+
   navigateToGenerate(id: number): void {
     this.router.navigate(['/templates/generate', id]);
   }
 
-  /**
-   * Eliminar plantilla con confirmación
-   */
-  deleteTemplate(template: Template): void {
-    const confirmMessage = `¿Está seguro de que desea eliminar la plantilla "${template.name}"?`;
-    
-    if (confirm(confirmMessage)) {
-      this.loading = true;
-      
-      this.templateService.delete(template.id)
-        .pipe(takeUntil(this.destroy$))
-        .subscribe({
-          next: () => {
-            // Remover de la lista local
-            this.templates = this.templates.filter(t => t.id !== template.id);
-            this.applyFilter();
-            this.loading = false;
-            alert('Plantilla eliminada exitosamente');
-          },
-          error: (err) => {
-            console.error('Error al eliminar plantilla:', err);
-            alert('Error al eliminar la plantilla. Por favor, intente nuevamente.');
-            this.loading = false;
-          }
-        });
-    }
+  navigateToRunReport(id: number): void {
+    this.router.navigate(['/templates/reports/run', id]);
   }
 
-  /**
-   * Formatear fecha para mostrar
-   */
+  deleteTemplate(template: Template): void {
+    if (!confirm(`¿Está seguro de que desea eliminar la plantilla "${template.name}"?`)) {
+      return;
+    }
+
+    this.loading = true;
+    this.templateService.delete(template.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.templates = this.templates.filter(t => t.id !== template.id);
+          this.applyFilter();
+          this.loading = false;
+        },
+        error: () => {
+          alert('Error al eliminar la plantilla. Por favor, intente nuevamente.');
+          this.loading = false;
+        }
+      });
+  }
+
+  deleteReport(report: ReportDefinition): void {
+    if (!confirm(`¿Está seguro de que desea eliminar el reporte "${report.name}"?`)) {
+      return;
+    }
+
+    this.reportService.delete(report.id)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.reports = this.reports.filter(r => r.id !== report.id);
+          this.applyFilter();
+        },
+        error: () => {
+          alert('Error al eliminar el reporte. Por favor, intente nuevamente.');
+        }
+      });
+  }
+
   formatDate(date: Date | string): string {
     const d = typeof date === 'string' ? new Date(date) : date;
     return d.toLocaleDateString('es-ES', {
@@ -150,9 +180,6 @@ export class TemplateListComponent implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Obtener nombre legible de categoría
-   */
   getCategoryDisplayName(category: string): string {
     return category.replace(/_/g, ' ');
   }

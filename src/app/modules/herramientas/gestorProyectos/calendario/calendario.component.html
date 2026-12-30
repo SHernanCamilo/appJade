@@ -1,0 +1,29 @@
+<section class="gp-tarjeta">
+  <header class="gp-entre">
+    <div class="gp-fila">
+      <button type="button" class="gp-boton" (click)="ir('today')">Hoy</button>
+      <button type="button" class="gp-icono" aria-label="Anterior" (click)="ir('prev')"><i class="bi bi-chevron-left"></i></button>
+      <button type="button" class="gp-icono" aria-label="Siguiente" (click)="ir('next')"><i class="bi bi-chevron-right"></i></button>
+      <h2>{{ titulo() }}</h2>
+    </div>
+    <div class="gp-fila">
+      @if (estado.verTodo()) {
+        <button type="button" class="gp-boton" [class.marcado]="soloMias()" (click)="soloMias.set(!soloMias())"><i class="bi bi-person"></i> Solo mías</button>
+      }
+      <button type="button" class="gp-boton" [class.marcado]="conHechas()" (click)="alternarTerminadas()"><i class="bi bi-check2"></i> Terminadas</button>
+      <div class="gp-segmento">
+        <button type="button" [class.activo]="vista() === 'dayGridMonth'" (click)="cambiarVista('dayGridMonth')">Mes</button>
+        <button type="button" [class.activo]="vista() === 'dayGridWeek'" (click)="cambiarVista('dayGridWeek')">Semana</button>
+      </div>
+    </div>
+  </header>
+  @if (proyectos().length > 1) {
+    <div class="proyectos">
+      @for (p of proyectos(); track p.id) {
+        <button type="button" class="gp-etiqueta" [class.oculto]="ocultos().has(p.id)" [attr.aria-pressed]="!ocultos().has(p.id)" (click)="alternarProyecto(p.id)">
+          <i class="gp-punto" [style.background]="p.color"></i><span class="gp-corta">{{ p.nombre }}</span></button>
+      }
+    </div>
+  }
+  <full-calendar [options]="opciones" />
+</section>

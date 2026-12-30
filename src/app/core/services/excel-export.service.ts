@@ -103,6 +103,31 @@ export class ExcelExportService {
     const styles = { ...defaultStyle, ...styleConfig };
 
     const workbook = new ExcelJS.Workbook();
+    this.addStyledSheet(workbook, data, columns, sheetName, styles, customizeWorksheet, reportHeader);
+    return workbook;
+  }
+
+  /**
+   * Agregar una hoja con el mismo estilo de cabecera, encabezados y bordes.
+   */
+  addStyledSheet(
+    workbook: ExcelJS.Workbook,
+    data: any[],
+    columns: ExcelColumn[],
+    sheetName: string,
+    styleConfig?: ExcelStyleConfig,
+    customizeWorksheet?: (worksheet: ExcelJS.Worksheet) => void,
+    reportHeader?: ExcelReportHeader
+  ): ExcelJS.Worksheet {
+    const defaultStyle: ExcelStyleConfig = {
+      headerBackgroundColor: 'FF4472C4',
+      headerFontColor: 'FFFFFFFF',
+      headerFontSize: 11,
+      headerHeight: 20,
+      dataBorderColor: 'FFD3D3D3',
+      applyBorders: true
+    };
+    const styles = { ...defaultStyle, ...styleConfig };
     const worksheet = workbook.addWorksheet(sheetName);
 
     // Número de filas que ocupa la cabecera del reporte
@@ -159,7 +184,7 @@ export class ExcelExportService {
       customizeWorksheet(worksheet);
     }
 
-    return workbook;
+    return worksheet;
   }
 
   /**

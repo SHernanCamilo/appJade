@@ -16,17 +16,6 @@ export interface RopaPrendaOpcion {
   estado: number;
 }
 
-export interface RopaEmpresa {
-  id: number;
-  nombre: string;
-}
-
-export interface RopaEmpresasRespuesta {
-  success: boolean;
-  debe_elegir: boolean;
-  data: RopaEmpresa[];
-}
-
 export interface RopaUnidadOpcion {
   id: number;
   codigo: string;
@@ -38,6 +27,16 @@ export interface RopaUnidadOpcion {
   sede_nombre: string | null;
   tiene_cupo: boolean;
   camas: number | null;
+}
+
+export interface UbicacionInventario {
+  sucursal_id: number | null;
+  sucursal_nombre: string | null;
+  sede_id: number | null;
+  sede_nombre: string | null;
+  unidad_id: number | null;
+  unidad_codigo: string | null;
+  unidad_nombre: string | null;
 }
 
 export interface ApoyoInventario {
@@ -111,6 +110,7 @@ export interface RopaMovimientoFila {
   unidad_id: number;
   unidad: string;
   observacion: string | null;
+  usuario_id: number | null;
   usuario: string | null;
 }
 
@@ -175,10 +175,6 @@ export class RopaInventarioService {
     return this.http.get<ApiRopa<RopaPrendaOpcion[]>>(`${this.base}/prendas`, { params });
   }
 
-  empresas(): Observable<RopaEmpresasRespuesta> {
-    return this.http.get<RopaEmpresasRespuesta>(`${this.base}/empresas`);
-  }
-
   unidades(): Observable<ApiRopa<RopaUnidadOpcion[]>> {
     return this.http.get<ApiRopa<RopaUnidadOpcion[]>>(`${this.base}/unidades`);
   }
@@ -192,15 +188,20 @@ export class RopaInventarioService {
     return this.http.get<ApiRopa<FilaReportePropio[]>>(`${this.base}/reporte-propio`, { params });
   }
 
-  periodosInventario(idSucursal: number, idSede: number | null): Observable<ApiRopa<string[]> & { primero?: string | null }> {
-    let params = new HttpParams().set('id_sucursal', idSucursal);
-    if (idSede) params = params.set('id_sede', idSede);
+  periodosInventario(alcance: 'reporte' | 'general' = 'reporte'): Observable<ApiRopa<string[]> & { primero?: string | null }> {
+    const params = new HttpParams().set('alcance', alcance);
     return this.http.get<ApiRopa<string[]> & { primero?: string | null }>(`${this.base}/periodos`, { params });
   }
 
-  inventarioGeneral(idSucursal: number, idSede: number | null, periodo: string): Observable<ApiRopa<FilaInventarioGeneral[]> & { consulta_general?: boolean }> {
+  ubicacionesInventario(periodo: string, alcance: 'reporte' | 'general' = 'reporte'): Observable<ApiRopa<UbicacionInventario[]>> {
+    const params = new HttpParams().set('periodo', periodo).set('alcance', alcance);
+    return this.http.get<ApiRopa<UbicacionInventario[]>>(`${this.base}/ubicaciones`, { params });
+  }
+
+  inventarioGeneral(idSucursal: number, idSede: number | null, periodo: string, idUnidad?: number | null): Observable<ApiRopa<FilaInventarioGeneral[]> & { consulta_general?: boolean }> {
     let params = new HttpParams().set('id_sucursal', idSucursal).set('periodo', periodo);
     if (idSede) params = params.set('id_sede', idSede);
+    if (idUnidad) params = params.set('id_unidad', idUnidad);
     return this.http.get<ApiRopa<FilaInventarioGeneral[]>>(`${this.base}/inventario-general`, { params });
   }
 
@@ -235,6 +236,14 @@ export class RopaInventarioService {
     return this.http.post<ApiRopa<InventarioRopa>>(`${this.base}/inventarios`, {});
   }
 
+  borradorUnidad(idUnidad: number, idSucursal: number | null, idSede: number | null, periodo: string | null): Observable<ApiRopa<InventarioRopa | null>> {
+    let params = new HttpParams().set('id_unidad', idUnidad);
+    if (idSucursal) params = params.set('id_sucursal', idSucursal);
+    if (idSede) params = params.set('id_sede', idSede);
+    if (periodo) params = params.set('periodo', periodo);
+    return this.http.get<ApiRopa<InventarioRopa | null>>(`${this.base}/inventarios/borrador`, { params });
+  }
+
   ver(id: number): Observable<ApiRopa<InventarioRopa>> {
     return this.http.get<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}`);
   }
@@ -254,8 +263,14 @@ export class RopaInventarioService {
     return this.http.delete<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}/lineas/${linea}`);
   }
 
-  vaciar(id: number): Observable<ApiRopa<InventarioRopa>> {
-    return this.http.delete<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}/lineas`);
+  vaciar(id: number, reiniciar = false): Observable<ApiRopa<InventarioRopa>> {
+    let params = new HttpParams();
+    if (reiniciar) params = params.set('reiniciar', '1');
+    return this.http.delete<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}/lineas`, { params });
+  }
+
+  guardar(id: number, payload: CerrarInventarioPayload): Observable<ApiRopa<InventarioRopa>> {
+    return this.http.post<ApiRopa<InventarioRopa>>(`${this.base}/inventarios/${id}/guardar`, payload);
   }
 
   cerrar(id: number, payload: CerrarInventarioPayload): Observable<ApiRopa<InventarioRopa>> {

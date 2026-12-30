@@ -1,0 +1,113 @@
+@if (data(); as d) {
+  <div class="gp-pagina">
+    <div class="superior">
+      <section class="gp-tarjeta">
+        <header class="gp-entre">
+          <h2>Flujo de trabajo</h2>
+          <div class="gp-segmento">
+            @for (p of periodos; track p.id) {
+              <button type="button" [class.activo]="periodo() === p.id" (click)="cambiarPeriodo(p.id)">{{ p.nombre }}</button>
+            }
+          </div>
+        </header>
+        <div class="cuerpo">
+          <div class="indicadores">
+            @for (i of indicadores; track i.id) {
+              <div>
+                <small>{{ i.nombre }}</small>
+                <strong>{{ d.resumen[i.id].valor }}</strong>
+                @if (d.resumen[i.id].variacion; as v) {
+                  <span [class.bien]="i.masEsMejor !== null && (v > 0) === i.masEsMejor" [class.mal]="i.masEsMejor !== null && (v > 0) !== i.masEsMejor">
+                    <i class="bi" [class]="v > 0 ? 'bi-arrow-up-right' : 'bi-arrow-down-right'"></i> {{ v > 0 ? v : -v }}%</span>
+                }
+              </div>
+            }
+          </div>
+          <gp-grafico [series]="series()" [etiquetas]="etiquetas()" />
+          <div class="gp-leyenda pie">
+            @for (s of series(); track s.nombre) { <span><i [style.background]="s.color"></i>{{ s.nombre }}</span> }
+          </div>
+        </div>
+      </section>
+
+      <section class="gp-tarjeta">
+        <header><h2>Distribución por estado</h2></header>
+        <div class="cuerpo">
+          <div class="dona">
+            <svg viewBox="0 0 100 100" role="img" aria-label="Tareas por estado">
+              <circle cx="50" cy="50" r="40" class="base" />
+              @for (p of dona(); track p.id) {
+                <circle cx="50" cy="50" r="40" [attr.stroke]="p.color" [attr.stroke-dasharray]="p.trazo" [attr.stroke-dashoffset]="p.desfase"><title>{{ p.nombre }}: {{ p.valor }}</title></circle>
+              }
+            </svg>
+            <div><strong>{{ total() }}</strong><small>tareas</small></div>
+          </div>
+          <div class="lista">
+            @for (p of dona(); track p.id) {
+              <div><i class="gp-punto" [style.background]="p.color"></i>{{ p.nombre }}<span class="gp-suave">{{ p.porcentaje }}%</span><b>{{ p.valor }}</b></div>
+            } @empty { <p class="gp-suave">Aún no hay tareas.</p> }
+          </div>
+          <h2 class="subtitulo">Abiertas por prioridad</h2>
+          <div class="lista">
+            @for (p of prioridades; track p) {
+              <div [attr.data-prioridad]="p"><gp-prioridad [valor]="p" />
+                <div class="gp-barra-avance"><span [style.width.%]="(d.por_prioridad[p] ?? 0) / maximoPrioridad() * 100"></span></div><b>{{ d.por_prioridad[p] ?? 0 }}</b></div>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="gp-tarjeta">
+      <header class="gp-entre">
+        <div><h2>Desglose</h2><small>Avance, vencimientos y carga actual</small></div>
+        <div class="gp-fila">
+          <div class="gp-segmento">
+            <button type="button" [class.activo]="tabla() === 'proyectos'" (click)="tabla.set('proyectos')">Proyectos</button>
+            <button type="button" [class.activo]="tabla() === 'personas'" (click)="tabla.set('personas')">Personas</button>
+          </div>
+          <button type="button" class="gp-boton" (click)="exportar()"><i class="bi bi-download"></i> Exportar CSV</button>
+        </div>
+      </header>
+      <div class="gp-tabla-marco">
+        @if (tabla() === 'proyectos') {
+          <table class="gp-tabla">
+            <thead><tr><th>Proyecto</th><th>Responsable</th><th>Avance</th><th>Hechas</th><th>Abiertas</th><th>Vencidas</th><th>Salud</th></tr></thead>
+            <tbody>
+              @for (p of d.por_proyecto; track p.id) {
+                <tr>
+                  <td><strong>{{ p.nombre }}</strong><small>{{ p.codigo }} · {{ etiquetaProyecto[p.estado] }}</small></td>
+                  <td><div class="gp-persona-linea"><gp-avatar [nombre]="p.responsable" [tam]="22" />{{ p.responsable || 'Sin responsable' }}</div></td>
+                  <td><div class="gp-fila" [style.--c]="p.color"><div class="gp-barra-avance"><span [style.width.%]="p.avance"></span></div><small>{{ p.avance }}%</small></div></td>
+                  <td>{{ p.hechas }} <span class="gp-suave">/ {{ p.tareas }}</span></td>
+                  <td>{{ p.tareas_abiertas }}</td>
+                  <td [class.gp-rojo]="p.vencidas">{{ p.vencidas }}</td>
+                  <td><span class="gp-insignia" [style.--c]="salud(p.vencidas, p.tareas_abiertas).color"><i class="gp-punto"></i>{{ salud(p.vencidas, p.tareas_abiertas).nombre }}</span></td>
+                </tr>
+              } @empty { <tr><td colspan="7" class="gp-vacio">Aún no hay proyectos.</td></tr> }
+            </tbody>
+          </table>
+        } @else {
+          <table class="gp-tabla">
+            <thead><tr><th>Persona</th><th>Tareas</th><th>Hechas</th><th>Abiertas</th><th>Horas abiertas</th><th>Vencidas</th><th>Salud</th></tr></thead>
+            <tbody>
+              @for (p of d.por_asignado; track p.id_asignado) {
+                <tr>
+                  <td><div class="gp-persona-linea"><gp-avatar [nombre]="p.id_asignado ? p.nombre : null" [tam]="26" /><strong>{{ p.nombre }}</strong></div></td>
+                  <td>{{ p.total }}</td><td>{{ p.hechas }}</td><td>{{ p.total - p.hechas }}</td><td>{{ p.horas_abiertas }} h</td>
+                  <td [class.gp-rojo]="p.vencidas">{{ p.vencidas }}</td>
+                  <td><span class="gp-insignia" [style.--c]="salud(p.vencidas, p.total - p.hechas).color"><i class="gp-punto"></i>{{ salud(p.vencidas, p.total - p.hechas).nombre }}</span></td>
+                </tr>
+              } @empty { <tr><td colspan="7" class="gp-vacio">Aún no hay tareas.</td></tr> }
+            </tbody>
+          </table>
+        }
+      </div>
+    </section>
+  </div>
+} @else if (fallo()) {
+  <div class="gp-tarjeta gp-vacio"><i class="bi bi-cloud-slash"></i>No se pudo cargar la analítica.<br>
+    <button type="button" class="gp-boton" (click)="cargar()">Reintentar</button></div>
+} @else {
+  <div class="gp-pagina"><div class="gp-carga"></div><div class="gp-carga"></div></div>
+}

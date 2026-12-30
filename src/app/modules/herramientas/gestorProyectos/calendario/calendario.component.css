@@ -1,0 +1,29 @@
+section { overflow: hidden; }
+.marcado { border-color: var(--texto); }
+.proyectos { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--borde); }
+.oculto { opacity: .4; }
+
+/* FullCalendar genera su propio marcado, fuera del alcance de los estilos del componente. */
+:host ::ng-deep full-calendar {
+  --fc-border-color: var(--borde);
+  --fc-today-bg-color: var(--elevado);
+  --fc-page-bg-color: var(--tarjeta);
+  --fc-event-text-color: var(--texto);
+  --fc-more-link-text-color: var(--suave);
+  --fc-neutral-bg-color: var(--elevado);
+}
+:host ::ng-deep .fc .fc-scrollgrid { border: 0; }
+:host ::ng-deep .fc .fc-col-header-cell { text-align: left; background: var(--elevado); }
+:host ::ng-deep .fc .fc-col-header-cell-cushion { padding: 6px 10px; font-weight: 500; font-size: 12px; color: var(--suave); text-transform: capitalize; }
+:host ::ng-deep .fc .fc-daygrid-day-number { padding: 6px 9px; font-size: 12px; font-weight: 600; }
+:host ::ng-deep .fc .fc-day-today .fc-daygrid-day-number { color: #0ea5e9; }
+:host ::ng-deep .fc .fc-day-sat, :host ::ng-deep .fc .fc-day-sun { background-color: var(--rayas); }
+:host ::ng-deep .fc .fc-daygrid-event { border-radius: 5px; margin-top: 2px; cursor: pointer; }
+:host ::ng-deep .fc .fc-more-popover { background: var(--tarjeta); border-color: var(--borde-fuerte); border-radius: 10px; overflow: hidden; }
+:host ::ng-deep .cal-evento { display: flex; align-items: center; gap: 6px; padding: 2px 7px; font-size: 12px; font-weight: 600; overflow: hidden; }
+:host ::ng-deep .cal-evento i { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+:host ::ng-deep .cal-evento span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:host ::ng-deep .cal-hecha { opacity: .55; }
+:host ::ng-deep .cal-hecha span { text-decoration: line-through; }
+:host ::ng-deep .cal-vencida { box-shadow: inset 3px 0 0 #ef4444; }
+:host ::ng-deep .cal-seguimiento { border-style: dashed; }

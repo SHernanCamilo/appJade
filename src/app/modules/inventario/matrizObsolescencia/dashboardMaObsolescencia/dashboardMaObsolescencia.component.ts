@@ -20,6 +20,9 @@ import { PdfExportService } from '../../../../core/services/pdf-export.service';
 import { PermissionService } from '../../../../core/services/permission.service';
 import { HasPermissionDirective } from '../../../../core/directives/has-permission.directive';
 import { UnidadFuncionalService } from '../../../organizacion/empresa/services/unidad-funcional.service';
+import { AgGridAngular } from 'ag-grid-angular';
+import type { CellValueChangedEvent, ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
+import { AG_GRID_LOCALE } from '../../../../core/config/ag-grid.config';
 
 // PrimeNG Imports
 import { ButtonModule } from 'primeng/button';
@@ -54,6 +57,50 @@ interface MatrizItem {
   destacado?: boolean;
 }
 
+interface FilaMatrizCompleta {
+  id: number;
+  activo: ActivoMatriz;
+  concepto: string;
+  conceptoSeverity: TagSeverity;
+  nombre_equipo: string;
+  sucursal_sede: string;
+  agente: string;
+  placa: string;
+  marca: string;
+  tipo: string;
+  referencia: string;
+  serial: string;
+  ubicacion: string;
+  usuario: string;
+  sistema_operativo: string;
+  tipo_unidad: string;
+  fecha_compra: string;
+  modalidad: string;
+  proveedor: string;
+  edad: string;
+  edad_v_util: string;
+  valoracion_edad: string;
+  valoracion_edad_severity: string;
+  ram: string;
+  max_ram: number | null;
+  generacion_ram: string;
+  valoracion_ram: string;
+  valoracion_ram_severity: string;
+  procesador: string;
+  numero_procesador: string;
+  valoracion_procesador: string;
+  valoracion_procesador_severity: string;
+  tipo_disco: string;
+  disco: string;
+  interfaz_conexion: string;
+  valoracion_disco: string;
+  valoracion_disco_severity: string;
+  incidencias: number | string;
+  puntaje: number;
+  puntaje_texto: string;
+  puntaje_severity: TagSeverity;
+}
+
 @Component({
   selector: 'app-dashboard-ma-obsolescencia',
   standalone: true,
@@ -76,7 +123,8 @@ interface MatrizItem {
     ProgressBarModule,
     CalendarModule,
     TabViewModule,
-    HasPermissionDirective
+    HasPermissionDirective,
+    AgGridAngular
   ],
   providers: [MessageService],
   templateUrl: './dashboardMaObsolescencia.component.html',
@@ -205,11 +253,24 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
   // Modal Matriz Completa Todos
   mostrarMatrizCompletaTodos = false;
   activosMatrizCompleta: ActivoMatriz[] = [];
+  filasMatrizCompleta: FilaMatrizCompleta[] = [];
   isLoadingMatrizCompleta = false;
   totalRecordsCompleta = 0;
   currentPageCompleta = 1;
   rowsPerPageCompleta = 10;
   searchTermTodos = '';
+  readonly localeText = AG_GRID_LOCALE;
+  readonly paginaOpciones = [10, 25, 50];
+  readonly defaultColDefMatriz: ColDef = {
+    sortable: true,
+    resizable: true,
+    filter: true,
+    floatingFilter: true,
+    minWidth: 110,
+    suppressHeaderMenuButton: true
+  };
+  readonly columnasMatrizCompleta: ColDef<FilaMatrizCompleta>[] = this.armarColumnasMatrizCompleta();
+  private matrizGridApi?: GridApi<FilaMatrizCompleta>;
   
   // Edición de celdas en tabla
   clonedActivos: { [s: string]: ActivoMatriz } = {};
@@ -374,12 +435,9 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
       switchMap(() => {
         const filtros: FiltrosActivos = {
           ...this.buildFiltrosBase(),
-          page: this.currentPageCompleta,
-          per_page: this.rowsPerPageCompleta
+          page: 1,
+          per_page: 9999
         };
-        if (this.searchTermTodos) {
-          filtros.search = this.searchTermTodos;
-        }
         return this.activosService.getActivosPorPermisos(filtros).pipe(
           catchError(error => {
             console.error('Error cargando matriz completa:', error);
@@ -391,8 +449,10 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
       takeUntil(this.destroy$)
     ).subscribe(response => {
       this.activosMatrizCompleta = response?.data ?? [];
-      this.totalRecordsCompleta = response?.total ?? 0;
+      this.filasMatrizCompleta = this.activosMatrizCompleta.map(activo => this.filaMatrizCompleta(activo));
+      this.totalRecordsCompleta = this.filasMatrizCompleta.length;
       this.isLoadingMatrizCompleta = false;
+      this.aplicarBusquedaMatrizCompleta();
     });
 
     // Modal de equipos filtrados (click en gráficas)
@@ -823,8 +883,144 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
    * Buscar en matriz completa
    */
   buscarEnMatrizCompleta(): void {
-    this.currentPageCompleta = 1;
-    this.loadActivosMatrizCompleta();
+    this.aplicarBusquedaMatrizCompleta();
+  }
+
+  alListarMatrizCompleta(evento: GridReadyEvent<FilaMatrizCompleta>): void {
+    this.matrizGridApi = evento.api;
+    this.aplicarBusquedaMatrizCompleta();
+  }
+
+  alFiltrarMatrizCompleta(): void {
+    // El conteo de la cabecera lee las filas visibles de la grilla.
+  }
+
+  alCambiarMaxRam(evento: CellValueChangedEvent<FilaMatrizCompleta>): void {
+    if (evento.colDef.field !== 'max_ram' || !evento.data) return;
+    const activo = evento.data.activo;
+    if (!activo.detalle) return;
+    const valor = evento.newValue === '' || evento.newValue === null || evento.newValue === undefined
+      ? null
+      : Number(evento.newValue);
+    (activo.detalle as { max_ram?: number | null }).max_ram = valor;
+    evento.data.max_ram = valor;
+    this.saveMaxRam(activo);
+  }
+
+  get filasMatrizVisibles(): number {
+    if (this.matrizGridApi && !this.matrizGridApi.isDestroyed()) {
+      let total = 0;
+      this.matrizGridApi.forEachNodeAfterFilter(() => total++);
+      return total;
+    }
+    return this.filasMatrizCompleta.length;
+  }
+
+  private aplicarBusquedaMatrizCompleta(): void {
+    this.matrizGridApi?.setGridOption('quickFilterText', this.searchTermTodos);
+  }
+
+  private activosFiltradosMatriz(): ActivoMatriz[] {
+    if (this.matrizGridApi && !this.matrizGridApi.isDestroyed()) {
+      const activos: ActivoMatriz[] = [];
+      this.matrizGridApi.forEachNodeAfterFilterAndSort(node => {
+        if (node.data?.activo) activos.push(node.data.activo);
+      });
+      return activos;
+    }
+    return this.activosMatrizCompleta;
+  }
+
+  private filaMatrizCompleta(activo: ActivoMatriz): FilaMatrizCompleta {
+    const detalle = activo.detalle;
+    const sucursal = activo.sucursal?.nombre || '';
+    const sede = activo.sede?.nombre || '';
+    return {
+      id: activo.id,
+      activo,
+      concepto: this.getConceptoCorto(activo.puntaje),
+      conceptoSeverity: this.getPuntajeSeverity(activo.puntaje),
+      nombre_equipo: activo.nombre_equipo || '-',
+      sucursal_sede: [activo.empresa?.nombre, sucursal || sede].filter(Boolean).join(' · ') || '-',
+      agente: activo.agente || '-',
+      placa: activo.placa || '-',
+      marca: detalle?.marca || '-',
+      tipo: detalle?.tipo || '-',
+      referencia: detalle?.referencia || '-',
+      serial: activo.serial || '-',
+      ubicacion: activo.ubicacion || '-',
+      usuario: activo.usuario_glpi || '-',
+      sistema_operativo: detalle?.sistema_operativo || '-',
+      tipo_unidad: String(this.getDetalleValueOrDefault(activo, 'tipo_unidad', '-')),
+      fecha_compra: this.getDetalleProperty(activo, 'fecha_compra') ? this.formatDate(this.getDetalleProperty(activo, 'fecha_compra')) : '-',
+      modalidad: String(this.getDetalleValueOrDefault(activo, 'modalidad', '-')),
+      proveedor: String(this.getDetalleValueOrDefault(activo, 'proveedor', '-')),
+      edad: this.getDetalleProperty(activo, 'edad') !== null && this.getDetalleProperty(activo, 'edad') !== undefined
+        ? `${this.getDetalleProperty(activo, 'edad')} año(s)`
+        : '-',
+      edad_v_util: this.formatEdadVsVutil(this.getDetalleProperty(activo, 'edad_v_util')),
+      valoracion_edad: this.getValoracionEdadFormateada(activo),
+      valoracion_edad_severity: this.getValoracionEdadSeverity(activo),
+      ram: detalle?.tamano_ram ? `${detalle.tamano_ram} GB` : '-',
+      max_ram: (detalle as { max_ram?: number | null } | undefined)?.max_ram ?? null,
+      generacion_ram: detalle?.generacion_ram || '-',
+      valoracion_ram: this.getValoracionRAMFormateada(activo),
+      valoracion_ram_severity: this.getValoracionRAMSeverity(activo),
+      procesador: detalle?.procesador || '-',
+      numero_procesador: detalle?.numero_procesador != null ? String(detalle.numero_procesador) : '-',
+      valoracion_procesador: this.getValoracionProcesadorFormateada(activo),
+      valoracion_procesador_severity: this.getValoracionProcesadorSeverity(activo),
+      tipo_disco: detalle?.tipo_disco || '-',
+      disco: detalle?.tamano_disco ? `${detalle.tamano_disco} GB` : '-',
+      interfaz_conexion: detalle?.interfaz_conexion || '-',
+      valoracion_disco: this.getValoracionDiscoFormateada(activo),
+      valoracion_disco_severity: this.getValoracionDiscoSeverity(activo),
+      incidencias: this.getDetalleValueOrDefault(activo, 'incidencias_6_meses', 0),
+      puntaje: activo.puntaje,
+      puntaje_texto: `${activo.puntaje}%`,
+      puntaje_severity: this.getPuntajeSeverity(activo.puntaje)
+    };
+  }
+
+  private armarColumnasMatrizCompleta(): ColDef<FilaMatrizCompleta>[] {
+    const etiqueta = (params: ICellRendererParams<FilaMatrizCompleta>, severity: string) => {
+      const texto = String(params.value ?? '-');
+      return `<span class="mc-tag mc-tag--${severity}">${texto}</span>`;
+    };
+    return [
+      { headerName: 'Concepto', field: 'concepto', width: 130, cellRenderer: (params: ICellRendererParams<FilaMatrizCompleta>) => etiqueta(params, params.data?.conceptoSeverity || 'info') },
+      { headerName: 'Nombre Equipo', field: 'nombre_equipo', minWidth: 160, flex: 1 },
+      { headerName: 'Sucursal/Sede', field: 'sucursal_sede', minWidth: 160 },
+      { headerName: 'TAG Agente', field: 'agente', width: 130 },
+      { headerName: 'Placa', field: 'placa', width: 120 },
+      { headerName: 'Marca', field: 'marca', width: 120 },
+      { headerName: 'Tipo Equipo', field: 'tipo', width: 130 },
+      { headerName: 'Referencia', field: 'referencia', width: 130 },
+      { headerName: 'Serial', field: 'serial', width: 130 },
+      { headerName: 'Ubicación', field: 'ubicacion', width: 140 },
+      { headerName: 'Usuario', field: 'usuario', minWidth: 160 },
+      { headerName: 'Sistema Operativo', field: 'sistema_operativo', minWidth: 180 },
+      { headerName: 'Tipo Unidad', field: 'tipo_unidad', width: 130 },
+      { headerName: 'Fecha Compra', field: 'fecha_compra', width: 130 },
+      { headerName: 'Modalidad Compra', field: 'modalidad', width: 150 },
+      { headerName: 'Proveedor', field: 'proveedor', width: 140 },
+      { headerName: 'Edad (Años)', field: 'edad', width: 120 },
+      { headerName: 'Edad Vs Vutil', field: 'edad_v_util', width: 130 },
+      { headerName: 'Valoración Edad', field: 'valoracion_edad', width: 140, cellRenderer: (params: ICellRendererParams<FilaMatrizCompleta>) => etiqueta(params, params.data?.valoracion_edad_severity || 'info') },
+      { headerName: 'RAM (GB)', field: 'ram', width: 110 },
+      { headerName: 'MaxRAM (GB)', field: 'max_ram', width: 130, editable: true, filter: 'agNumberColumnFilter', valueFormatter: params => params.value != null && params.value !== '' ? `${params.value} GB` : '-' },
+      { headerName: 'Generación RAM', field: 'generacion_ram', width: 140 },
+      { headerName: 'Valoración RAM', field: 'valoracion_ram', width: 140, cellRenderer: (params: ICellRendererParams<FilaMatrizCompleta>) => etiqueta(params, params.data?.valoracion_ram_severity || 'info') },
+      { headerName: 'Procesador', field: 'procesador', minWidth: 160 },
+      { headerName: 'Número Procesador', field: 'numero_procesador', width: 150 },
+      { headerName: 'Valoración Procesador', field: 'valoracion_procesador', width: 170, cellRenderer: (params: ICellRendererParams<FilaMatrizCompleta>) => etiqueta(params, params.data?.valoracion_procesador_severity || 'info') },
+      { headerName: 'Tipo Disco', field: 'tipo_disco', width: 120 },
+      { headerName: 'Disco (GB)', field: 'disco', width: 120 },
+      { headerName: 'Interfaz Conexión', field: 'interfaz_conexion', width: 150 },
+      { headerName: 'Valoración Disco', field: 'valoracion_disco', width: 150, cellRenderer: (params: ICellRendererParams<FilaMatrizCompleta>) => etiqueta(params, params.data?.valoracion_disco_severity || 'info') },
+      { headerName: '#Incidencias 6 Meses', field: 'incidencias', width: 160, filter: 'agNumberColumnFilter' },
+      { headerName: 'Puntaje', field: 'puntaje_texto', width: 110, cellRenderer: (params: ICellRendererParams<FilaMatrizCompleta>) => etiqueta(params, params.data?.puntaje_severity || 'info') }
+    ];
   }
 
   /**
@@ -866,6 +1062,13 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
     if (this.selectedUnidadFuncional) {
       filtros.unidad_funcional_id = this.selectedUnidadFuncional;
     }
+    const filtrados = this.activosFiltradosMatriz();
+    if (filtrados.length > 0 && this.filasMatrizCompleta.length > 0) {
+      this.generarExcel(filtrados);
+      this.showSuccess(`Se exportaron ${filtrados.length} activos correctamente a Excel`);
+      return;
+    }
+
     if (this.searchTermTodos) {
       filtros.search = this.searchTermTodos;
     }
@@ -893,6 +1096,12 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
     this.cerrarModalExportacion();
     this.showInfo('Preparando exportación a PDF...');
 
+    const filtrados = this.activosFiltradosMatriz();
+    if (filtrados.length > 0 && this.filasMatrizCompleta.length > 0) {
+      void this.armarPdfMatriz(filtrados);
+      return;
+    }
+
     const filtros: FiltrosActivos = { per_page: 9999 };
     if (this.selectedEmpresa)   filtros.empresa_id   = this.selectedEmpresa;
     if (this.selectedSucursal)  filtros.sucursal_id  = this.selectedSucursal;
@@ -907,66 +1116,75 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
           return;
         }
 
-        const activos = response.data;
-
-        const contarPorEstado = (estado: string) =>
-          activos.filter(a => clasificarPuntaje(a.puntaje).key === estado).length;
-
-        const stats = [
-          { label: 'Total Activos',   value: activos.length },
-          { label: 'Óptimo',          value: contarPorEstado('optimo') },
-          { label: 'Funcional',       value: contarPorEstado('funcional') },
-          { label: 'Potencializar',   value: contarPorEstado('potencial') },
-          { label: 'Obsoleto',        value: contarPorEstado('obsoleto') },
-        ];
-
-        const columns = [
-          { header: 'Concepto',       key: 'concepto',      width: 70 },
-          { header: 'Nombre Equipo',  key: 'nombreEquipo',  width: '*' },
-          { header: 'Empresa/Sede',   key: 'sucursalSede',  width: '*' },
-          { header: 'Placa',          key: 'placa',         width: 60 },
-          { header: 'Marca',          key: 'marca',         width: 60 },
-          { header: 'Tipo',           key: 'tipoEquipo',    width: 60 },
-          { header: 'Serial',         key: 'serial',        width: 80 },
-          { header: 'Procesador',     key: 'procesador',    width: '*' },
-          { header: 'RAM (GB)',        key: 'ram',           width: 45 },
-          { header: 'Disco (GB)',     key: 'disco',         width: 50 },
-          { header: 'Puntaje',        key: 'puntaje',       width: 45 },
-        ];
-
-        const data = activos.map(a => {
-          const d = a.detalle as any;
-          const empresa = a.empresa?.nombre || '-';
-          const sucursal = a.sucursal?.nombre || '';
-          return {
-            concepto:     this.getConceptoCorto(a.puntaje),
-            nombreEquipo: a.nombre_equipo || '-',
-            sucursalSede: sucursal ? `${empresa} - ${sucursal}` : empresa,
-            placa:        a.placa || '-',
-            marca:        d?.marca || '-',
-            tipoEquipo:   d?.tipo || '-',
-            serial:       a.serial || '-',
-            procesador:   d?.procesador || '-',
-            ram:          d?.tamano_ram ?? '-',
-            disco:        d?.tamano_disco ?? '-',
-            puntaje:      a.puntaje !== null && a.puntaje !== undefined ? Number(a.puntaje).toFixed(2) : '-',
-          };
-        });
-
-        await this.pdfExportService.exportReport({
-          title:       'Reporte Matriz de Obsolescencia',
-          subtitle:    'Inventario de activos tecnológicos',
-          fileName:    'matriz_obsolescencia',
-          orientation: 'landscape',
-          columns,
-          data,
-          stats,
-        });
-
-        this.showSuccess(`PDF generado con ${activos.length} activos`);
+        await this.armarPdfMatriz(response.data);
       },
-      error: () => this.showError('Error al generar el PDF')
+      error: (error) => {
+        console.error('Error exportando PDF:', error);
+        this.showError('Error al exportar el PDF');
+      }
     });
+  }
+
+  private async armarPdfMatriz(activos: ActivoMatriz[]): Promise<void> {
+    try {
+      const contarPorEstado = (estado: string) =>
+        activos.filter(a => clasificarPuntaje(a.puntaje).key === estado).length;
+
+      const stats = [
+        { label: 'Total Activos',   value: activos.length },
+        { label: 'Óptimo',          value: contarPorEstado('optimo') },
+        { label: 'Funcional',       value: contarPorEstado('funcional') },
+        { label: 'Potencializar',   value: contarPorEstado('potencial') },
+        { label: 'Obsoleto',        value: contarPorEstado('obsoleto') },
+      ];
+
+      const columns = [
+        { header: 'Concepto',       key: 'concepto',      width: 70 },
+        { header: 'Nombre Equipo',  key: 'nombreEquipo',  width: '*' },
+        { header: 'Empresa/Sede',   key: 'sucursalSede',  width: '*' },
+        { header: 'Placa',          key: 'placa',         width: 60 },
+        { header: 'Marca',          key: 'marca',         width: 60 },
+        { header: 'Tipo',           key: 'tipoEquipo',    width: 60 },
+        { header: 'Serial',         key: 'serial',        width: 80 },
+        { header: 'Procesador',     key: 'procesador',    width: '*' },
+        { header: 'RAM (GB)',        key: 'ram',           width: 45 },
+        { header: 'Disco (GB)',     key: 'disco',         width: 50 },
+        { header: 'Puntaje',        key: 'puntaje',       width: 45 },
+      ];
+
+      const data = activos.map(a => {
+        const d = a.detalle as any;
+        const empresa = a.empresa?.nombre || '-';
+        const sucursal = a.sucursal?.nombre || '';
+        return {
+          concepto:     this.getConceptoCorto(a.puntaje),
+          nombreEquipo: a.nombre_equipo || '-',
+          sucursalSede: sucursal ? `${empresa} - ${sucursal}` : empresa,
+          placa:        a.placa || '-',
+          marca:        d?.marca || '-',
+          tipoEquipo:   d?.tipo || '-',
+          serial:       a.serial || '-',
+          procesador:   d?.procesador || '-',
+          ram:          d?.tamano_ram ?? '-',
+          disco:        d?.tamano_disco ?? '-',
+          puntaje:      a.puntaje !== null && a.puntaje !== undefined ? Number(a.puntaje).toFixed(2) : '-',
+        };
+      });
+
+      await this.pdfExportService.exportReport({
+        title:       'Reporte Matriz de Obsolescencia',
+        subtitle:    'Inventario de activos tecnológicos',
+        fileName:    'matriz_obsolescencia',
+        orientation: 'landscape',
+        columns,
+        data,
+        stats,
+      });
+
+      this.showSuccess(`PDF generado con ${activos.length} activos`);
+    } catch {
+      this.showError('Error al generar el PDF');
+    }
   }
 
   /**
@@ -2122,8 +2340,10 @@ export class DashboardMaObsolescenciaComponent implements OnInit, OnDestroy {
    */
   limpiarFiltros(): void {
     this.selectedEmpresa = null;
+    this.searchTermTodos = '';
     this.limpiarFiltrosDependientes('empresa');
     this.aplicarFiltros();
+    this.aplicarBusquedaMatrizCompleta();
   }
 
   /**

@@ -1,25 +1,28 @@
 <div class="template-list-container">
-  <!-- Header -->
   <div class="header">
-    <h1>Gestión de Plantillas de Documentos</h1>
-    <button class="btn btn-primary" (click)="navigateToCreate()">
-      <i class="fas fa-plus"></i> Nueva Plantilla
-    </button>
+    <h1>Gestión de Plantillas y Reportes</h1>
+    <div class="header-actions">
+      <button class="btn btn-primary" *ngIf="activeTab === 'templates'" (click)="navigateToCreate()">
+        <i class="bi bi-plus-lg"></i> Nueva Plantilla
+      </button>
+      <button class="btn btn-primary" *ngIf="activeTab === 'reports'" (click)="navigateToCreateReport()">
+        <i class="bi bi-plus-lg"></i> Nuevo reporte
+      </button>
+    </div>
   </div>
 
-  <!-- Filtros -->
+  <div class="tabs">
+    <button class="tab" [class.active]="activeTab === 'templates'" (click)="setTab('templates')">Plantillas</button>
+    <button class="tab" [class.active]="activeTab === 'reports'" (click)="setTab('reports')">Reportes</button>
+  </div>
+
   <div class="filters">
     <label>Filtrar por categoría:</label>
     <div class="category-buttons">
-      <button 
-        class="btn btn-filter" 
-        [class.active]="selectedCategory === null"
-        (click)="filterByCategory(null)">
-        Todas
-      </button>
-      <button 
+      <button class="btn btn-filter" [class.active]="selectedCategory === null" (click)="filterByCategory(null)">Todas</button>
+      <button
         *ngFor="let category of categories"
-        class="btn btn-filter" 
+        class="btn btn-filter"
         [class.active]="selectedCategory === category"
         (click)="filterByCategory(category)">
         {{ getCategoryDisplayName(category) }}
@@ -27,27 +30,22 @@
     </div>
   </div>
 
-  <!-- Loading -->
   <div *ngIf="loading" class="loading">
     <div class="spinner"></div>
-    <p>Cargando plantillas...</p>
+    <p>Cargando...</p>
   </div>
 
-  <!-- Error -->
   <div *ngIf="error" class="error-message">
-    <i class="fas fa-exclamation-circle"></i>
+    <i class="bi bi-exclamation-circle"></i>
     {{ error }}
-    <button class="btn btn-sm" (click)="loadTemplates()">Reintentar</button>
+    <button class="btn btn-sm" (click)="activeTab === 'templates' ? loadTemplates() : loadReports()">Reintentar</button>
   </div>
 
-  <!-- Lista de plantillas -->
-  <div *ngIf="!loading && !error" class="templates-grid">
+  <div *ngIf="!loading && !error && activeTab === 'templates'" class="templates-grid">
     <div *ngIf="filteredTemplates.length === 0" class="no-templates">
-      <i class="fas fa-file-alt"></i>
+      <i class="bi bi-file-earmark-text"></i>
       <p>No hay plantillas disponibles</p>
-      <button class="btn btn-primary" (click)="navigateToCreate()">
-        Crear primera plantilla
-      </button>
+      <button class="btn btn-primary" (click)="navigateToCreate()">Crear primera plantilla</button>
     </div>
 
     <div *ngFor="let template of filteredTemplates" class="template-card">
@@ -55,43 +53,44 @@
         <h3>{{ template.name }}</h3>
         <span class="category-badge">{{ getCategoryDisplayName(template.category) }}</span>
       </div>
-
       <div class="card-body">
         <div class="template-info">
-          <p class="info-item">
-            <i class="fas fa-user"></i>
-            <span>Creado por: {{ template.creator?.name || 'Desconocido' }}</span>
-          </p>
-          <p class="info-item">
-            <i class="fas fa-calendar"></i>
-            <span>Última modificación: {{ formatDate(template.updated_at) }}</span>
-          </p>
-          <p class="info-item" *ngIf="template.variables && template.variables.length > 0">
-            <i class="fas fa-code"></i>
-            <span>Variables: {{ template.variables.length }}</span>
-          </p>
+          <p class="info-item"><i class="bi bi-person"></i><span>Creado por: {{ template.creator?.name || 'Desconocido' }}</span></p>
+          <p class="info-item"><i class="bi bi-calendar"></i><span>Última modificación: {{ formatDate(template.updated_at) }}</span></p>
         </div>
       </div>
-
       <div class="card-actions">
-        <button 
-          class="btn btn-sm btn-success" 
-          (click)="navigateToGenerate(template.id)"
-          title="Generar documento">
-          <i class="fas fa-file-pdf"></i> Generar
-        </button>
-        <button 
-          class="btn btn-sm btn-info" 
-          (click)="navigateToEdit(template.id)"
-          title="Editar plantilla">
-          <i class="fas fa-edit"></i> Editar
-        </button>
-        <button 
-          class="btn btn-sm btn-danger" 
-          (click)="deleteTemplate(template)"
-          title="Eliminar plantilla">
-          <i class="fas fa-trash"></i> Eliminar
-        </button>
+        <button class="btn btn-sm btn-success" (click)="navigateToGenerate(template.id)">Generar</button>
+        <button class="btn btn-sm btn-info" (click)="navigateToEdit(template.id)">Editar</button>
+        <button class="btn btn-sm btn-danger" (click)="deleteTemplate(template)">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="!loading && !error && activeTab === 'reports'" class="templates-grid">
+    <div *ngIf="filteredReports.length === 0" class="no-templates">
+      <i class="bi bi-bar-chart"></i>
+      <p>No hay reportes parametrizados</p>
+      <button class="btn btn-primary" (click)="navigateToCreateReport()">Crear primer reporte</button>
+    </div>
+
+    <div *ngFor="let report of filteredReports" class="template-card">
+      <div class="card-header">
+        <h3>{{ report.name }}</h3>
+        <span class="category-badge">{{ getCategoryDisplayName(report.category) }}</span>
+      </div>
+      <div class="card-body">
+        <div class="template-info">
+          <p class="info-item"><i class="bi bi-person"></i><span>Creado por: {{ report.creator?.name || 'Desconocido' }}</span></p>
+          <p class="info-item"><i class="bi bi-calendar"></i><span>Última modificación: {{ formatDate(report.updated_at) }}</span></p>
+          <p class="info-item"><i class="bi bi-sliders"></i><span>Parámetros: {{ report.parameters_json.length || 0 }}</span></p>
+          <p class="info-item"><i class="bi bi-database"></i><span>Consultas: {{ report.queries_json.length || 0 }}</span></p>
+        </div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-sm btn-success" (click)="navigateToRunReport(report.id)">Generar</button>
+        <button class="btn btn-sm btn-info" (click)="navigateToEditReport(report.id)">Diseñar</button>
+        <button class="btn btn-sm btn-danger" (click)="deleteReport(report)">Eliminar</button>
       </div>
     </div>
   </div>

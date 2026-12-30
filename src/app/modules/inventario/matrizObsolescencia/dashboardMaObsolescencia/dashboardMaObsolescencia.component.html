@@ -522,8 +522,9 @@
                     type="text" 
                     pInputText 
                     [(ngModel)]="searchTermTodos"
+                    (ngModelChange)="buscarEnMatrizCompleta()"
                     (keyup.enter)="buscarEnMatrizCompleta()"
-                    placeholder="Buscar en matriz completa..."
+                    placeholder="Buscar equipo, usuario, placa o serial..."
                     class="w-100">
                 </span>
               </div>
@@ -678,214 +679,30 @@
           
           <!-- Tabla con todas las columnas -->
           <div class="tabla-matriz-completa">
-            <p-table 
-              [value]="activosMatrizCompleta"
-              dataKey="id"
-              [loading]="isLoadingMatrizCompleta"
-              [paginator]="true"
-              [rows]="rowsPerPageCompleta"
-              [totalRecords]="totalRecordsCompleta"
-              [lazy]="true"
-              (onLazyLoad)="onPageChangeCompleta($event)"
-              [rowsPerPageOptions]="[10, 25, 50]"
-              [showCurrentPageReport]="true"
-              currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} activos"
-              styleClass="p-datatable-sm p-datatable-striped matriz-completa-table"
-              [scrollable]="false"
-              [resizableColumns]="true">
-              
-              <ng-template pTemplate="header">
-                <tr>
-                  <!-- Información Básica -->
-                  <th [style]="{'min-width': '120px'}">Concepto</th>
-                  <th pSortableColumn="nombre_equipo" [style]="{'min-width': '150px'}">
-                    Nombre Equipo
-                    <p-sortIcon field="nombre_equipo"></p-sortIcon>
-                  </th>
-                  <th [style]="{'min-width': '120px'}">Sucursal/Sede</th>
-                  <th [style]="{'min-width': '100px'}">TAG Agente</th>
-                  <th [style]="{'min-width': '120px'}">Placa</th>
-                  <th [style]="{'min-width': '120px'}">Marca</th>
-                  <th [style]="{'min-width': '120px'}">Tipo Equipo</th>
-                  <th [style]="{'min-width': '120px'}">Referencia</th>
-                  <th [style]="{'min-width': '120px'}">Serial</th>
-                  <th [style]="{'min-width': '120px'}">Ubicación</th>
-                  <th [style]="{'min-width': '150px'}">Usuario</th>
-                  <th [style]="{'min-width': '180px'}">Sistema Operativo</th>
-                  <th [style]="{'min-width': '120px'}">Tipo Unidad</th>
-                  
-                  <!-- Fechas y Compras -->
-                  <th [style]="{'min-width': '120px'}">Fecha Compra</th>
-                  <th [style]="{'min-width': '140px'}">Modalidad Compra</th>
-                  <th [style]="{'min-width': '120px'}">Proveedor</th>
-                  
-                  <!-- Edad -->
-                  <th [style]="{'min-width': '100px'}">Edad (Años)</th>
-                  <th [style]="{'min-width': '120px'}">Edad Vs Vutil</th>
-                  <th [style]="{'min-width': '120px'}">Valoración Edad</th>
-                  
-                  <!-- RAM -->
-                  <th [style]="{'min-width': '100px'}">RAM (GB)</th>
-                  <th [style]="{'min-width': '110px'}">MaxRAM (GB)</th>
-                  <th [style]="{'min-width': '130px'}">Generación RAM</th>
-                  <th [style]="{'min-width': '120px'}">Valoración RAM</th>
-                  
-                  <!-- Procesador -->
-                  <th [style]="{'min-width': '150px'}">Procesador</th>
-                  <th [style]="{'min-width': '130px'}">Número Procesador</th>
-                  <th [style]="{'min-width': '140px'}">Valoración Procesador</th>
-                  
-                  <!-- Disco -->
-                  <th [style]="{'min-width': '100px'}">Tipo Disco</th>
-                  <th [style]="{'min-width': '100px'}">Disco (GB)</th>
-                  <th [style]="{'min-width': '130px'}">Interfaz Conexión</th>
-                  <th [style]="{'min-width': '120px'}">Valoración Disco</th>
-                  
-                  <!-- Finales -->
-                  <th [style]="{'min-width': '140px'}">#Incidencias 6 Meses</th>
-                  <th pSortableColumn="puntaje" [style]="{'min-width': '100px'}">
-                    Puntaje
-                    <p-sortIcon field="puntaje"></p-sortIcon>
-                  </th>
-                </tr>
-              </ng-template>
-
-              <ng-template pTemplate="body" let-activo>
-                <tr>
-                  <!-- Información Básica -->
-                  <td>
-                    <p-tag 
-                      [value]="getConceptoCorto(activo.puntaje)" 
-                      [severity]="getPuntajeSeverity(activo.puntaje)"
-                      [style]="{'font-size': '0.75rem'}">
-                    </p-tag>
-                  </td>
-                  <td>
-                    <div class="fw-semibold text-primary">{{ activo.nombre_equipo }}</div>
-                  </td>
-                  <td>
-                    <div *ngIf="activo.empresa">
-                      <div class="fw-semibold">{{ activo.empresa.nombre }}</div>
-                      <small class="text-muted" *ngIf="activo.sucursal">
-                        {{ activo.sucursal.nombre }}
-                      </small>
-                    </div>
-                  </td>
-                  <td>
-                    <p-tag [value]="activo.agente" severity="info" [style]="{'font-size': '0.75rem'}"></p-tag>
-                  </td>
-                  <td>{{ activo.placa || '-' }}</td>
-                  <td>{{ activo.detalle?.marca || '-' }}</td>
-                  <td>{{ activo.detalle?.tipo || '-' }}</td>
-                  <td>{{ activo.detalle?.referencia || '-' }}</td>
-                  <td>{{ activo.serial || '-' }}</td>
-                  <td>{{ activo.ubicacion || '-' }}</td>
-                  <td>{{ activo.usuario_glpi || '-' }}</td>
-                  <td>{{ activo.detalle?.sistema_operativo || '-' }}</td>
-                  <td>{{ getDetalleValueOrDefault(activo, 'tipo_unidad', ' - ') }}</td>
-                  
-                  <!-- Fechas y Compras -->
-                  <td>{{ getDetalleProperty(activo, 'fecha_compra') ? formatDate(getDetalleProperty(activo, 'fecha_compra')) : '-' }}</td>
-                  <td>{{ getDetalleValueOrDefault(activo, 'modalidad', ' - ') }}</td>
-                  <td>{{ getDetalleValueOrDefault(activo, 'proveedor', ' - ') }}</td>
-                  
-                  <!-- Edad -->
-                  <td>{{ getDetalleProperty(activo, 'edad') !== null ? getDetalleProperty(activo, 'edad') + ' año(s)' : '-' }}</td>
-                  <td>{{ formatEdadVsVutil(getDetalleProperty(activo, 'edad_v_util')) }}</td>
-                  <td>
-                    <p-tag 
-                      [value]="getValoracionEdadFormateada(activo)" 
-                      [severity]="getValoracionEdadSeverity(activo)"
-                      [style]="{'font-size': '0.75rem'}">
-                    </p-tag>
-                  </td>
-                  
-                  <!-- RAM -->
-                  <td>{{ activo.detalle?.tamano_ram ? activo.detalle.tamano_ram + ' GB' : '-' }}</td>
-                  <td>
-                    <div class="editable-cell-container" (click)="startEditMaxRam(activo)">
-                      <span *ngIf="!isEditingMaxRam(activo)" class="editable-cell">
-                        {{ activo.detalle?.max_ram ? activo.detalle.max_ram + ' GB' : '-' }}
-                        <i class="pi pi-pencil ms-2" style="font-size: 0.7rem; color: #6c757d;"></i>
-                      </span>
-                      <div *ngIf="isEditingMaxRam(activo)" class="edit-input-container" (click)="$event.stopPropagation()">
-                        <p-inputNumber 
-                          [(ngModel)]="activo.detalle.max_ram" 
-                          mode="decimal"
-                          [min]="0"
-                          [maxFractionDigits]="0"
-                          suffix=" GB"
-                          [showButtons]="true"
-                          [step]="1"
-                          (onBlur)="saveMaxRam(activo)"
-                          (keydown.enter)="saveMaxRam(activo)"
-                          (keydown.escape)="cancelEditMaxRam(activo)"
-                          [autofocus]="true"
-                          styleClass="w-100">
-                        </p-inputNumber>
-                      </div>
-                    </div>
-                  </td>
-                  <td>{{ activo.detalle?.generacion_ram || '-' }}</td>
-                  <td>
-                    <p-tag 
-                      [value]="getValoracionRAMFormateada(activo)" 
-                      [severity]="getValoracionRAMSeverity(activo)"
-                      [style]="{'font-size': '0.75rem'}">
-                    </p-tag>
-                  </td>
-                  
-                  <!-- Procesador -->
-                  <td>{{ activo.detalle?.procesador || '-' }}</td>
-                  <td>{{ activo.detalle?.numero_procesador || '-' }}</td>
-                  <td>
-                    <p-tag 
-                      [value]="getValoracionProcesadorFormateada(activo)" 
-                      [severity]="getValoracionProcesadorSeverity(activo)"
-                      [style]="{'font-size': '0.75rem'}">
-                    </p-tag>
-                  </td>
-                  
-                  <!-- Disco -->
-                  <td>{{ activo.detalle?.tipo_disco || '-' }}</td>
-                  <td>{{ activo.detalle?.tamano_disco ? activo.detalle.tamano_disco + ' GB' : '-' }}</td>
-                  <td>{{ activo.detalle?.interfaz_conexion || '-' }}</td>
-                  <td>
-                    <p-tag 
-                      [value]="getValoracionDiscoFormateada(activo)" 
-                      [severity]="getValoracionDiscoSeverity(activo)"
-                      [style]="{'font-size': '0.75rem'}">
-                    </p-tag>
-                  </td>
-                  
-                  <!-- Finales -->
-                  <td class="text-center">{{ getDetalleValueOrDefault(activo, 'incidencias_6_meses', 0) }}</td>
-                  <td>
-                    <p-tag 
-                      [value]="activo.puntaje + '%'" 
-                      [severity]="getPuntajeSeverity(activo.puntaje)">
-                    </p-tag>
-                  </td>
-                </tr>
-              </ng-template>
-
-              <ng-template pTemplate="emptymessage">
-                <tr>
-                  <td colspan="29" class="text-center py-4">
-                    <i class="pi pi-inbox text-muted" style="font-size: 3rem;"></i>
-                    <p class="text-muted mt-2 mb-0">No se encontraron activos</p>
-                  </td>
-                </tr>
-              </ng-template>
-
-              <ng-template pTemplate="loadingbody">
-                <tr *ngFor="let i of [1,2,3,4,5]">
-                  <td *ngFor="let j of [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29]">
-                    <p-skeleton></p-skeleton>
-                  </td>
-                </tr>
-              </ng-template>
-            </p-table>
+            <div class="mc-cabeza">
+              <small>{{ filasMatrizVisibles }} de {{ filasMatrizCompleta.length }} activos</small>
+            </div>
+            <p class="text-muted px-3 py-3 mb-0" *ngIf="isLoadingMatrizCompleta">Cargando matriz completa…</p>
+            <ag-grid-angular
+              *ngIf="!isLoadingMatrizCompleta"
+              class="ag-theme-alpine mc-grid"
+              [rowData]="filasMatrizCompleta"
+              [columnDefs]="columnasMatrizCompleta"
+              [defaultColDef]="defaultColDefMatriz"
+              [localeText]="localeText"
+              [animateRows]="true"
+              [rowHeight]="40"
+              [headerHeight]="38"
+              [floatingFiltersHeight]="34"
+              [pagination]="true"
+              [paginationPageSize]="10"
+              [paginationPageSizeSelector]="paginaOpciones"
+              [domLayout]="'autoHeight'"
+              [overlayNoRowsTemplate]="'No se encontraron activos'"
+              (gridReady)="alListarMatrizCompleta($event)"
+              (filterChanged)="alFiltrarMatrizCompleta()"
+              (cellValueChanged)="alCambiarMaxRam($event)">
+            </ag-grid-angular>
           </div>
         </div>
       </p-tabPanel>

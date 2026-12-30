@@ -1,0 +1,72 @@
+<div class="gp-entre">
+  <div class="gp-segmento">
+    @for (f of filtros; track f.id) {
+      <button type="button" [class.activo]="tipo() === f.id" (click)="filtrar(f.id)">{{ f.nombre }}</button>
+    }
+  </div>
+  <div class="gp-fila">
+    <gp-persona class="persona" [valor]="idPersona()" (valorChange)="filtrarPersona($event)" vacio="Todo el equipo" />
+    @if (estado.puede('tareas-crear')) {
+      <button type="button" class="gp-boton" (click)="abrirModal()"><i class="bi bi-plus-lg"></i> Registrar actividad</button>
+    }
+  </div>
+</div>
+
+@for (g of grupos(); track g.nombre) {
+  <section>
+    <div class="dia"><span>{{ g.nombre }}</span><i></i><span>{{ g.lista.length }}</span></div>
+    <div class="linea">
+      @for (a of g.lista; track a.id) {
+        <article>
+          <span class="nodo" [style.--c]="tipos[a.tipo].color"><i class="bi" [class]="tipos[a.tipo].icono"></i></span>
+          <div class="gp-tarjeta">
+            <div class="gp-entre">
+              <div class="gp-fila"><strong>{{ a.titulo }}</strong>
+                <span class="gp-insignia" [style.--c]="tipos[a.tipo].color"><i class="gp-punto"></i>{{ tipos[a.tipo].nombre }}</span></div>
+              <span class="gp-suave">{{ a.created_at.replace(' ', 'T') | date: (g.nombre === 'Hoy' || g.nombre === 'Ayer' ? 'h:mm a' : 'd/MM/y, h:mm a') }}</span>
+            </div>
+            @if (a.detalle) { <p class="detalle">{{ a.detalle }}</p> }
+            <footer class="gp-entre">
+              <div class="gp-persona-linea"><gp-avatar [nombre]="a.usuario" [tam]="24" />
+                <div>{{ a.usuario || 'Usuario eliminado' }}<small>{{ a.usuario_cargo }}</small></div></div>
+              <div class="gp-fila">
+                @if (a.proyecto) { <span class="gp-etiqueta"><i class="gp-punto" [style.background]="a.proyecto_color"></i><span class="gp-corta">{{ a.proyecto }}</span></span> }
+                @if (a.id_tarea) {
+                  <button type="button" class="gp-etiqueta" [title]="a.tarea" (click)="estado.abrirTarea(a.id_tarea)"><i class="bi bi-box-arrow-up-right"></i>{{ a.tarea_codigo }}</button>
+                }
+              </div>
+            </footer>
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+} @empty {
+  @if (cargando()) { <div class="gp-carga"></div> } @else {
+    <div class="gp-tarjeta gp-vacio"><i class="bi bi-activity"></i>No hay actividad con estos filtros. Los cambios en las tareas aparecerán aquí.</div>
+  }
+}
+@if (pagina() < ultima()) {
+  <button type="button" class="gp-boton mas" [disabled]="cargando()" (click)="cargar(pagina() + 1)">Cargar más</button>
+}
+
+@if (modal()) {
+  <div class="gp-velo" (mousedown)="modal.set(false)">
+    <form class="gp-modal" (mousedown)="$event.stopPropagation()" (ngSubmit)="registrar()">
+      <header><h2>Registrar actividad</h2>
+        <button type="button" class="gp-icono" aria-label="Cerrar" (click)="modal.set(false)"><i class="bi bi-x-lg"></i></button></header>
+      <div class="gp-formulario">
+        <label>Tipo
+          <gp-select [(valor)]="form.tipo" [opciones]="opcionesTipo" etiqueta="Tipo" /></label>
+        <label>Proyecto
+          <gp-select [(valor)]="form.id_proyecto" [opciones]="opcionesProyecto()" etiqueta="Proyecto" /></label>
+        <label class="gp-ancho">Título<input class="gp-control" type="text" name="titulo" maxlength="200" [(ngModel)]="form.titulo"></label>
+        <label class="gp-ancho">Detalle<textarea class="gp-control" name="detalle" rows="4" [(ngModel)]="form.detalle"></textarea></label>
+      </div>
+      <footer>
+        <button type="button" class="gp-boton" (click)="modal.set(false)">Cancelar</button>
+        <button type="submit" class="gp-boton gp-boton-fuerte" [disabled]="guardando()">Registrar</button>
+      </footer>
+    </form>
+  </div>
+}

@@ -1,0 +1,78 @@
+<div class="gp-pagina">
+  <div class="gp-entre">
+    <div><h2>Proyectos</h2><small>Responsables, fechas y estado de cada iniciativa</small></div>
+    @if (estado.puedeCrearProyecto()) {
+      <button type="button" class="gp-boton" (click)="abrir(null)"><i class="bi bi-plus-lg"></i> Nuevo proyecto</button>
+    }
+  </div>
+
+  @if (cargando()) {
+    <div class="gp-carga"></div>
+  } @else {
+    <div class="proyectos">
+      @for (p of proyectos(); track p.id) {
+        <article class="gp-tarjeta" [style.--c]="p.color">
+          <div class="gp-entre">
+            <div class="gp-fila"><code>{{ p.codigo }}</code>
+              <span class="gp-insignia" [style.--c]="colorEstado[p.estado]"><i class="gp-punto"></i>{{ etiquetaProyecto[p.estado] }}</span></div>
+            <div class="gp-fila">
+              @if (porEliminar() === p.id) {
+                <button type="button" class="gp-boton gp-boton-peligro" (click)="eliminar(p)">Eliminar</button>
+                <button type="button" class="gp-boton" (click)="porEliminar.set(null)">No</button>
+              } @else {
+                @if (p.puede_editar) {
+                  <button type="button" class="gp-icono" title="Editar" (click)="abrir(p)"><i class="bi bi-pencil"></i></button>
+                }
+                @if (p.puede_eliminar) {
+                  <button type="button" class="gp-icono" title="Eliminar" (click)="porEliminar.set(p.id)"><i class="bi bi-trash3"></i></button>
+                }
+              }
+            </div>
+          </div>
+          <h2>{{ p.nombre }}</h2>
+          <p class="gp-suave descripcion">{{ p.descripcion || 'Sin descripción' }}</p>
+          <div class="gp-fila"><div class="gp-barra-avance"><span [style.width.%]="p.avance"></span></div><strong>{{ p.avance }}%</strong></div>
+          <div class="gp-entre cifras">
+            <span>{{ p.hechas }} de {{ p.tareas }} hechas</span>
+            @if (p.vencidas) { <span class="gp-rojo">{{ p.vencidas }} vencidas</span> }
+          </div>
+          <footer class="gp-entre">
+            <div class="gp-persona-linea"><gp-avatar [nombre]="p.responsable" [tam]="24" /><span class="gp-corta">{{ p.responsable || 'Sin responsable' }}</span></div>
+            <span class="gp-suave">{{ fechaCorta(p.fecha_inicio) }} → {{ fechaCorta(p.fecha_fin) }}</span>
+          </footer>
+        </article>
+      } @empty {
+        <div class="gp-tarjeta gp-vacio"><i class="bi bi-folder-plus"></i>Aún no hay proyectos. Crea el primero para empezar a asignar tareas.</div>
+      }
+    </div>
+  }
+</div>
+
+@if (modal()) {
+  <div class="gp-velo" (mousedown)="modal.set(false)">
+    <form class="gp-modal" (mousedown)="$event.stopPropagation()" (ngSubmit)="guardar()">
+      <header><h2>{{ editando() ? 'Editar ' + editando()!.codigo : 'Nuevo proyecto' }}</h2>
+        <button type="button" class="gp-icono" aria-label="Cerrar" (click)="modal.set(false)"><i class="bi bi-x-lg"></i></button></header>
+      <div class="gp-formulario">
+        <label class="gp-ancho">Nombre<input class="gp-control" type="text" name="nombre" maxlength="160" [(ngModel)]="form.nombre"></label>
+        <label>Estado
+          <gp-select [(valor)]="form.estado" [opciones]="opcionesEstado" etiqueta="Estado" /></label>
+        <div class="gp-campo">Responsable
+          <gp-persona [(valor)]="form.id_responsable" [nombreActual]="editando()?.responsable" vacio="Sin responsable" /></div>
+        <label>Inicio<gp-fecha [(valor)]="form.fecha_inicio" etiqueta="Inicio" /></label>
+        <label>Fin<gp-fecha [(valor)]="form.fecha_fin" etiqueta="Fin" /></label>
+        <div class="gp-campo gp-ancho">Color
+          <div class="gp-fila">
+            @for (c of colores; track c) {
+              <button type="button" class="color" [style.background]="c" [class.elegido]="form.color === c" [attr.aria-label]="'Color ' + c" (click)="form.color = c"></button>
+            }
+          </div></div>
+        <label class="gp-ancho">Descripción<textarea class="gp-control" name="descripcion" rows="3" [(ngModel)]="form.descripcion"></textarea></label>
+      </div>
+      <footer>
+        <button type="button" class="gp-boton" (click)="modal.set(false)">Cancelar</button>
+        <button type="submit" class="gp-boton gp-boton-fuerte" [disabled]="guardando()">Guardar</button>
+      </footer>
+    </form>
+  </div>
+}

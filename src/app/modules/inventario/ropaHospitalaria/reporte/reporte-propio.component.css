@@ -3,7 +3,7 @@
 .rp-subtitulo { margin: 0.25rem 0 0; color: #6b7280; font-size: 0.875rem; }
 .rp-card { background: #fff; border: 1px solid #eef2f7; border-radius: 16px; padding: 0.95rem 1rem 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
 .rp-card h3 { margin: 0 0 0.7rem; color: #6b7280; font-size: 0.84rem; font-weight: 650; }
-.rp-filtros { display: grid; grid-template-columns: 1fr 1fr 1fr 1.2fr 200px; gap: 0.8rem; margin-top: 0.8rem; }
+.rp-filtros { display: grid; grid-template-columns: 200px 1fr 1fr 1.2fr; gap: 0.8rem; margin-top: 0.8rem; }
 .rp-tablero { display: flex; flex-direction: column; gap: 0.85rem; }
 .rp-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; }
 .rp-kpi, .rp-stat { background: #fff; border: 1px solid #eef2f7; border-radius: 16px; padding: 0.95rem 1rem 1rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
@@ -30,6 +30,46 @@
 .rp-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .rp-buscar { width: 180px; }
 .rp-tabla-wrap { overflow: auto; }
+.rp-card--tabla { padding: 0; overflow: hidden; }
+.rp-card--tabla h3 { margin: 0; color: #18181b; font-size: 0.875rem; font-weight: 600; }
+.rp-tabla-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid #e4e4e7; }
+.rp-tabla-cabeza small { display: block; margin-top: 2px; color: #5f5f69; font-size: 11.5px; }
+.rp-tabla-nota { margin: 0; padding: 10px 14px 0; }
+.rp-card--tabla .rp-tabla-nota:last-child { padding-bottom: 14px; }
+.rp-buscar-gp { position: relative; }
+.rp-buscar-gp i { position: absolute; left: 10px; top: 8px; color: #8b8b95; }
+.rp-buscar-gp input { height: 32px; width: 200px; padding: 0 10px 0 30px; border: 1px solid #e4e4e7; border-radius: 8px; background: #f7f7f8; color: #18181b; font: inherit; }
+.rp-buscar-gp input:hover { border-color: #cfcfd6; }
+.rp-grid { width: 100%; }
+.rp-grupos--abierta { margin: 0; padding: 12px 14px 14px; border-top: 1px solid #e4e4e7; }
+:host ::ng-deep .rp-grid.ag-theme-alpine {
+  --ag-background-color: #fff;
+  --ag-header-background-color: #f7f7f8;
+  --ag-header-foreground-color: #5f5f69;
+  --ag-foreground-color: #18181b;
+  --ag-border-color: #e4e4e7;
+  --ag-row-border-color: #e4e4e7;
+  --ag-row-hover-color: #f7f7f8;
+  --ag-odd-row-background-color: #fff;
+  --ag-font-size: 13px;
+  --ag-font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  --ag-header-column-separator-display: none;
+  --ag-borders: none;
+  --ag-wrapper-border-radius: 0;
+  --ag-cell-horizontal-padding: 12px;
+}
+:host ::ng-deep .rp-grid .ag-root-wrapper { border: 0; }
+:host ::ng-deep .rp-grid .ag-header { border-bottom: 1px solid #e4e4e7; }
+:host ::ng-deep .rp-grid .ag-header-cell-text { font-size: 12.5px; font-weight: 500; }
+:host ::ng-deep .rp-grid .ag-floating-filter { background: #f7f7f8; }
+:host ::ng-deep .rp-grid .ag-floating-filter-input { font-size: 12px; }
+:host ::ng-deep .rp-grid .ag-row { border-bottom-color: #e4e4e7; }
+:host ::ng-deep .rp-grid .ag-paging-panel { border-top: 1px solid #e4e4e7; color: #5f5f69; padding: 9px 12px; }
+:host ::ng-deep .rp-grid .rp-sobra { color: #b45309; }
+:host ::ng-deep .rp-grid .rp-mejor { color: #15803d; font-weight: 650; }
+:host ::ng-deep .rp-grid .rp-peor { color: #dc2626; font-weight: 650; }
+:host ::ng-deep .rp-grid .rp-igual { color: #6b7280; }
+:host ::ng-deep .rp-grid .rp-mas { border: 0; background: transparent; color: #2563eb; cursor: pointer; padding: 0; }
 .rp-tabla { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
 .rp-tabla th { text-align: left; color: #6b7280; font-size: 0.72rem; letter-spacing: 0.02em; padding: 0.55rem 0.4rem; border-bottom: 1px solid #e5e7eb; white-space: nowrap; }
 .rp-tabla td { padding: 0.5rem 0.4rem; border-bottom: 1px solid #f3f4f6; vertical-align: middle; white-space: nowrap; }
@@ -74,7 +114,7 @@
   background: transparent;
 }
 :host ::ng-deep .rp-campo .p-dropdown { width: 100%; }
-.rp-filtros--general { grid-template-columns: 1fr 1fr 1fr 200px; }
+.rp-filtros--general { grid-template-columns: 200px 1fr 1fr 1.2fr; }
 .rp-grupos { display: flex; flex-direction: column; gap: 0.85rem; padding: 0.35rem 0; }
 .rp-grupos-cabeza { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .rp-grupos h3 { margin: 0 0 0.4rem; }

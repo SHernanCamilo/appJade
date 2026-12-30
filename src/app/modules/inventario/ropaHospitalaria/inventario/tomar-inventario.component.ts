@@ -10,9 +10,9 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { DropdownModule } from 'primeng/dropdown';
 import {
+  CerrarInventarioPayload,
   InventarioRopa,
   LineaInventario,
-  RopaEmpresa,
   RopaInventarioService,
   RopaPrendaOpcion,
   RopaUnidadOpcion
@@ -43,11 +43,8 @@ export class TomarInventarioComponent implements OnInit {
   documento: InventarioRopa | null = null;
   prendas: RopaPrendaOpcion[] = [];
   unidades: RopaUnidadOpcion[] = [];
-  empresas: RopaEmpresa[] = [];
-  debeElegirEmpresa = true;
   lineas: LineaInventario[] = [];
 
-  empresaId: number | null = null;
   sucursalId: number | null = null;
   sedeId: number | null = null;
   unidadId: number | null = null;
@@ -77,18 +74,9 @@ export class TomarInventarioComponent implements OnInit {
   private apoyoToken = 0;
 
   ngOnInit(): void {
-    this.service.empresas().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: resp => {
-        this.empresas = resp.data ?? [];
-        this.debeElegirEmpresa = resp.debe_elegir;
-        this.sincronizarEmpresa();
-      },
-      error: () => this.aviso('No se pudieron cargar las empresas.')
-    });
     this.service.unidades().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: resp => {
         this.unidades = resp.data ?? [];
-        this.sincronizarEmpresa();
       },
       error: () => this.aviso('No se pudieron cargar las unidades.')
     });
@@ -104,7 +92,7 @@ export class TomarInventarioComponent implements OnInit {
   }
 
   get soloLectura(): boolean {
-    return this.documento?.estado === 1;
+    return !!this.documento && this.documento.estado !== 2;
   }
 
   get subtitulo(): string {
@@ -112,15 +100,24 @@ export class TomarInventarioComponent implements OnInit {
       return 'Abriendo la toma.';
     }
     if (this.soloLectura) {
+      if (this.documento.estado === 3) {
+        return `Toma ${this.documento.consecutivo}. Esta toma ya fue confirmada y no se puede editar.`;
+      }
       return `Toma ${this.documento.consecutivo_toma || '—'} · ${this.documento.usuario || '—'} · ${this.documento.fecha_registro || '—'}`;
     }
-    return `Toma ${this.documento.consecutivo}. Al guardar recibe otro número y queda cerrado.`;
+    if (this.borradorGuardado) {
+      return `Toma ${this.documento.consecutivo}. El borrador está guardado. Confirme para cerrarla.`;
+    }
+    return `Toma ${this.documento.consecutivo}. Guarde el borrador o confirme para cerrar la toma.`;
+  }
+
+  get borradorGuardado(): boolean {
+    return this.documento?.estado === 2 && !!this.documento.periodo;
   }
 
   get sucursales(): Opcion[] {
     const mapa = new Map<number, string>();
     for (const unidad of this.unidades) {
-      if (this.empresaId !== null && Number(unidad.empresa_id) !== Number(this.empresaId)) continue;
       if (unidad.sucursal_id && unidad.sucursal_nombre) {
         mapa.set(unidad.sucursal_id, unidad.sucursal_nombre);
       }
@@ -193,7 +190,6 @@ export class TomarInventarioComponent implements OnInit {
     return !this.soloLectura
       && !this.guardando
       && !this.yaCerrado
-      && this.empresaId !== null
       && this.sucursalId !== null
       && (this.sedes.length === 0 || this.sedeId !== null)
       && this.unidadId !== null
@@ -201,14 +197,8 @@ export class TomarInventarioComponent implements OnInit {
       && this.lineas.length > 0;
   }
 
-  alElegirEmpresa(id: number | null): void {
-    this.cambiarUbicacion(() => {
-      this.empresaId = id;
-      this.sucursalId = null;
-      this.sedeId = null;
-      this.unidadId = null;
-      this.limpiarApoyo();
-    });
+  get puedeConfirmar(): boolean {
+    return this.puedeGuardar;
   }
 
   alElegirSucursal(id: number | null): void {
@@ -237,7 +227,7 @@ export class TomarInventarioComponent implements OnInit {
       this.constanteTocada = false;
       this.prendas = [];
       this.prendasListas = false;
-      this.pedirApoyo();
+      this.cargarBorradorDeUnidad();
     });
   }
 
@@ -329,47 +319,65 @@ export class TomarInventarioComponent implements OnInit {
   }
 
   guardar(): void {
-    if (!this.puedeGuardar || !this.documento || this.sucursalId === null || this.unidadId === null) {
+    const payload = this.payloadCabecera();
+    if (!this.puedeGuardar || !this.documento || !payload) {
       return;
     }
     this.guardando = true;
-    this.service.cerrar(this.documento.id, {
-      id_sucursal: this.sucursalId,
-      id_sede: this.sedeId,
-      id_unidad: this.unidadId,
-      periodo: this.periodo,
-      comentario: this.comentario.trim() || null
-    }).subscribe({
+    this.service.guardar(this.documento.id, payload).subscribe({
       next: resp => {
         this.guardando = false;
-        const toma = resp.data.consecutivo_toma ?? this.documento?.consecutivo;
+        this.aplicarDocumento(resp.data, true);
         this.messages.add({
           severity: 'success',
-          summary: 'Inventario guardado',
-          detail: `La toma ${toma} quedó cerrada con el número ${resp.data.consecutivo}.`,
+          summary: 'Borrador guardado',
+          detail: 'La toma sigue abierta. Confirme para cerrarla.',
           life: 6000
         });
-        this.router.navigate(['/inventario/ropaHospitalaria/inventario', resp.data.id], { replaceUrl: true });
       },
       error: (err: HttpErrorResponse) => {
         this.guardando = false;
-        this.aviso(this.detalle(err, 'No se pudo guardar el inventario.'));
+        this.aviso(this.detalle(err, 'No se pudo guardar el borrador.'));
       }
+    });
+  }
+
+  confirmarToma(): void {
+    const payload = this.payloadCabecera();
+    if (!this.puedeConfirmar || !this.documento || !payload) {
+      return;
+    }
+    this.confirmar.confirm({
+      message: 'Al confirmar, la toma queda cerrada, recibe otro número y ya no se puede editar.',
+      header: 'Confirmar inventario',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Sí, confirmar',
+      rejectLabel: 'Cancelar',
+      accept: () => this.cerrarToma(payload)
     });
   }
 
   limpiar(): void {
     if (!this.documento || this.soloLectura) return;
     this.confirmar.confirm({
-      message: 'Se abandona esta toma y se abre otra. Lo que no se guardó no entra en los reportes.',
+      message: 'Se quitan las prendas, la ubicación y el comentario de esta toma.',
       header: 'Limpiar',
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Sí, limpiar',
       rejectLabel: 'Cancelar',
       accept: () => {
-        this.service.abrir().subscribe({
-          next: resp => this.router.navigate(['/inventario/ropaHospitalaria/inventario', resp.data.id], { replaceUrl: true }),
-          error: (err: HttpErrorResponse) => this.aviso(this.detalle(err, 'No se pudo abrir otra toma.'))
+        if (!this.documento) return;
+        this.service.vaciar(this.documento.id, true).subscribe({
+          next: resp => {
+            this.aplicarDocumento(resp.data, true);
+            this.sucursalId = null;
+            this.sedeId = null;
+            this.unidadId = null;
+            this.periodo = this.mesActual();
+            this.comentario = '';
+            this.limpiarApoyo();
+          },
+          error: (err: HttpErrorResponse) => this.aviso(this.detalle(err, 'No se pudo limpiar la toma.'))
         });
       }
     });
@@ -406,6 +414,43 @@ export class TomarInventarioComponent implements OnInit {
     });
   }
 
+  private payloadCabecera(): CerrarInventarioPayload | null {
+    if (this.sucursalId === null || this.unidadId === null) {
+      return null;
+    }
+    return {
+      id_sucursal: this.sucursalId,
+      id_sede: this.sedeId,
+      id_unidad: this.unidadId,
+      periodo: this.periodo,
+      comentario: this.comentario.trim() || null
+    };
+  }
+
+  private cerrarToma(payload: CerrarInventarioPayload): void {
+    if (!this.documento) {
+      return;
+    }
+    this.guardando = true;
+    this.service.cerrar(this.documento.id, payload).subscribe({
+      next: resp => {
+        this.guardando = false;
+        const toma = resp.data.consecutivo_toma ?? this.documento?.consecutivo;
+        this.messages.add({
+          severity: 'success',
+          summary: 'Inventario confirmado',
+          detail: `La toma ${toma} quedó cerrada con el número ${resp.data.consecutivo}.`,
+          life: 6000
+        });
+        this.router.navigate(['/inventario/ropaHospitalaria/inventario', resp.data.id], { replaceUrl: true });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.guardando = false;
+        this.aviso(this.detalle(err, 'No se pudo confirmar el inventario.'));
+      }
+    });
+  }
+
   private aplicarDocumento(doc: InventarioRopa, inicial: boolean): void {
     this.documento = doc;
     this.lineas = doc.lineas ?? [];
@@ -413,7 +458,6 @@ export class TomarInventarioComponent implements OnInit {
     this.sucursalId = doc.sucursal_id;
     this.sedeId = doc.sede_id;
     this.unidadId = doc.unidad_id;
-    this.sincronizarEmpresa();
     this.periodo = doc.periodo ?? this.mesActual();
     this.comentario = doc.comentario ?? '';
     this.prendaId = null;
@@ -423,18 +467,7 @@ export class TomarInventarioComponent implements OnInit {
     this.cantidad = null;
     this.camaExtra = 'no';
     this.camaExtraNumero = 1;
-    if (doc.unidad_id && doc.estado !== 1) this.pedirApoyo();
-  }
-
-  private sincronizarEmpresa(): void {
-    const unidad = this.unidades.find(item => item.id === this.documento?.unidad_id);
-    if (unidad?.empresa_id) {
-      this.empresaId = unidad.empresa_id;
-      return;
-    }
-    if (!this.debeElegirEmpresa && this.empresas.length === 1 && this.empresaId === null) {
-      this.empresaId = this.empresas[0].id;
-    }
+    if (doc.unidad_id && doc.estado === 2) this.pedirApoyo();
   }
 
   private cambiarUbicacion(aplicar: () => void): void {
@@ -458,6 +491,31 @@ export class TomarInventarioComponent implements OnInit {
           error: (err: HttpErrorResponse) => this.aviso(this.detalle(err, 'No se pudieron quitar las prendas.'))
         });
       }
+    });
+  }
+
+  private cargarBorradorDeUnidad(): void {
+    if (!this.unidadId || !this.documento || this.soloLectura) {
+      this.pedirApoyo();
+      return;
+    }
+    const unidadId = this.unidadId;
+    this.service.borradorUnidad(unidadId, this.sucursalId, this.sedeId, this.periodo || null).subscribe({
+      next: resp => {
+        if (this.unidadId !== unidadId) return;
+        if (resp.data && resp.data.id !== this.documento?.id) {
+          this.messages.add({
+            severity: 'info',
+            summary: 'Borrador',
+            detail: `Se cargó la toma ${resp.data.consecutivo} de esta unidad.`,
+            life: 5000
+          });
+          this.router.navigate(['/inventario/ropaHospitalaria/inventario', resp.data.id], { replaceUrl: true });
+          return;
+        }
+        this.pedirApoyo();
+      },
+      error: () => this.pedirApoyo()
     });
   }
 

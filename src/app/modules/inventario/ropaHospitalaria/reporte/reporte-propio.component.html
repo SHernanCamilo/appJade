@@ -1,62 +1,61 @@
 <div class="page-container">
-  <div class="page-header-modern">
-    <div class="header-top">
-      <button class="btn-back-modern" routerLink="/inventario">
-        <i class="pi pi-arrow-left"></i>
-        Volver
-      </button>
+  <div class="topbar">
+    <div class="migas">
+      <a routerLink="/inventario"><i class="pi pi-arrow-left"></i> Inventario</a>
+      <span class="sep">/</span>
+      <span>Ropa Hospitalaria</span>
+      <span class="sep">/</span>
+      <strong>Reporte</strong>
     </div>
-
-    <div class="header-main">
-      <div class="header-title-section">
-        <h1 class="page-title-modern">
-          <i class="bi bi-file-earmark-bar-graph me-2"></i>
-          Reporte inventario
-        </h1>
-        <p class="page-subtitle-modern" *ngIf="pestana === 0">
-          {{ consultaGeneral
-            ? 'Inventarios cerrados de la sede, de todos los usuarios. Sin periodo no hay filas.'
-            : 'Los inventarios que usted cerró. Sin periodo no hay filas.' }}
-        </p>
-        <p class="page-subtitle-modern" *ngIf="pestana === 1">
-          Inventario por prenda de la sede, o de la sucursal cuando no hay sede. Las entradas y las bajas no cambian el conteo.
-        </p>
-      </div>
-
-      <div class="header-actions" *ngIf="pestana === 1 && puedeMovimientos">
-        <button type="button" class="btn-action btn-action-primary" (click)="abrirMovimiento('entrega')" [disabled]="!tieneInventario">Entrada</button>
-        <button type="button" class="btn-action btn-action-outline" (click)="abrirMovimiento('baja')" [disabled]="!tieneInventario">Baja</button>
-      </div>
-      <div class="header-actions" *ngIf="pestana === 0">
-        <button type="button" class="btn-action btn-action-outline" (click)="abrirComparar()" [disabled]="!consultado || cargando">Comparar</button>
-        <button type="button" class="btn-action btn-action-outline" (click)="copiar()" [disabled]="filasVisibles.length === 0">Copiar</button>
-        <button type="button" class="btn-action btn-action-outline" (click)="excel()" [disabled]="filasVisibles.length === 0">Excel</button>
-        <button type="button" class="btn-action btn-action-primary" (click)="csv()" [disabled]="filasVisibles.length === 0">CSV</button>
-      </div>
+    <div class="header-actions" *ngIf="pestana === 1">
+      <button type="button" class="btn-action btn-action-dark" (click)="excelGeneral()" [disabled]="genFilasVisibles.length === 0 || exportandoGeneral || movCargando">
+        <i class="pi" [ngClass]="exportandoGeneral ? 'pi-spin pi-spinner' : 'pi-download'"></i>
+        {{ exportandoGeneral ? 'Exportando…' : 'Exportar Excel' }}
+      </button>
+      <button type="button" class="btn-action btn-action-dark" *ngIf="puedeMovimientos" (click)="abrirMovimiento('entrega')" [disabled]="!tieneInventario">Entrada</button>
+      <button type="button" class="btn-action btn-action-secondary" *ngIf="puedeMovimientos" (click)="abrirMovimiento('baja')" [disabled]="!tieneInventario">Baja</button>
+    </div>
+    <div class="header-actions" *ngIf="pestana === 0">
+      <button type="button" class="btn-action btn-action-secondary" (click)="abrirComparar()" [disabled]="!consultado || cargando">Comparar</button>
+      <button type="button" class="btn-action btn-action-secondary" (click)="copiar()" [disabled]="filasVisibles.length === 0">Copiar</button>
+      <button type="button" class="btn-action btn-action-secondary" (click)="csv()" [disabled]="filasVisibles.length === 0">CSV</button>
+      <button type="button" class="btn-action btn-action-dark" (click)="excel()" [disabled]="filasVisibles.length === 0">
+        <i class="pi pi-download"></i>
+        Exportar Excel
+      </button>
     </div>
   </div>
 
   <div class="dashboard-content">
+    <div class="titulo-bloque">
+      <h1>Reporte de inventario</h1>
+      <p *ngIf="pestana === 0">
+        {{ consultaGeneral
+          ? 'Inventarios cerrados de la sede, de todos los usuarios. Sin periodo no hay filas.'
+          : 'Los inventarios que usted cerró. Sin periodo no hay filas.' }}
+      </p>
+      <p *ngIf="pestana === 1">
+        Inventario por prenda de la sede, o de la sucursal cuando no hay sede. Las entradas y las bajas no cambian el conteo.
+      </p>
+    </div>
 <p-tabView styleClass="rp-tabs" (onChange)="alCambiarPestana($event.index)">
 <p-tabPanel header="Reportes de inventario">
 <div class="rp-wrap">
 
   <section class="rp-card">
     <h3>Realizar consulta</h3>
+    <p class="rp-nota">Primero elija uno de los últimos 5 periodos con inventario. Luego solo aparecen sucursales, sedes y unidades que sí tienen inventario en ese periodo.</p>
     <div class="rp-filtros">
       <label class="rp-campo">
-        Empresa
+        Periodo
         <p-dropdown
-          [options]="empresas"
-          [ngModel]="empresaId"
-          (ngModelChange)="alElegirEmpresa($event)"
-          optionLabel="nombre"
-          optionValue="id"
-          placeholder="Seleccionar"
-          [filter]="true"
-          filterBy="nombre"
-          [showClear]="debeElegirEmpresa"
-          [disabled]="!debeElegirEmpresa"
+          [options]="periodos"
+          [ngModel]="periodo"
+          (ngModelChange)="alElegirPeriodo($event)"
+          optionLabel="etiqueta"
+          optionValue="valor"
+          [placeholder]="periodosCargando ? 'Consultando…' : 'Sin inventario'"
+          [disabled]="periodos.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
@@ -73,7 +72,7 @@
           [filter]="true"
           filterBy="nombre"
           [showClear]="true"
-          [disabled]="!empresaId"
+          [disabled]="!periodo || sucursales.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
@@ -107,25 +106,29 @@
           [filter]="true"
           filterBy="etiqueta"
           [showClear]="true"
-          [disabled]="!sucursalId || (sedes.length > 0 && !sedeId)"
+          [disabled]="!sucursalId || (sedes.length > 0 && !sedeId) || unidadesSede.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
-      </label>
-      <label class="rp-campo">
-        Periodo
-        <input class="rp-input" type="month" [(ngModel)]="periodo" (ngModelChange)="consultar()" />
       </label>
     </div>
   </section>
 
   <section class="rp-card" *ngIf="panelComparar">
     <h3>Comparar con otro periodo</h3>
-    <p class="rp-nota">Usa la misma empresa, sucursal, sede y unidad del filtro actual.</p>
+    <p class="rp-nota">Usa la misma sucursal, sede y unidad del filtro actual.</p>
     <div class="rp-comparar">
       <label class="rp-campo">
         Periodo a comparar
-        <input class="rp-input" type="month" [(ngModel)]="periodoComparar" />
+        <p-dropdown
+          [options]="periodos"
+          [(ngModel)]="periodoComparar"
+          optionLabel="etiqueta"
+          optionValue="valor"
+          placeholder="Seleccionar"
+          appendTo="body"
+          styleClass="ropa-select">
+        </p-dropdown>
       </label>
       <button type="button" class="rp-btn rp-btn--primario" (click)="ejecutarComparacion()" [disabled]="comparando || !periodoComparar || periodoComparar === periodo">Comparar periodos</button>
       <button type="button" class="rp-btn" (click)="cerrarComparar()">Cerrar</button>
@@ -180,42 +183,31 @@
       </div>
     </article>
 
-    <article class="rp-card">
-      <h3>Detalle de la comparación</h3>
-      <p class="rp-nota">La variación es el periodo consultado menos el periodo comparado. En faltante, un valor negativo significa que falta menos.</p>
-      <div class="rp-tabla-wrap">
-        <table class="rp-tabla">
-          <thead>
-            <tr>
-              <th>Unidad</th>
-              <th>Prenda</th>
-              <th class="rp-num">Fijo</th>
-              <th class="rp-num">Fijo comparado</th>
-              <th class="rp-num">Encontrado</th>
-              <th class="rp-num">Encontrado comparado</th>
-              <th class="rp-num">Faltante</th>
-              <th class="rp-num">Faltante comparado</th>
-              <th class="rp-num">Variación faltante</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let fila of filasVs">
-              <td>{{ fila.unidad }}</td>
-              <td>{{ fila.prenda }}</td>
-              <td class="rp-num">{{ dosDecimales(fila.fijoA) }}</td>
-              <td class="rp-num">{{ dosDecimales(fila.fijoB) }}</td>
-              <td class="rp-num">{{ formato(fila.encontradoA) }}</td>
-              <td class="rp-num">{{ formato(fila.encontradoB) }}</td>
-              <td class="rp-num" [class.rp-sobra]="fila.faltanteA < 0">{{ textoFaltante(fila.faltanteA) }}</td>
-              <td class="rp-num" [class.rp-sobra]="fila.faltanteB < 0">{{ textoFaltante(fila.faltanteB) }}</td>
-              <td class="rp-num" [ngClass]="claseDelta(fila.faltanteA - fila.faltanteB, true)">{{ deltaTexto(fila.faltanteA - fila.faltanteB) }}</td>
-            </tr>
-            <tr *ngIf="filasVs.length === 0">
-              <td colspan="9" class="rp-vacio">No hay prendas para comparar en estos periodos.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <article class="rp-card rp-card--tabla">
+      <header class="rp-tabla-cabeza">
+        <div>
+          <h3>Detalle de la comparación</h3>
+          <small>{{ filasVs.length }} filas</small>
+        </div>
+      </header>
+      <p class="rp-nota rp-tabla-nota">La variación es el periodo consultado menos el periodo comparado. En faltante, un valor negativo significa que falta menos.</p>
+      <ag-grid-angular
+        class="ag-theme-alpine rp-grid"
+        [rowData]="filasVs"
+        [columnDefs]="columnasComparacion"
+        [defaultColDef]="defaultColDef"
+        [localeText]="localeText"
+        [animateRows]="true"
+        [suppressCellFocus]="true"
+        [rowHeight]="40"
+        [headerHeight]="38"
+        [floatingFiltersHeight]="34"
+        [pagination]="true"
+        [paginationPageSize]="10"
+        [paginationPageSizeSelector]="paginaOpciones"
+        [domLayout]="'autoHeight'"
+        [overlayNoRowsTemplate]="'No hay prendas para comparar en estos periodos.'">
+      </ag-grid-angular>
     </article>
   </section>
 
@@ -296,71 +288,42 @@
     </div>
   </section>
 
-  <section class="rp-card">
-    <div class="rp-barra">
-      <h3>Reporte de inventario</h3>
-      <div class="rp-herramientas">
-        <input class="rp-input rp-buscar" type="search" [(ngModel)]="busqueda" placeholder="Buscar" />
+  <section class="rp-card rp-card--tabla">
+    <header class="rp-tabla-cabeza">
+      <div>
+        <h3>Reporte de inventario</h3>
+        <small *ngIf="consultado && !cargando">{{ filasVisibles.length }} de {{ filas.length }} filas</small>
       </div>
-    </div>
+      <div class="rp-buscar-gp">
+        <i class="bi bi-search"></i>
+        <input type="search" [ngModel]="busqueda" (ngModelChange)="alBuscarReporte($event)" placeholder="Buscar" />
+      </div>
+    </header>
 
-    <p class="rp-nota" *ngIf="error">{{ error }}</p>
-    <p class="rp-nota" *ngIf="cargando">Consultando…</p>
-    <p class="rp-nota" *ngIf="!cargando && !consultado">Seleccione sucursal, sede y periodo.</p>
+    <p class="rp-nota rp-tabla-nota" *ngIf="error">{{ error }}</p>
+    <p class="rp-nota rp-tabla-nota" *ngIf="cargando">Consultando…</p>
+    <p class="rp-nota rp-tabla-nota" *ngIf="!cargando && !consultado">Seleccione sucursal, sede y periodo.</p>
 
-    <div class="rp-tabla-wrap" *ngIf="consultado && !cargando">
-      <table class="rp-tabla">
-        <thead>
-          <tr>
-            <th></th>
-            <th>Periodo</th>
-            <th>Sucursal</th>
-            <th>Sede</th>
-            <th>Unid. funcional</th>
-            <th *ngIf="consultaGeneral">Usuario</th>
-            <th>Prenda</th>
-            <th class="rp-num">Camas</th>
-            <th class="rp-num">Cama médico</th>
-            <th class="rp-num">Personal</th>
-            <th class="rp-num">Constante</th>
-            <th class="rp-num">Fijo</th>
-          </tr>
-        </thead>
-        <tbody>
-          <ng-container *ngFor="let fila of filasVisibles; let i = index">
-            <tr>
-              <td>
-                <button type="button" class="rp-mas" (click)="alternar(i)" [attr.aria-expanded]="abierta === i">
-                  <i class="pi" [ngClass]="abierta === i ? 'pi-minus-circle' : 'pi-plus-circle'"></i>
-                </button>
-              </td>
-              <td>{{ fila.periodo }}</td>
-              <td>{{ fila.sucursal }}</td>
-              <td>{{ fila.sede }}</td>
-              <td>{{ fila.unidad }}</td>
-              <td *ngIf="consultaGeneral">{{ fila.usuario || '—' }}</td>
-              <td>{{ fila.prenda }}</td>
-              <td class="rp-num">{{ fila.camas }}</td>
-              <td class="rp-num">{{ fila.camas_medico }}</td>
-              <td class="rp-num">{{ fila.personal }}</td>
-              <td class="rp-num">{{ dosDecimales(fila.constante) }}</td>
-              <td class="rp-num">{{ dosDecimales(fila.fijo) }}</td>
-            </tr>
-            <tr *ngIf="abierta === i" class="rp-detalle">
-              <td [attr.colspan]="consultaGeneral ? 12 : 11">
-                <span>Cant. encontrada <strong>{{ fila.cantidad }}</strong></span>
-                <span>Faltante <strong [class.rp-sobra]="fila.faltante.startsWith('+')">{{ fila.faltante }}</strong></span>
-              </td>
-            </tr>
-          </ng-container>
-          <tr *ngIf="filasVisibles.length === 0">
-            <td [attr.colspan]="consultaGeneral ? 12 : 11" class="rp-vacio">
-              {{ consultaGeneral ? 'No hay inventarios cerrados en ese periodo.' : 'No hay inventarios suyos cerrados en ese periodo.' }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <ag-grid-angular
+      *ngIf="consultado && !cargando"
+      class="ag-theme-alpine rp-grid"
+      [rowData]="filas"
+      [columnDefs]="consultaGeneral ? columnasReporteGeneral : columnasReporte"
+      [defaultColDef]="defaultColDef"
+      [localeText]="localeText"
+      [animateRows]="true"
+      [suppressCellFocus]="true"
+      [rowHeight]="40"
+      [headerHeight]="38"
+      [floatingFiltersHeight]="34"
+      [pagination]="true"
+      [paginationPageSize]="10"
+      [paginationPageSizeSelector]="paginaOpciones"
+      [domLayout]="'autoHeight'"
+      [overlayNoRowsTemplate]="consultaGeneral ? 'No hay inventarios cerrados en ese periodo.' : 'No hay inventarios suyos cerrados en ese periodo.'"
+      (gridReady)="alListarReporte($event)"
+      (filterChanged)="alFiltrarGrilla()">
+    </ag-grid-angular>
   </section>
 </div>
 </p-tabPanel>
@@ -369,21 +332,18 @@
 <div class="rp-wrap">
   <section class="rp-card">
     <h3>Realizar consulta</h3>
-    <p class="rp-nota">La sede, o la sucursal si no hay sede, es la que quedó guardada al iniciar el inventario. El periodo empieza en el primer inventario de JadeOne y solo lista los meses que ya tienen inventario.</p>
+    <p class="rp-nota">Primero elija uno de los últimos 5 periodos con inventario. Luego solo aparecen sucursales, sedes y unidades que sí tienen inventario en ese periodo.</p>
     <div class="rp-filtros rp-filtros--general">
       <label class="rp-campo">
-        Empresa
+        Periodo
         <p-dropdown
-          [options]="empresas"
-          [ngModel]="genEmpresaId"
-          (ngModelChange)="alElegirGenEmpresa($event)"
-          optionLabel="nombre"
-          optionValue="id"
-          placeholder="Seleccionar"
-          [filter]="true"
-          filterBy="nombre"
-          [showClear]="debeElegirEmpresa"
-          [disabled]="!debeElegirEmpresa"
+          [options]="genPeriodos"
+          [ngModel]="genPeriodo"
+          (ngModelChange)="alElegirGenPeriodo($event)"
+          optionLabel="etiqueta"
+          optionValue="valor"
+          [placeholder]="genPeriodosCargando ? 'Consultando…' : 'Sin inventario'"
+          [disabled]="genPeriodos.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
@@ -400,7 +360,7 @@
           [filter]="true"
           filterBy="nombre"
           [showClear]="true"
-          [disabled]="!genEmpresaId"
+          [disabled]="!genPeriodo || genSucursales.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
@@ -423,15 +383,18 @@
         </p-dropdown>
       </label>
       <label class="rp-campo">
-        Periodo
+        Unidad funcional
         <p-dropdown
-          [options]="genPeriodos"
-          [ngModel]="genPeriodo"
-          (ngModelChange)="alElegirGenPeriodo($event)"
+          [options]="genUnidades"
+          [ngModel]="genUnidadId"
+          (ngModelChange)="alElegirGenUnidad($event)"
           optionLabel="etiqueta"
-          optionValue="valor"
-          [placeholder]="periodosCargando ? 'Consultando…' : 'Sin inventario'"
-          [disabled]="!genSucursalId || (genSedes.length > 0 && !genSedeId) || genPeriodos.length === 0"
+          optionValue="id"
+          placeholder="Todas"
+          [filter]="true"
+          filterBy="etiqueta"
+          [showClear]="true"
+          [disabled]="!genSucursalId || (genSedes.length > 0 && !genSedeId) || genUnidades.length === 0"
           appendTo="body"
           styleClass="ropa-select">
         </p-dropdown>
@@ -439,98 +402,83 @@
     </div>
   </section>
 
-  <section class="rp-card">
-    <div class="rp-barra">
-      <h3>Inventario por prenda <span *ngIf="genUbicacion">· {{ genUbicacion }}</span></h3>
-      <div class="rp-herramientas">
-        <input class="rp-input rp-buscar" type="search" [(ngModel)]="genBusqueda" placeholder="Buscar prenda" />
+  <section class="rp-card rp-card--tabla">
+    <header class="rp-tabla-cabeza">
+      <div>
+        <h3>Inventario por prenda <span *ngIf="genUbicacion">· {{ genUbicacion }}</span></h3>
+        <small *ngIf="genConsultado && !genCargando">{{ genFilasVisibles.length }} de {{ genFilas.length }} prendas</small>
       </div>
-    </div>
-    <p class="rp-nota" *ngIf="genError">{{ genError }}</p>
-    <p class="rp-nota" *ngIf="genCargando">Consultando…</p>
-    <p class="rp-nota" *ngIf="!genCargando && !genConsultado">Seleccione sucursal, sede y periodo.</p>
-    <p class="rp-nota" *ngIf="genConsultado && !genCargando && genFilas.length > 0">
+      <div class="rp-buscar-gp">
+        <i class="bi bi-search"></i>
+        <input type="search" [ngModel]="genBusqueda" (ngModelChange)="alBuscarGeneral($event)" placeholder="Buscar prenda" />
+      </div>
+    </header>
+    <p class="rp-nota rp-tabla-nota" *ngIf="genError">{{ genError }}</p>
+    <p class="rp-nota rp-tabla-nota" *ngIf="genCargando">Consultando…</p>
+    <p class="rp-nota rp-tabla-nota" *ngIf="!genCargando && !genConsultado">Seleccione periodo, sucursal y sede.</p>
+    <p class="rp-nota rp-tabla-nota" *ngIf="genConsultado && !genCargando && genFilas.length > 0">
       El (+) abre las bajas y las entradas de la prenda. Ver detalle muestra la suma por unidad funcional.
     </p>
 
-    <div class="rp-tabla-wrap" *ngIf="genConsultado && !genCargando">
-      <table class="rp-tabla">
-        <thead>
-          <tr>
-            <th></th>
-            <th>Prenda</th>
-            <th class="rp-num">Cantidad</th>
-            <th class="rp-num">Fijo</th>
-            <th class="rp-num">Faltante</th>
-            <th class="rp-num">Bajas</th>
-            <th class="rp-num">Entradas</th>
-            <th class="rp-num">Unidades</th>
-          </tr>
-        </thead>
-        <tbody>
-          <ng-container *ngFor="let fila of genFilasVisibles; let i = index">
-            <tr>
-              <td>
-                <button type="button" class="rp-mas" (click)="alternarGeneral(i)" [attr.aria-expanded]="genAbierta === i">
-                  <i class="pi" [ngClass]="genAbierta === i ? 'pi-minus-circle' : 'pi-plus-circle'"></i>
-                </button>
-              </td>
-              <td>{{ fila.prenda }}</td>
-              <td class="rp-num">{{ formato(fila.cantidad) }}</td>
-              <td class="rp-num">{{ dosDecimales(fila.fijo) }}</td>
-              <td class="rp-num" [class.rp-sobra]="fila.faltante.startsWith('+')">{{ fila.faltante }}</td>
-              <td class="rp-num">{{ cantidadMovimiento('baja', fila.prenda_id) }}</td>
-              <td class="rp-num">{{ cantidadMovimiento('entrega', fila.prenda_id) }}</td>
-              <td class="rp-num">{{ fila.unidades }}</td>
-            </tr>
-            <tr *ngIf="genAbierta === i" class="rp-detalle">
-              <td colspan="8">
-                <div class="rp-grupos">
-                  <div class="rp-grupos-cabeza">
-                    <button type="button" class="rp-btn rp-btn--primario" (click)="verDetalle(fila)">Ver detalle</button>
-                    <span class="rp-nota">Suma de las unidades que componen el inventario.</span>
-                  </div>
-                  <section *ngFor="let bloque of tiposMovimiento">
-                    <h3>{{ bloque.titulo }} · {{ cantidadMovimiento(bloque.tipo, fila.prenda_id) }}</h3>
-                    <div class="rp-tabla-wrap">
-                      <table class="rp-tabla">
-                        <thead>
-                          <tr>
-                            <th>Fecha</th>
-                            <th class="rp-num">Cantidad</th>
-                            <th>Unidad funcional</th>
-                            <th>Nota</th>
-                            <th>Usuario</th>
-                            <th *ngIf="puedeMovimientos"></th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr *ngFor="let mov of movimientosDe(bloque.tipo, fila.prenda_id)">
-                            <td>{{ mov.fecha }}</td>
-                            <td class="rp-num">{{ mov.cantidad }}</td>
-                            <td>{{ mov.unidad }}</td>
-                            <td class="rp-nota-col">{{ mov.observacion || '—' }}</td>
-                            <td>{{ mov.usuario || '—' }}</td>
-                            <td *ngIf="puedeMovimientos">
-                              <button type="button" class="rp-btn" (click)="quitarMovimiento(mov)">Quitar</button>
-                            </td>
-                          </tr>
-                          <tr *ngIf="movimientosDe(bloque.tipo, fila.prenda_id).length === 0">
-                            <td [attr.colspan]="puedeMovimientos ? 6 : 5" class="rp-vacio">No hay registros en este periodo.</td>
-                          </tr>
-                        </tbody>
-                      </table>
-                    </div>
-                  </section>
-                </div>
-              </td>
-            </tr>
-          </ng-container>
-          <tr *ngIf="genFilasVisibles.length === 0">
-            <td colspan="8" class="rp-vacio">No hay inventarios cerrados en ese periodo.</td>
-          </tr>
-        </tbody>
-      </table>
+    <ag-grid-angular
+      *ngIf="genConsultado && !genCargando"
+      class="ag-theme-alpine rp-grid"
+      [rowData]="genFilasGrid"
+      [columnDefs]="columnasGeneral"
+      [defaultColDef]="defaultColDef"
+      [localeText]="localeText"
+      [animateRows]="true"
+      [suppressCellFocus]="true"
+      [rowHeight]="40"
+      [headerHeight]="38"
+      [floatingFiltersHeight]="34"
+      [pagination]="true"
+      [paginationPageSize]="10"
+      [paginationPageSizeSelector]="paginaOpciones"
+      [domLayout]="'autoHeight'"
+      [overlayNoRowsTemplate]="'No hay inventarios cerrados en ese periodo.'"
+      (gridReady)="alListarGeneral($event)"
+      (filterChanged)="alFiltrarGrilla()">
+    </ag-grid-angular>
+
+    <div class="rp-grupos rp-grupos--abierta" *ngIf="prendaAbierta as fila">
+      <div class="rp-grupos-cabeza">
+        <strong>{{ fila.prenda }}</strong>
+        <button type="button" class="rp-btn rp-btn--primario" (click)="verDetalle(fila)">Ver detalle</button>
+        <span class="rp-nota">Suma de las unidades que componen el inventario.</span>
+      </div>
+      <section *ngFor="let bloque of tiposMovimiento">
+        <h3>{{ bloque.titulo }} · {{ cantidadMovimiento(bloque.tipo, fila.prenda_id) }}</h3>
+        <div class="rp-tabla-wrap">
+          <table class="rp-tabla">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th class="rp-num">Cantidad</th>
+                <th>Unidad funcional</th>
+                <th>Nota</th>
+                <th>Usuario</th>
+                <th *ngIf="puedeMovimientos"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let mov of movimientosDe(bloque.tipo, fila.prenda_id)">
+                <td>{{ mov.fecha }}</td>
+                <td class="rp-num">{{ mov.cantidad }}</td>
+                <td>{{ mov.unidad }}</td>
+                <td class="rp-nota-col">{{ mov.observacion || '—' }}</td>
+                <td>{{ mov.usuario || '—' }}</td>
+                <td *ngIf="puedeMovimientos">
+                  <button *ngIf="puedeQuitarMovimiento(mov)" type="button" class="rp-btn" (click)="quitarMovimiento(mov)">Quitar</button>
+                </td>
+              </tr>
+              <tr *ngIf="movimientosDe(bloque.tipo, fila.prenda_id).length === 0">
+                <td [attr.colspan]="puedeMovimientos ? 6 : 5" class="rp-vacio">No hay registros en este periodo.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
 
     <p class="rp-nota" *ngIf="prendasError">{{ prendasError }}</p>

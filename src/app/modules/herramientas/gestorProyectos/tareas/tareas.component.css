@@ -1,0 +1,9 @@
+.titulo { padding: 12px 14px 4px; }
+.pestanas { display: flex; gap: 18px; padding: 0 14px; border-bottom: 1px solid var(--borde); overflow-x: auto; }
+.pestanas button { padding: 8px 0; border: 0; border-bottom: 2px solid transparent; background: none; font-weight: 500; white-space: nowrap; opacity: .65; }
+.pestanas button.activo { border-color: var(--texto); opacity: 1; }
+.pestanas b { margin-left: 4px; padding: 0 6px; border-radius: 5px; background: var(--activo); font-size: 11px; }
+.filtros { display: flex; gap: 8px; padding: 10px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--borde); }
+.persona { width: 190px; }
+.tarea { min-width: 320px; max-width: 520px; }
+.plegar { width: 16px; padding: 0; border: 0; background: none; font-size: 11px; flex: none; }

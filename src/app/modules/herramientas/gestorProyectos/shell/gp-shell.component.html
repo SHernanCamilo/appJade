@@ -1,0 +1,71 @@
+<div class="gp">
+  <header class="gp-barra">
+    <nav class="gp-nav" aria-label="Gestor de Proyectos">
+      @for (s of secciones; track s.ruta) {
+        <a [routerLink]="['/herramientas/gestorProyectos', s.ruta]" routerLinkActive="activo">
+          <i class="bi" [class]="s.icono"></i>{{ s.nombre }}
+        </a>
+      }
+    </nav>
+    <div class="gp-fila">
+      @if (estado.puedeVerTareas()) {
+        <button type="button" class="gp-control gp-buscar" (click)="abrirBuscador()">
+          <i class="bi bi-search"></i><span>Buscar…</span><kbd>Ctrl K</kbd>
+        </button>
+      }
+      @if (estado.puede('tareas-crear')) {
+        <button type="button" class="gp-boton gp-boton-fuerte" (click)="estado.nuevaTarea()">
+          <i class="bi bi-plus-lg"></i> Nueva tarea
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (vistas.length) {
+    <div class="gp-vistas" aria-label="Vistas guardadas">
+      @for (v of vistas; track v.id) {
+        <a routerLink="/herramientas/gestorProyectos/tareas" [queryParams]="{ vista: v.id }"
+          routerLinkActive="activo" [routerLinkActiveOptions]="{ exact: true }">
+          <i class="bi" [class]="v.icono"></i>{{ v.nombre }}
+          <b [style.--c]="v.color">{{ estado.vistas()?.[v.id] ?? '·' }}</b>
+        </a>
+      }
+    </div>
+  }
+
+  <main class="gp-contenido">
+    <router-outlet />
+  </main>
+
+  @if (estado.panel(); as panel) {
+    <gp-tarea-panel [panel]="panel" />
+  }
+
+  @if (buscador()) {
+    <div class="gp-velo gp-velo-arriba" (mousedown)="buscador.set(false)">
+      <div class="gp-paleta" (mousedown)="$event.stopPropagation()" role="dialog" aria-label="Buscar tareas">
+        <label><i class="bi bi-search"></i>
+          <input #campo type="text" placeholder="Busca por título, código o descripción" autocomplete="off"
+            (input)="buscar(campo.value)" (keydown)="teclaBuscador($event)">
+        </label>
+        <div class="gp-paleta-lista">
+          @for (t of resultados(); track t.id; let i = $index) {
+            <button type="button" [class.activo]="i === seleccion()" (mouseenter)="seleccion.set(i)" (click)="abrirResultado(t)">
+              <code>{{ t.codigo }}</code><span class="gp-corta">{{ t.titulo }}</span><gp-estado [valor]="t.estado" />
+            </button>
+          } @empty {
+            <p class="gp-suave">{{ campo.value.length > 1 ? 'Sin resultados.' : 'Escribe al menos dos letras.' }}</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <div class="gp-avisos" aria-live="polite">
+    @for (a of estado.avisos(); track a.id) {
+      <div [class.gp-aviso-error]="a.tipo === 'error'">
+        <i class="bi" [class]="a.tipo === 'error' ? 'bi-exclamation-circle' : 'bi-check-circle'"></i>{{ a.texto }}
+      </div>
+    }
+  </div>
+</div>

@@ -1,0 +1,41 @@
+<div class="runner">
+  <div class="header">
+    <div>
+      <h1>{{ report?.name || 'Generar reporte' }}</h1>
+      <p>Complete los parámetros y genere el documento.</p>
+    </div>
+    <button type="button" class="btn" (click)="goBack()">Volver</button>
+  </div>
+
+  <div *ngIf="loading" class="state">Cargando reporte...</div>
+  <div *ngIf="error" class="error">{{ error }}</div>
+
+  <div *ngIf="!loading && report" class="content">
+    <section class="params">
+      <h2>Parámetros</h2>
+      <p *ngIf="parameters.length === 0" class="muted">Este reporte no tiene parámetros. Puede generarlo directamente.</p>
+      <label *ngFor="let parameter of parameters">
+        {{ parameter.label || parameter.name }}
+        <span *ngIf="parameter.required">*</span>
+        <small *ngIf="parameter.help">{{ parameter.help }}</small>
+        <select *ngIf="parameter.type === 'list'" [(ngModel)]="values[parameter.name]">
+          <option value="">Seleccione</option>
+          <option *ngFor="let option of parameter.options" [value]="option">{{ option }}</option>
+        </select>
+        <input
+          *ngIf="parameter.type !== 'list'"
+          [type]="parameter.type === 'date' ? 'date' : (parameter.type === 'number' ? 'number' : 'text')"
+          [(ngModel)]="values[parameter.name]">
+      </label>
+      <div class="actions">
+        <button type="button" class="btn primary" (click)="preview()" [disabled]="generating">Vista previa</button>
+        <button type="button" class="btn success" (click)="downloadPdf()" [disabled]="generating">Descargar PDF</button>
+      </div>
+    </section>
+
+    <section class="preview" *ngIf="previewHtml">
+      <h2>Vista previa</h2>
+      <div class="preview-html" [innerHTML]="previewHtml"></div>
+    </section>
+  </div>
+</div>

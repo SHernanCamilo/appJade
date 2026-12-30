@@ -9,7 +9,7 @@ export const TEMPLATES_ROUTES: Routes = [
   {
     path: 'list',
     loadComponent: () => import('./template-list/template-list.component').then(m => m.TemplateListComponent),
-    data: { title: 'Listado de Plantillas' }
+    data: { title: 'Listado de Plantillas y Reportes' }
   },
   {
     path: 'create',
@@ -25,5 +25,20 @@ export const TEMPLATES_ROUTES: Routes = [
     path: 'generate/:id',
     loadComponent: () => import('./document-generator/document-generator.component').then(m => m.DocumentGeneratorComponent),
     data: { title: 'Generar Documento' }
+  },
+  {
+    path: 'reports/create',
+    loadComponent: () => import('./reports/report-designer/report-designer.component').then(m => m.ReportDesignerComponent),
+    data: { title: 'Diseñar reporte' }
+  },
+  {
+    path: 'reports/edit/:id',
+    loadComponent: () => import('./reports/report-designer/report-designer.component').then(m => m.ReportDesignerComponent),
+    data: { title: 'Editar reporte' }
+  },
+  {
+    path: 'reports/run/:id',
+    loadComponent: () => import('./reports/report-runner/report-runner.component').then(m => m.ReportRunnerComponent),
+    data: { title: 'Generar reporte' }
   }
 ];

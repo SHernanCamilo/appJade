@@ -1,0 +1,459 @@
+<div class="prd" *ngIf="!loading" (click)="closeMenus()">
+  <div class="prd-titlebar">
+    <span class="prd-app">Diseñador de informes</span>
+    <span class="prd-file">{{ name || 'Nuevo reporte' }}.prpt{{ dirty ? ' *' : '' }}</span>
+  </div>
+
+  <nav class="prd-menubar" (click)="$event.stopPropagation()">
+    <div class="prd-menu" *ngFor="let menu of menus">
+      <button type="button" class="prd-menu-btn" [class.open]="openMenu === menu.id" (click)="toggleMenu(menu.id)">{{ menu.label }}</button>
+      <div class="prd-dropdown" *ngIf="openMenu === menu.id">
+        <button type="button" *ngFor="let item of menu.items" (click)="runMenu(item.action)" [disabled]="item.disabled?.()">
+          {{ item.label }}
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="prd-toolbar">
+    <button type="button" title="Guardar" (click)="save()" [disabled]="saving"><i class="bi bi-save"></i></button>
+    <button type="button" title="Vista previa" (click)="openPreview()"><i class="bi bi-eye"></i></button>
+    <button type="button" title="Descargar PDF" (click)="downloadPdf()"><i class="bi bi-filetype-pdf"></i></button>
+    <button type="button" title="Cerrar" (click)="cancel()"><i class="bi bi-x-lg"></i></button>
+    <span class="prd-sep"></span>
+    <button type="button" title="Deshacer" (click)="undo()" [disabled]="!canUndo"><i class="bi bi-arrow-counterclockwise"></i></button>
+    <button type="button" title="Rehacer" (click)="redo()" [disabled]="!canRedo"><i class="bi bi-arrow-clockwise"></i></button>
+    <button type="button" title="Copiar" (click)="copySelected()" [disabled]="!selectedElement"><i class="bi bi-clipboard"></i></button>
+    <button type="button" title="Pegar" (click)="pasteClipboard()" [disabled]="!canPaste"><i class="bi bi-clipboard-plus"></i></button>
+    <button type="button" title="Eliminar" (click)="deleteSelected()" [disabled]="!selectedElement"><i class="bi bi-trash"></i></button>
+    <span class="prd-sep"></span>
+    <select class="prd-font" [ngModel]="activeFont" (ngModelChange)="setFontFamily($event)">
+      <option *ngFor="let font of fonts" [value]="font">{{ font }}</option>
+    </select>
+    <input class="prd-size" type="number" min="7" max="48" [ngModel]="activeFontSize" (ngModelChange)="setFontSize(+$event)">
+    <button type="button" title="Negrita" [class.active]="selectedElement?.fontWeight === 'bold'" (click)="toggleBold()"><b>N</b></button>
+    <button type="button" title="Cursiva" [class.active]="selectedElement?.fontStyle === 'italic'" (click)="toggleItalic()"><i>K</i></button>
+    <button type="button" title="Subrayado" [class.active]="selectedElement?.textDecoration === 'underline'" (click)="toggleUnderline()"><u>S</u></button>
+    <span class="prd-sep"></span>
+    <button type="button" title="Izquierda" [class.active]="selectedElement?.textAlign === 'left'" (click)="setAlign('left')"><i class="bi bi-text-left"></i></button>
+    <button type="button" title="Centro" [class.active]="selectedElement?.textAlign === 'center'" (click)="setAlign('center')"><i class="bi bi-text-center"></i></button>
+    <button type="button" title="Derecha" [class.active]="selectedElement?.textAlign === 'right'" (click)="setAlign('right')"><i class="bi bi-text-right"></i></button>
+    <span class="prd-sep"></span>
+    <button type="button" title="Alinear a la izquierda de la banda" (click)="alignToBand('left')" [disabled]="!selectedElement"><i class="bi bi-align-start"></i></button>
+    <button type="button" title="Centrar en la banda" (click)="alignToBand('center')" [disabled]="!selectedElement"><i class="bi bi-align-center"></i></button>
+    <button type="button" title="Alinear a la derecha de la banda" (click)="alignToBand('right')" [disabled]="!selectedElement"><i class="bi bi-align-end"></i></button>
+    <button type="button" title="Traer al frente" (click)="bringToFront()" [disabled]="!selectedElement"><i class="bi bi-front"></i></button>
+    <button type="button" title="Enviar al fondo" (click)="sendToBack()" [disabled]="!selectedElement"><i class="bi bi-back"></i></button>
+    <span class="prd-sep"></span>
+    <label class="prd-color" title="Color de texto">
+      A
+      <input type="color" [ngModel]="selectedElement?.color || '#000000'" (ngModelChange)="setColor($event)">
+    </label>
+    <label class="prd-color fill" title="Color de fondo">
+      <i class="bi bi-paint-bucket"></i>
+      <input type="color" [ngModel]="fillColor" (ngModelChange)="setBackground($event)">
+    </label>
+    <span class="prd-sep"></span>
+    <button type="button" title="Cuadrícula" [class.active]="showGrid" (click)="showGrid = !showGrid"><i class="bi bi-grid-3x3"></i></button>
+    <button type="button" title="Ajustar a cuadrícula" [class.active]="snapToGrid" (click)="snapToGrid = !snapToGrid"><i class="bi bi-magnet"></i></button>
+    <span class="prd-sep"></span>
+    <button type="button" title="Alejar" (click)="changeZoom(-10)">−</button>
+    <input class="prd-zoom-slider" type="range" min="50" max="160" [(ngModel)]="zoom">
+    <span class="prd-zoom">{{ zoom }}%</span>
+    <button type="button" title="Acercar" (click)="changeZoom(10)">+</button>
+    <span class="prd-sep"></span>
+    <input class="prd-name" [(ngModel)]="name" (ngModelChange)="markDirty()" title="Nombre del reporte">
+    <select [(ngModel)]="pageSetup.size" (ngModelChange)="onPageSetupChange()" title="Tamaño de papel">
+      <option value="A4">A4</option>
+      <option value="Letter">Carta</option>
+    </select>
+    <select [(ngModel)]="pageSetup.orientation" (ngModelChange)="onPageSetupChange()" title="Orientación">
+      <option value="portrait">Vertical</option>
+      <option value="landscape">Horizontal</option>
+    </select>
+    <span class="prd-sep"></span>
+    <div class="prd-margins" title="Márgenes de la página">
+      <label>Sup <input type="number" min="0" [(ngModel)]="pageSetup.marginTop" (ngModelChange)="onPageSetupChange()"></label>
+      <label>Inf <input type="number" min="0" [(ngModel)]="pageSetup.marginBottom" (ngModelChange)="onPageSetupChange()"></label>
+      <label>Izq <input type="number" min="0" [(ngModel)]="pageSetup.marginLeft" (ngModelChange)="onPageSetupChange()"></label>
+      <label>Der <input type="number" min="0" [(ngModel)]="pageSetup.marginRight" (ngModelChange)="onPageSetupChange()"></label>
+    </div>
+  </div>
+
+  <div class="prd-error" *ngIf="error">{{ error }}</div>
+
+  <div class="prd-body">
+    <aside class="prd-palette">
+      <button type="button" class="prd-tool" title="Seleccionar" [class.active]="activeTool === 'select'" (click)="activeTool = 'select'">
+        <i class="bi bi-cursor-fill"></i>
+      </button>
+      <button
+        type="button"
+        class="prd-tool"
+        *ngFor="let item of palette"
+        [title]="item.label"
+        [class.active]="activeTool === item.type"
+        draggable="true"
+        (click)="activeTool = item.type"
+        (dragstart)="onPaletteDrag(item.type, $event)">
+        <i class="bi" [ngClass]="item.icon"></i>
+      </button>
+    </aside>
+
+    <section class="prd-stage" *ngIf="view === 'design'">
+      <div class="prd-tabstrip">
+        <span class="prd-doc-tab">{{ name || 'Nuevo reporte' }}.prpt{{ dirty ? ' *' : '' }}</span>
+      </div>
+      <div class="prd-rulers">
+        <div class="prd-ruler-corner"></div>
+        <div class="prd-ruler-h">
+          <div class="prd-ruler-h-inner" [style.transform]="'translateX(' + (-canvasScrollLeft) + 'px)'">
+            <span *ngFor="let tick of hTicks" [style.left.px]="16 + tick * zoom / 100">{{ tick }}</span>
+          </div>
+        </div>
+        <div class="prd-ruler-v">
+          <div class="prd-ruler-v-inner" [style.transform]="'translateY(' + (-canvasScrollTop) + 'px)'">
+            <span *ngFor="let tick of vTicks" [style.top.px]="18 + tick * zoom / 100">{{ tick }}</span>
+          </div>
+        </div>
+        <div class="prd-canvas" (scroll)="onCanvasScroll($event)">
+          <div class="prd-sheet">
+            <div class="prd-page-scale" [style.width.px]="canvasWidth * zoom / 100" [style.height.px]="pageHeight * zoom / 100">
+              <div
+                class="prd-page"
+                [class.grid]="showGrid"
+                [style.width.px]="canvasWidth"
+                [style.height.px]="pageHeight"
+                [style.transform]="'scale(' + zoom / 100 + ')'">
+                <div
+                  class="prd-content"
+                  [style.top.px]="pageSetup.marginTop"
+                  [style.right.px]="pageSetup.marginRight"
+                  [style.bottom.px]="pageSetup.marginBottom"
+                  [style.left.px]="pageSetup.marginLeft">
+                <div
+                  class="prd-band"
+                  *ngFor="let band of bands"
+                  [class.selected]="selectedBand === band.key && !selectedElement"
+                  [class.detail]="band.key === 'detail'"
+                  [style.height.px]="layout.bands[band.key].height"
+                  [style.background]="layout.bands[band.key].backgroundColor || ''"
+                  (mousedown)="onBandMouseDown(band.key, $event)"
+                  (mousemove)="onBandPointer(band.key, $event)"
+                  (dragover)="allowDrop($event)"
+                  (drop)="onBandDrop(band.key, $event)">
+                  <span class="prd-band-name">{{ band.short }}</span>
+                  <div class="prd-band-resize" (mousedown)="startBandResize(band.key, $event)"></div>
+                  <div class="prd-guide-v" *ngIf="guideX !== null && selectedBand === band.key" [style.left.px]="guideX"></div>
+                  <div class="prd-guide-h" *ngIf="guideY !== null && selectedBand === band.key" [style.top.px]="guideY"></div>
+                  <div
+                    class="prd-el"
+                    *ngFor="let element of layout.bands[band.key].elements"
+                    [class.selected]="selectedElement?.id === element.id"
+                    [style.left.px]="element.x"
+                    [style.top.px]="element.y"
+                    [style.width.px]="element.width"
+                    [style.height.px]="element.height"
+                    [style.fontFamily]="element.fontFamily"
+                    [style.fontSize.px]="element.fontSize"
+                    [style.fontWeight]="element.fontWeight"
+                    [style.fontStyle]="element.fontStyle"
+                    [style.textDecoration]="element.textDecoration || 'none'"
+                    [style.color]="element.color"
+                    [style.textAlign]="element.textAlign"
+                    [style.background]="element.backgroundColor"
+                    [style.padding.px]="element.padding || 1"
+                    [style.border]="element.type === 'line' ? 'none' : ((element.borderWidth || 0) + 'px solid ' + (element.borderColor || '#000'))"
+                    (mousedown)="startMove(element, $event)"
+                    (dblclick)="startEdit(element, $event)"
+                    (contextmenu)="openContextMenu(element, $event)">
+                    <input
+                      *ngIf="editingId === element.id"
+                      class="prd-inline"
+                      [(ngModel)]="element.text"
+                      (ngModelChange)="markDirty()"
+                      (blur)="editingId = null"
+                      (mousedown)="$event.stopPropagation()">
+                    <span *ngIf="editingId !== element.id && element.type !== 'line' && element.type !== 'rectangle' && element.type !== 'table'">{{ elementLabel(element) }}</span>
+                    <div class="prd-table-preview" *ngIf="element.type === 'table'">
+                      <span *ngFor="let column of (element.columns?.length ? element.columns : ['Columna'])">{{ column }}</span>
+                    </div>
+                    <span class="prd-line" *ngIf="element.type === 'line'" [style.borderTopWidth.px]="element.borderWidth || 1" [style.borderTopColor]="element.borderColor || '#000'"></span>
+                    <span
+                      class="prd-handle"
+                      *ngFor="let handle of handles"
+                      [class]="'prd-handle ' + handle"
+                      [hidden]="selectedElement?.id !== element.id"
+                      (mousedown)="startResize(element, $event, handle)"></span>
+                  </div>
+                </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="prd-preview" *ngIf="view === 'preview'">
+      <div class="prd-preview-bar">
+        <label *ngFor="let parameter of parameters">
+          {{ parameter.label || parameter.name }}
+          <input [type]="parameter.type === 'date' ? 'date' : (parameter.type === 'number' ? 'number' : 'text')" [(ngModel)]="previewValues[parameter.name]">
+        </label>
+        <button type="button" (click)="runPreview()">Actualizar</button>
+        <button type="button" (click)="downloadPdf()">Descargar PDF</button>
+      </div>
+      <div class="prd-preview-html" [innerHTML]="previewHtml"></div>
+    </section>
+
+    <aside class="prd-right">
+      <div class="prd-pane fields">
+        <div class="prd-pane-title">Lista de Campos</div>
+        <input class="prd-search" [(ngModel)]="fieldFilter" placeholder="Introduzca texto a buscar...">
+        <div class="prd-tree">
+          <div class="prd-node root" (click)="toggleNode('datos')">
+            <i class="bi" [ngClass]="expanded['datos'] ? 'bi-caret-down-fill' : 'bi-caret-right-fill'"></i>
+            Datos Reporte
+          </div>
+          <ng-container *ngIf="expanded['datos']">
+            <div class="prd-query" *ngFor="let group of queryFieldGroups">
+              <div class="prd-node query" (click)="toggleNode(group.query.id)">
+                <i class="bi" [ngClass]="expanded[group.query.id] ? 'bi-caret-down-fill' : 'bi-caret-right-fill'"></i>
+                <i class="bi bi-table"></i>
+                {{ group.query.name }}
+                <button type="button" class="prd-mini" (click)="editQuery(group.query); $event.stopPropagation()">✎</button>
+              </div>
+              <ng-container *ngIf="expanded[group.query.id]">
+                <div
+                  class="prd-node field"
+                  *ngFor="let field of filteredFields(group.fields)"
+                  draggable="true"
+                  (dragstart)="onFieldDrag(field.name, $event)"
+                  (dblclick)="insertField(field.name)">
+                  <i class="bi bi-textarea-t"></i>
+                  {{ field.name }}
+                </div>
+              </ng-container>
+            </div>
+            <div class="prd-node muted" *ngIf="queries.length === 0">Agregue una consulta</div>
+            <div class="prd-node root" (click)="toggleNode('parametros')">
+              <i class="bi" [ngClass]="expanded['parametros'] ? 'bi-caret-down-fill' : 'bi-caret-right-fill'"></i>
+              Parámetros
+            </div>
+            <ng-container *ngIf="expanded['parametros']">
+              <div
+                class="prd-node field"
+                *ngFor="let parameter of parameters"
+                draggable="true"
+                (dragstart)="onParameterDrag(parameter.name, $event)"
+                (dblclick)="insertParameter(parameter.name)">
+                <i class="bi bi-sliders"></i>
+                {{ parameter.label || parameter.name }}
+              </div>
+            </ng-container>
+          </ng-container>
+        </div>
+        <div class="prd-pane-actions">
+          <button type="button" (click)="openQueries()">Consulta</button>
+          <button type="button" (click)="showParameters = true">Parámetro</button>
+        </div>
+      </div>
+
+      <div class="prd-pane props">
+        <div class="prd-pane-title">Propiedades</div>
+        <div class="prd-prop-head">{{ propertyTitle }}</div>
+
+        <ng-container *ngIf="selectedElement as el">
+          <div class="prd-prop"><span>Nombre</span><input [value]="el.type" disabled></div>
+          <div class="prd-prop"><span>Posición X</span><input type="number" [(ngModel)]="el.x" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Posición Y</span><input type="number" [(ngModel)]="el.y" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Ancho</span><input type="number" [(ngModel)]="el.width" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Alto</span><input type="number" [(ngModel)]="el.height" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Texto</span><input [(ngModel)]="el.text" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop" *ngIf="el.type === 'image'"><span>Imagen</span><input [(ngModel)]="el.src" (ngModelChange)="markDirty()" placeholder="URL"></div>
+          <div class="prd-prop" *ngIf="el.type === 'number' || el.type === 'date'"><span>Formato</span><input [(ngModel)]="el.format" (ngModelChange)="markDirty()" [placeholder]="el.type === 'date' ? 'd/m/Y' : '#,##0.00'"></div>
+          <div class="prd-prop" *ngIf="el.type === 'table'">
+            <span>Consulta</span>
+            <select [(ngModel)]="el.query" (ngModelChange)="markDirty()">
+              <option value="">Ninguna</option>
+              <option *ngFor="let query of queries" [value]="query.name">{{ query.name }}</option>
+            </select>
+          </div>
+          <div class="prd-prop" *ngIf="el.type === 'table'"><span>Columnas</span><input [value]="(el.columns || []).join(', ')" (change)="setTableColumns(el, $any($event.target).value)"></div>
+          <div class="prd-prop">
+            <span>Campo</span>
+            <select [(ngModel)]="el.field" (ngModelChange)="markDirty()">
+              <option value="">Ninguno</option>
+              <option *ngFor="let field of availableFields" [value]="field.name">{{ field.name }}</option>
+            </select>
+          </div>
+          <div class="prd-prop">
+            <span>Parámetro</span>
+            <select [(ngModel)]="el.parameter" (ngModelChange)="markDirty()">
+              <option value="">Ninguno</option>
+              <option *ngFor="let parameter of parameters" [value]="parameter.name">{{ parameter.label || parameter.name }}</option>
+            </select>
+          </div>
+          <div class="prd-prop"><span>Fuente</span>
+            <select [(ngModel)]="el.fontFamily" (ngModelChange)="markDirty()">
+              <option *ngFor="let font of fonts" [value]="font">{{ font }}</option>
+            </select>
+          </div>
+          <div class="prd-prop"><span>Tamaño</span><input type="number" [(ngModel)]="el.fontSize" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Relleno</span><input type="number" min="0" [(ngModel)]="el.padding" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop group">Alineamiento del texto</div>
+          <div class="prd-align">
+            <button type="button" [class.active]="el.textAlign === 'left'" (click)="setAlign('left')"><i class="bi bi-text-left"></i></button>
+            <button type="button" [class.active]="el.textAlign === 'center'" (click)="setAlign('center')"><i class="bi bi-text-center"></i></button>
+            <button type="button" [class.active]="el.textAlign === 'right'" (click)="setAlign('right')"><i class="bi bi-text-right"></i></button>
+          </div>
+          <div class="prd-prop group">Posición en la banda</div>
+          <div class="prd-align">
+            <button type="button" (click)="alignToBand('left')"><i class="bi bi-align-start"></i></button>
+            <button type="button" (click)="alignToBand('center')"><i class="bi bi-align-center"></i></button>
+            <button type="button" (click)="alignToBand('right')"><i class="bi bi-align-end"></i></button>
+          </div>
+          <div class="prd-prop"><span>Color Primer Plano</span><input type="color" [(ngModel)]="el.color" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Color de Fondo</span><input type="color" [ngModel]="fillColor" (ngModelChange)="setBackground($event)"></div>
+          <div class="prd-prop"><span>Bordes</span><input type="number" min="0" [(ngModel)]="el.borderWidth" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Color del Marco</span><input type="color" [(ngModel)]="el.borderColor" (ngModelChange)="markDirty()"></div>
+        </ng-container>
+
+        <ng-container *ngIf="!selectedElement">
+          <div class="prd-prop"><span>Banda</span><input [value]="bandLabel" disabled></div>
+          <div class="prd-prop"><span>Alto</span><input type="number" [(ngModel)]="layout.bands[selectedBand].height" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Fondo de banda</span><input type="color" [ngModel]="layout.bands[selectedBand].backgroundColor || '#ffffff'" (ngModelChange)="setBandBackground($event)"></div>
+          <div class="prd-prop"><span>Página</span>
+            <select [(ngModel)]="pageSetup.size" (ngModelChange)="onPageSetupChange()">
+              <option value="A4">A4</option>
+              <option value="Letter">Carta</option>
+            </select>
+          </div>
+          <div class="prd-prop"><span>Orientación</span>
+            <select [(ngModel)]="pageSetup.orientation" (ngModelChange)="onPageSetupChange()">
+              <option value="portrait">Vertical</option>
+              <option value="landscape">Horizontal</option>
+            </select>
+          </div>
+          <div class="prd-prop"><span>Margen superior</span><input type="number" min="0" [(ngModel)]="pageSetup.marginTop" (ngModelChange)="onPageSetupChange()"></div>
+          <div class="prd-prop"><span>Margen inferior</span><input type="number" min="0" [(ngModel)]="pageSetup.marginBottom" (ngModelChange)="onPageSetupChange()"></div>
+          <div class="prd-prop"><span>Margen izquierdo</span><input type="number" min="0" [(ngModel)]="pageSetup.marginLeft" (ngModelChange)="onPageSetupChange()"></div>
+          <div class="prd-prop"><span>Margen derecho</span><input type="number" min="0" [(ngModel)]="pageSetup.marginRight" (ngModelChange)="onPageSetupChange()"></div>
+          <div class="prd-prop"><span>Nombre</span><input [(ngModel)]="name" (ngModelChange)="markDirty()"></div>
+          <div class="prd-prop"><span>Categoría</span>
+            <select [(ngModel)]="category" (ngModelChange)="markDirty()">
+              <option *ngFor="let cat of categories" [value]="cat">{{ cat.replace('_', ' ') }}</option>
+            </select>
+          </div>
+        </ng-container>
+      </div>
+    </aside>
+  </div>
+
+  <div class="prd-bottom">
+    <button type="button" [class.active]="view === 'design'" (click)="view = 'design'"><i class="bi bi-pencil-square"></i> Diseñador</button>
+    <button type="button" [class.active]="view === 'preview'" (click)="openPreview()"><i class="bi bi-eye"></i> Vista previa</button>
+  </div>
+
+  <div class="prd-status">
+    <span>{{ statusText }}</span>
+    <span>{{ saving ? 'Guardando...' : (dirty ? 'Cambios sin guardar' : 'Listo') }}</span>
+  </div>
+</div>
+
+<div class="prd-context" *ngIf="contextMenu" [style.left.px]="contextMenu.x" [style.top.px]="contextMenu.y" (click)="$event.stopPropagation()">
+  <button type="button" (click)="copySelected(); contextMenu = null">Copiar</button>
+  <button type="button" (click)="duplicateSelected(); contextMenu = null">Duplicar</button>
+  <button type="button" (click)="bringToFront(); contextMenu = null">Traer al frente</button>
+  <button type="button" (click)="sendToBack(); contextMenu = null">Enviar al fondo</button>
+  <button type="button" (click)="deleteSelected(); contextMenu = null">Eliminar</button>
+</div>
+
+<div class="prd-loading" *ngIf="loading">Cargando diseñador...</div>
+
+<div class="prd-modal" *ngIf="showParameters">
+  <div class="prd-dialog">
+    <div class="prd-dialog-title">Parámetros del reporte</div>
+    <div class="prd-dialog-body">
+      <div class="prd-row" *ngFor="let parameter of parameters">
+        <span>{{ parameter.label || parameter.name }} · {{ parameter.type }}</span>
+        <button type="button" (click)="removeParameter(parameter.name)">Quitar</button>
+      </div>
+      <div class="prd-form">
+        <input [(ngModel)]="draftParameter.name" placeholder="Nombre interno">
+        <input [(ngModel)]="draftParameter.label" placeholder="Etiqueta">
+        <select [(ngModel)]="draftParameter.type">
+          <option value="string">Texto</option>
+          <option value="number">Número</option>
+          <option value="date">Fecha</option>
+          <option value="list">Lista</option>
+        </select>
+        <input [(ngModel)]="draftParameter.defaultValue" placeholder="Valor por defecto">
+        <input [(ngModel)]="draftParameter.help" placeholder="Ayuda">
+        <label><input type="checkbox" [(ngModel)]="draftParameter.required"> Obligatorio</label>
+      </div>
+    </div>
+    <div class="prd-dialog-actions">
+      <button type="button" (click)="addParameter()">Agregar</button>
+      <button type="button" (click)="showParameters = false">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="prd-modal" *ngIf="showQueries">
+  <div class="prd-dialog wide">
+    <div class="prd-dialog-title">Consultas</div>
+    <div class="prd-dialog-body">
+      <div class="prd-row" *ngFor="let query of queries">
+        <span>{{ query.name }} · {{ query.source }} · {{ query.object }}</span>
+        <button type="button" (click)="editQuery(query)">Editar</button>
+        <button type="button" (click)="removeQuery(query.id)">Quitar</button>
+      </div>
+      <div class="prd-form">
+        <input [(ngModel)]="draftQuery.name" placeholder="Nombre de la consulta">
+        <select [(ngModel)]="draftQuery.source" (ngModelChange)="onQuerySourceChange()">
+          <option *ngFor="let source of sources" [value]="source.id">{{ source.name }}</option>
+        </select>
+        <input [(ngModel)]="objectFilter" placeholder="Buscar tabla o vista">
+      </div>
+      <div class="prd-object-list">
+        <button
+          type="button"
+          *ngFor="let object of filteredObjects"
+          [class.active]="draftQuery.object === object.name && (draftQuery.schema || '') === (object.schema || '')"
+          (click)="pickObject(object)">
+          {{ object.label }}
+        </button>
+      </div>
+      <div class="prd-column-tools" *ngIf="queryColumns.length">
+        <input [(ngModel)]="columnFilter" placeholder="Buscar columna">
+        <button type="button" (click)="selectAllColumns()">Todas</button>
+        <button type="button" (click)="clearColumns()">Ninguna</button>
+      </div>
+      <div class="prd-columns" *ngIf="queryColumns.length">
+        <label *ngFor="let column of filteredQueryColumns">
+          <input type="checkbox" [checked]="draftQuery.columns.includes(column.name)" (change)="toggleQueryColumn(column.name)">
+          {{ column.name }}
+        </label>
+      </div>
+      <div class="prd-filters">
+        <div class="prd-row" *ngFor="let filter of draftQuery.filters">
+          <select [(ngModel)]="filter.column">
+            <option value="">Columna</option>
+            <option *ngFor="let column of queryColumns" [value]="column.name">{{ column.name }}</option>
+          </select>
+          <select [(ngModel)]="filter.parameter">
+            <option value="">Parámetro</option>
+            <option *ngFor="let parameter of parameters" [value]="parameter.name">{{ parameter.label || parameter.name }}</option>
+          </select>
+        </div>
+        <button type="button" (click)="addQueryFilter()">Agregar filtro</button>
+      </div>
+    </div>
+    <div class="prd-dialog-actions">
+      <button type="button" (click)="addQuery()">Guardar consulta</button>
+      <button type="button" (click)="showQueries = false">Cerrar</button>
+    </div>
+  </div>
+</div>

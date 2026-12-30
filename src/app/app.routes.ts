@@ -119,6 +119,10 @@ export const routes: Routes = [
         path: 'mesaServicio',
         loadChildren: () => import('./modules/mesaServicio/mesaServicio.routes').then(m => m.MESA_SERVICIO_ROUTES)
       },
+      {
+        path: 'herramientas',
+        loadChildren: () => import('./modules/herramientas/herramientas.routes').then(m => m.HERRAMIENTAS_ROUTES)
+      },
       //{ path: 'ordenes', component: OrdenesComponent },
       //{ path: 'horas-extras', component: HorasExtrasComponent },
       // agrega más vistas aquí

@@ -1,0 +1,216 @@
+<div class="gp-velo" (mousedown)="estado.cerrarPanel()"></div>
+<aside class="gp-panel" role="dialog" [attr.aria-label]="esNueva() ? 'Nueva tarea' : 'Detalle de tarea'">
+  <header>
+    @if (esNueva()) {
+      <h2>{{ form.id_tarea_padre ? 'Nueva subtarea' : 'Nueva tarea' }}</h2>
+    }
+    @if (detalle(); as d) {
+      <code>{{ d.tarea.codigo }}</code>
+      @if (d.tarea.id_tarea_padre) {
+        <button type="button" class="gp-etiqueta" (click)="estado.abrirTarea(d.tarea.id_tarea_padre!)">
+          <i class="bi bi-arrow-90deg-up"></i><span class="gp-corta">{{ d.tarea.padre }}</span>
+        </button>
+      }
+      <span class="gp-suave">{{ guardando() ? 'Guardando…' : '' }}</span>
+    }
+    <span style="flex: 1"></span>
+    @if (detalle(); as actual) {
+      @if (estado.puedeEliminar(actual.tarea)) {
+        @if (confirmando()) {
+          <span class="gp-suave">¿Eliminar{{ actual.subtareas.length ? ' con sus subtareas' : '' }}?</span>
+          <button type="button" class="gp-boton gp-boton-peligro" (click)="eliminar()">Eliminar</button>
+          <button type="button" class="gp-boton" (click)="confirmando.set(false)">No</button>
+        } @else {
+          <button type="button" class="gp-icono" title="Eliminar tarea" (click)="confirmando.set(true)"><i class="bi bi-trash3"></i></button>
+        }
+      }
+    }
+    <button type="button" class="gp-icono" title="Cerrar" (click)="estado.cerrarPanel()"><i class="bi bi-x-lg"></i></button>
+  </header>
+
+  <div class="gp-panel-cuerpo">
+    @if (cargando()) {
+      <div class="gp-carga"></div>
+    } @else {
+      <input class="gp-titulo-campo" type="text" maxlength="200" placeholder="Título de la tarea" aria-label="Título"
+        [(ngModel)]="form.titulo" (change)="guardarCampo('titulo')" [disabled]="!editable()">
+
+      <div class="gp-propiedades">
+        <label class="gp-campo">Estado
+          <gp-select [valor]="form.estado" (valorChange)="cambiar('estado', $event)" [opciones]="opcionesEstado"
+            [deshabilitado]="!editable()" etiqueta="Estado" />
+        </label>
+        <label class="gp-campo">Prioridad
+          <gp-select [valor]="form.prioridad" (valorChange)="cambiar('prioridad', $event)" [opciones]="opcionesPrioridad"
+            [deshabilitado]="!editable()" etiqueta="Prioridad" />
+        </label>
+        <div class="gp-campo">Responsables
+          <gp-personas [(valor)]="form.id_responsables" (valorChange)="guardarCampo('id_responsables')"
+            [nombresActuales]="detalle()?.tarea?.responsables ?? []" [deshabilitado]="!editable()" />
+        </div>
+        <label class="gp-campo">Proyecto
+          <gp-select [valor]="form.id_proyecto" (valorChange)="cambiar('id_proyecto', $event)" [opciones]="opcionesProyecto()"
+            [deshabilitado]="!editable() || !!form.id_tarea_padre" marcador="Selecciona un proyecto" etiqueta="Proyecto" />
+        </label>
+        <label class="gp-campo">Inicio
+          <gp-fecha [valor]="form.fecha_inicio" (valorChange)="cambiarFecha('fecha_inicio', $event)"
+            [deshabilitado]="!editable()" etiqueta="Inicio" />
+        </label>
+        <label class="gp-campo">Vencimiento
+          <gp-fecha [valor]="form.fecha_vencimiento" (valorChange)="cambiarFecha('fecha_vencimiento', $event)"
+            [deshabilitado]="!editable()" etiqueta="Vencimiento" />
+        </label>
+        <label class="gp-campo">Estimación (horas)
+          <input class="gp-control" type="number" min="0" step="0.5" [(ngModel)]="form.estimacion_horas" (change)="guardarCampo('estimacion_horas')" [disabled]="!editable()">
+        </label>
+        <label class="gp-campo">Avance: {{ form.progreso }} %
+          <input type="range" min="0" max="100" step="5" [(ngModel)]="form.progreso" (change)="guardarCampo('progreso')"
+            [disabled]="!editable() || form.estado === 'hecha' || !!detalle()?.subtareas?.length">
+          @if (detalle()?.subtareas?.length) {
+            <small>Según el avance de las subtareas</small>
+          }
+        </label>
+      </div>
+
+      <label class="gp-campo">Descripción
+        <textarea class="gp-control" rows="4" placeholder="Agrega contexto, criterios de aceptación o enlaces"
+          [(ngModel)]="form.descripcion" (change)="guardarCampo('descripcion')" [disabled]="!editable()"></textarea>
+      </label>
+
+      @if (detalle(); as d) {
+        @if (!d.tarea.id_tarea_padre) {
+          <section>
+            <div class="gp-entre">
+              <h2>Subtareas</h2>
+              @if (d.subtareas.length) { <span class="gp-suave">{{ d.tarea.subtareas_hechas }} de {{ d.subtareas.length }}</span> }
+            </div>
+            <div class="gp-lista-subtareas">
+              @for (s of d.subtareas; track s.id) {
+                <div>
+                  <button type="button" class="gp-marca" [class.lista]="s.estado === 'hecha'" [disabled]="!estado.puedeEditar(s)"
+                    title="Marcar como hecha" (click)="alternarSubtarea(s)"><i class="bi bi-check"></i></button>
+                  <button type="button" class="gp-enlace gp-corta" [class.gp-tachado]="s.estado === 'hecha'" (click)="estado.abrirTarea(s.id)">{{ s.titulo }}</button>
+                  <span class="gp-suave">{{ s.estado === 'hecha' ? 100 : s.progreso }}%</span>
+                  <gp-estado [valor]="s.estado" />
+                  <gp-avatares [nombres]="s.responsables" [tam]="22" />
+                </div>
+              }
+              @if (estado.puede('tareas-crear')) {
+                <div>
+                  <i class="bi bi-plus-lg gp-suave"></i>
+                  <input type="text" maxlength="200" placeholder="Agregar subtarea y presionar Enter" [(ngModel)]="subtarea" (keydown.enter)="agregarSubtarea()">
+                </div>
+              } @else if (!d.subtareas.length) {
+                <div class="gp-suave">Sin subtareas.</div>
+              }
+            </div>
+          </section>
+        }
+
+        <section class="gp-seguimiento">
+          <div class="gp-entre">
+            <h2>Seguimiento</h2>
+            @if (d.tarea.proximo_seguimiento) {
+              <span class="gp-etiqueta" [class.gp-rojo]="d.tarea.seguimiento_vencido">
+                <i class="bi bi-calendar-event"></i>Próximo: {{ fechaCorta(d.tarea.proximo_seguimiento) }}
+              </span>
+            }
+          </div>
+          @if (estado.puede('tareas-editar')) {
+            <div class="gp-seguimiento-forma">
+              <label class="gp-campo">Tipo
+                <gp-select [(valor)]="seguimiento.tipo" [opciones]="opcionesTipo" etiqueta="Tipo de seguimiento" />
+              </label>
+              <label class="gp-campo">Próximo seguimiento
+                <gp-fecha [(valor)]="seguimiento.proximo_en" etiqueta="Próximo seguimiento" />
+              </label>
+              <textarea class="gp-control" rows="3" placeholder="Qué se hizo, qué se decidió o qué falta" [(ngModel)]="seguimiento.detalle" (keydown.control.enter)="guardarSeguimiento()"></textarea>
+              <div class="gp-seguimiento-pie">
+                <span class="gp-suave">Ctrl + Enter para registrar</span>
+                <button type="button" class="gp-boton gp-boton-fuerte" [disabled]="guardando() || !seguimiento.detalle.trim()" (click)="guardarSeguimiento()">Registrar</button>
+              </div>
+            </div>
+          }
+          <div class="gp-seguimientos">
+            @for (s of d.seguimientos; track s.id) {
+              <article class="gp-seguimiento-item" [style.--c]="colorSeguimiento[s.tipo]">
+                <gp-avatar [nombre]="s.usuario" [tam]="28" />
+                <div>
+                  <div class="gp-entre">
+                    <div class="gp-seguimiento-quien">
+                      <strong>{{ s.usuario || 'Usuario eliminado' }}</strong>
+                      <span>{{ s.created_at.replace(' ', 'T') | date: 'd/MM/y, h:mm a' }}</span>
+                      @if (s.editado) { <span>editado</span> }
+                    </div>
+                    <span class="gp-insignia" [style.--c]="colorSeguimiento[s.tipo]"><i class="gp-punto"></i>{{ etiquetaSeguimiento[s.tipo] }}</span>
+                  </div>
+                  @if (editando() === s.id) {
+                    <div class="gp-seguimiento-forma gp-seguimiento-edicion">
+                      <label class="gp-campo">Tipo
+                        <gp-select [(valor)]="edicion.tipo" [opciones]="opcionesTipo" etiqueta="Tipo" />
+                      </label>
+                      <label class="gp-campo">Próximo seguimiento
+                        <gp-fecha [(valor)]="edicion.proximo_en" etiqueta="Próximo seguimiento" />
+                      </label>
+                      <textarea class="gp-control" rows="3" [(ngModel)]="edicion.detalle"></textarea>
+                      <div class="gp-seguimiento-pie">
+                        <button type="button" class="gp-boton" (click)="editando.set(null)">Cancelar</button>
+                        <button type="button" class="gp-boton gp-boton-fuerte" [disabled]="guardando() || !edicion.detalle.trim()" (click)="guardarEdicion()">Guardar</button>
+                      </div>
+                    </div>
+                  } @else {
+                    <p>{{ s.detalle }}</p>
+                    <div class="gp-seguimiento-meta">
+                      @if (s.proximo_en) {
+                        <span class="gp-etiqueta"><i class="bi bi-calendar-event"></i>Próximo: {{ fechaCorta(s.proximo_en) }}</span>
+                      }
+                      @if (s.editable) {
+                        <div class="gp-seguimiento-acciones">
+                          <button type="button" (click)="empezarEdicion(s)">Corregir</button>
+                          <button type="button" class="peligro" (click)="eliminarSeguimiento(s)">Eliminar</button>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              </article>
+            } @empty {
+              <p class="gp-suave gp-seguimiento-vacio">Todavía no hay seguimientos. El primero deja documentado en qué va la tarea.</p>
+            }
+          </div>
+        </section>
+
+        <section>
+          <button type="button" class="gp-historial-toggle" [attr.aria-expanded]="historialAbierto()" (click)="historialAbierto.set(!historialAbierto())">
+            <i class="bi" [class]="historialAbierto() ? 'bi-chevron-down' : 'bi-chevron-right'"></i>
+            Historial
+            <span class="gp-suave">{{ d.actividades.length }}</span>
+          </button>
+          @if (historialAbierto()) {
+            <div class="gp-historial">
+              @for (a of d.actividades; track a.id) {
+                <div>
+                  <gp-avatar [nombre]="a.usuario" [tam]="26" />
+                  <div style="min-width: 0; flex: 1">
+                    <div><strong>{{ a.usuario || 'Usuario eliminado' }}</strong>
+                      <span class="gp-suave"> · {{ a.created_at.replace(' ', 'T') | date: 'd/MM/y, h:mm a' }}</span></div>
+                    <p class="gp-suave">{{ a.titulo }}: {{ a.detalle }}</p>
+                  </div>
+                </div>
+              } @empty {
+                <p class="gp-suave">Todavía no hay cambios automáticos en esta tarea.</p>
+              }
+            </div>
+          }
+        </section>
+      }
+    }
+  </div>
+
+  @if (esNueva()) {
+    <footer>
+      <button type="button" class="gp-boton" (click)="estado.cerrarPanel()">Cancelar</button>
+      <button type="button" class="gp-boton gp-boton-fuerte" [disabled]="guardando()" (click)="crear()">Crear tarea</button>
+    </footer>
+  }
+</aside>

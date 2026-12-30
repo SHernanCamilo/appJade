@@ -175,10 +175,7 @@ export class LoginComponent implements OnInit {
         this.auth['startTokenValidation']();
         // Iniciar validación de sesión máxima (8 horas)
         this.auth['startMaxSessionCheck']();
-        
-        // Iniciar monitoreo de inactividad
-        this.inactivityService.startWatching();
-        
+
         // Navegar al dashboard
         this.router.navigateByUrl(this.auth.destinoTrasLogin(this.returnUrl)).then(
           //(success) => console.log('✅ Navegación exitosa:', success),

@@ -1,0 +1,89 @@
+<section class="gp-tarjeta">
+  <div class="gp-entre titulo">
+    <div>
+      <h2>{{ nombreVista() ?? (estado.verTodo() ? 'Tareas del equipo' : 'Mis tareas') }}</h2>
+      <small>{{ raices().length }} en la lista · las subtareas se despliegan</small>
+    </div>
+  </div>
+
+  <div class="pestanas" role="tablist">
+    @for (p of pestanas; track p.id) {
+      <button type="button" role="tab" [attr.aria-selected]="pestana() === p.id" [class.activo]="pestana() === p.id" (click)="cambiarPestana(p.id)">
+        {{ p.nombre }} @if (p.id !== 'terminadas' || pestana() === 'terminadas') { <b>{{ conteos()[p.id] }}</b> }
+      </button>
+    }
+  </div>
+
+  <div class="filtros">
+    <div class="gp-con-icono"><i class="bi bi-search"></i>
+      <input #texto class="gp-control" type="text" placeholder="Buscar tareas" [value]="buscar()" (input)="buscar.set(texto.value); pagina.set(0)"></div>
+    <gp-select class="gp-select-auto" [valor]="idProyecto()" (valorChange)="idProyecto.set($event === null ? null : +$event); pagina.set(0)"
+      [opciones]="opcionesProyecto()" etiqueta="Proyecto" />
+    <gp-select class="gp-select-auto" [valor]="prioridad()" (valorChange)="prioridad.set($any($event)); pagina.set(0)"
+      [opciones]="opcionesPrioridad" etiqueta="Prioridad" />
+    <gp-persona class="persona" [valor]="idPersona()" (valorChange)="idPersona.set($event); pagina.set(0)" vacio="Cualquier persona" />
+    @if (hayFiltros()) {
+      <button type="button" class="gp-boton" (click)="limpiar()"><i class="bi bi-x-lg"></i> Limpiar</button>
+    }
+  </div>
+
+  @if (filas().length) {
+    <div class="gp-tabla-marco">
+      <table class="gp-tabla">
+        <thead>
+          <tr>
+            @for (c of columnas; track c.id) {
+              <th><button type="button" (click)="ordenar(c.id)">{{ c.nombre }}
+                <i class="bi" [class]="orden()?.columna !== c.id ? 'bi-chevron-expand' : orden()!.asc ? 'bi-arrow-up' : 'bi-arrow-down'"></i></button></th>
+            }
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (f of filas(); track f.tarea.id) {
+            <tr tabindex="0" (click)="estado.abrirTarea(f.tarea.id)" (keydown.enter)="estado.abrirTarea(f.tarea.id)">
+              <td class="tarea">
+                <div class="gp-fila" [style.padding-left.px]="f.nivel * 28">
+                  @if (f.nivel === 0) {
+                    <button type="button" class="plegar" [style.visibility]="f.hijas ? 'visible' : 'hidden'" [attr.aria-expanded]="f.abierta"
+                      aria-label="Subtareas" (click)="alternar(f.tarea.id); $event.stopPropagation()">
+                      <i class="bi" [class]="f.abierta ? 'bi-chevron-down' : 'bi-chevron-right'"></i></button>
+                  }
+                  <button type="button" class="gp-marca" [class.lista]="f.tarea.estado === 'hecha'" [disabled]="!estado.puedeEditar(f.tarea)"
+                    [title]="f.tarea.estado === 'hecha' ? 'Reabrir' : 'Completar'" (click)="completar(f.tarea); $event.stopPropagation()"><i class="bi bi-check"></i></button>
+                  <strong class="gp-corta" [class.gp-tachado]="f.tarea.estado === 'hecha'" [title]="f.tarea.titulo">{{ f.tarea.titulo }}</strong>
+                  <code>{{ f.tarea.codigo }}</code>
+                  @if (f.hijas) { <span class="gp-etiqueta">{{ f.tarea.subtareas_hechas }}/{{ f.tarea.subtareas }}</span> }
+                </div>
+              </td>
+              <td><gp-estado [valor]="f.tarea.estado" [editable]="estado.puedeEditar(f.tarea)" (cambio)="estado.actualizar(f.tarea.id, { estado: $event })" /></td>
+              <td><div class="gp-persona-linea"><gp-avatares [nombres]="f.tarea.responsables" [tam]="22" /><span class="gp-corta" [title]="f.tarea.asignado || ''">{{ f.tarea.asignado || 'Sin asignar' }}</span></div></td>
+              <td><gp-prioridad [valor]="f.tarea.prioridad" /></td>
+              <td><span class="gp-etiqueta"><i class="gp-punto" [style.background]="f.tarea.proyecto_color"></i><span class="gp-corta">{{ f.tarea.proyecto }}</span></span></td>
+              <td [class.gp-rojo]="f.tarea.vencida">{{ fechaCorta(f.tarea.fecha_vencimiento) }}</td>
+              <td class="gp-acciones">
+                @if (f.nivel === 0 && !f.tarea.id_tarea_padre && estado.puede('tareas-crear')) {
+                  <button type="button" class="gp-icono" title="Agregar subtarea" (click)="agregarSubtarea(f.tarea); $event.stopPropagation()"><i class="bi bi-diagram-2"></i></button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="gp-pie">
+      <label class="gp-fila">Filas
+        <gp-select class="gp-select-auto" [valor]="porPagina()" (valorChange)="porPagina.set(+$event!); pagina.set(0)"
+          [opciones]="opcionesFilas" etiqueta="Filas" /></label>
+      <div class="gp-fila">
+        <span>Página {{ paginaActual() + 1 }} de {{ paginas() }}</span>
+        <button type="button" class="gp-icono" aria-label="Anterior" [disabled]="paginaActual() === 0" (click)="pagina.set(paginaActual() - 1)"><i class="bi bi-chevron-left"></i></button>
+        <button type="button" class="gp-icono" aria-label="Siguiente" [disabled]="paginaActual() + 1 >= paginas()" (click)="pagina.set(paginaActual() + 1)"><i class="bi bi-chevron-right"></i></button>
+      </div>
+    </div>
+  } @else if (cargando()) {
+    <div class="gp-vacio">Cargando tareas…</div>
+  } @else {
+    <div class="gp-vacio"><i class="bi bi-list-check"></i>{{ hayFiltros() ? 'Ninguna tarea coincide con los filtros.' : 'No hay tareas aquí.' }}</div>
+  }
+</section>

@@ -7,16 +7,22 @@ import { ChartModule } from 'primeng/chart';
 import { TabViewModule } from 'primeng/tabview';
 import { DialogModule } from 'primeng/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
+import { AgGridAngular } from 'ag-grid-angular';
+import type { ColDef, GridApi, GridReadyEvent, ICellRendererParams } from 'ag-grid-community';
+import { AG_GRID_LOCALE } from '../../../../core/config/ag-grid.config';
 import { PermissionService } from '../../../../core/services/permission.service';
+import { AuthService } from '../../../auth/auth.service';
+import { ExcelColumn, ExcelExportService, ExcelReportHeader } from '../../../../core/services/excel-export.service';
+import type { Workbook, Worksheet } from 'exceljs';
 import * as XLSX from 'xlsx';
 import {
   FilaInventarioGeneral,
   FilaReportePropio,
-  RopaEmpresa,
   RopaInventarioService,
   RopaMovimientoFila,
   RopaPrendaOpcion,
-  RopaUnidadOpcion
+  RopaUnidadOpcion,
+  UbicacionInventario
 } from '../services/ropa-inventario.service';
 
 interface Opcion {
@@ -58,28 +64,111 @@ interface FormMovimiento {
   error: string;
 }
 
+interface FilaInventarioGeneralGrid extends FilaInventarioGeneral {
+  bajas: number;
+  entradas: number;
+}
+
 @Component({
   selector: 'app-reporte-propio',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DropdownModule, ChartModule, TabViewModule, DialogModule],
+  imports: [CommonModule, FormsModule, RouterLink, DropdownModule, ChartModule, TabViewModule, DialogModule, AgGridAngular],
   templateUrl: './reporte-propio.component.html',
   styleUrls: ['./reporte-propio.component.css', '../shared/ropa-page-header.css']
 })
 export class ReportePropioComponent implements OnInit {
   private readonly service = inject(RopaInventarioService);
   private readonly permisos = inject(PermissionService);
+  private readonly auth = inject(AuthService);
+  private readonly excelExport = inject(ExcelExportService);
+  readonly localeText = AG_GRID_LOCALE;
+  readonly paginaOpciones = [5, 10, 25];
+  readonly defaultColDef: ColDef = {
+    sortable: true,
+    resizable: true,
+    filter: true,
+    floatingFilter: true,
+    minWidth: 90,
+    suppressHeaderMenuButton: true
+  };
+  readonly columnasReporte: ColDef<FilaReportePropio>[] = [
+    { headerName: 'Periodo', field: 'periodo', width: 110 },
+    { headerName: 'Sucursal', field: 'sucursal', minWidth: 140, flex: 1 },
+    { headerName: 'Sede', field: 'sede', minWidth: 130, flex: 1 },
+    { headerName: 'Unid. funcional', field: 'unidad', minWidth: 160, flex: 1 },
+    { headerName: 'Prenda', field: 'prenda', minWidth: 160, flex: 1 },
+    { headerName: 'Camas', field: 'camas', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Cama médico', field: 'camas_medico', width: 120, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Personal', field: 'personal', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Constante', field: 'constante', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn', valueGetter: params => Number(params.data?.constante) || 0, valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Fijo', field: 'fijo', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn', valueGetter: params => Number(params.data?.fijo) || 0, valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Cant. encontrada', field: 'cantidad', width: 140, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Faltante', field: 'faltante', width: 110, cellClassRules: { 'rp-sobra': params => String(params.value ?? '').startsWith('+') } }
+  ];
+  readonly columnasReporteGeneral: ColDef<FilaReportePropio>[] = [
+    { headerName: 'Periodo', field: 'periodo', width: 110 },
+    { headerName: 'Sucursal', field: 'sucursal', minWidth: 140, flex: 1 },
+    { headerName: 'Sede', field: 'sede', minWidth: 130, flex: 1 },
+    { headerName: 'Unid. funcional', field: 'unidad', minWidth: 160, flex: 1 },
+    { headerName: 'Usuario', field: 'usuario', minWidth: 140, flex: 1, valueFormatter: params => params.value || '—' },
+    { headerName: 'Prenda', field: 'prenda', minWidth: 160, flex: 1 },
+    { headerName: 'Camas', field: 'camas', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Cama médico', field: 'camas_medico', width: 120, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Personal', field: 'personal', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Constante', field: 'constante', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn', valueGetter: params => Number(params.data?.constante) || 0, valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Fijo', field: 'fijo', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn', valueGetter: params => Number(params.data?.fijo) || 0, valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Cant. encontrada', field: 'cantidad', width: 140, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Faltante', field: 'faltante', width: 110, cellClassRules: { 'rp-sobra': params => String(params.value ?? '').startsWith('+') } }
+  ];
+  readonly columnasComparacion: ColDef<FilaComparada>[] = [
+    { headerName: 'Unidad', field: 'unidad', minWidth: 150, flex: 1 },
+    { headerName: 'Prenda', field: 'prenda', minWidth: 150, flex: 1 },
+    { headerName: 'Fijo', field: 'fijoA', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Fijo comparado', field: 'fijoB', width: 130, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Encontrado', field: 'encontradoA', width: 120, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.formato(params.value) },
+    { headerName: 'Encontrado comparado', field: 'encontradoB', width: 160, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.formato(params.value) },
+    { headerName: 'Faltante', field: 'faltanteA', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.textoFaltante(params.value), cellClassRules: { 'rp-sobra': params => Number(params.value) < 0 } },
+    { headerName: 'Faltante comparado', field: 'faltanteB', width: 150, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.textoFaltante(params.value), cellClassRules: { 'rp-sobra': params => Number(params.value) < 0 } },
+    { headerName: 'Variación faltante', field: 'faltanteA', colId: 'variacion', width: 150, filter: 'agNumberColumnFilter', type: 'numericColumn', valueGetter: params => (params.data?.faltanteA ?? 0) - (params.data?.faltanteB ?? 0), valueFormatter: params => this.deltaTexto(params.value), cellClassRules: { 'rp-peor': params => Number(params.value) > 0.001, 'rp-mejor': params => Number(params.value) < -0.001, 'rp-igual': params => Math.abs(Number(params.value) || 0) < 0.001 } }
+  ];
+  readonly columnasGeneral: ColDef<FilaInventarioGeneralGrid>[] = [
+    {
+      headerName: '',
+      colId: 'acciones',
+      width: 56,
+      maxWidth: 56,
+      filter: false,
+      floatingFilter: false,
+      sortable: false,
+      resizable: false,
+      cellRenderer: (params: ICellRendererParams<FilaInventarioGeneralGrid>) => {
+        const abierta = params.data?.prenda_id === this.genAbiertaId;
+        return `<button type="button" class="rp-mas" aria-expanded="${abierta}"><i class="pi ${abierta ? 'pi-minus-circle' : 'pi-plus-circle'}"></i></button>`;
+      },
+      onCellClicked: params => {
+        if (params.data) this.alternarGeneralPorId(params.data.prenda_id);
+      }
+    },
+    { headerName: 'Prenda', field: 'prenda', minWidth: 180, flex: 1 },
+    { headerName: 'Cantidad', field: 'cantidad', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn', valueFormatter: params => this.formato(params.value) },
+    { headerName: 'Fijo', field: 'fijo', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn', valueGetter: params => Number(params.data?.fijo) || 0, valueFormatter: params => this.dosDecimales(params.value) },
+    { headerName: 'Faltante', field: 'faltante', width: 110, cellClassRules: { 'rp-sobra': params => String(params.value ?? '').startsWith('+') } },
+    { headerName: 'Bajas', field: 'bajas', width: 100, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Entradas', field: 'entradas', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn' },
+    { headerName: 'Unidades', field: 'unidades', width: 110, filter: 'agNumberColumnFilter', type: 'numericColumn' }
+  ];
+  private filasReporteGridApi?: GridApi<FilaReportePropio>;
+  private genGridApi?: GridApi<FilaInventarioGeneralGrid>;
 
   unidades: RopaUnidadOpcion[] = [];
-  empresas: RopaEmpresa[] = [];
-  debeElegirEmpresa = true;
-  empresaId: number | null = null;
+  ubicaciones: UbicacionInventario[] = [];
+  periodos: Array<{ valor: string; etiqueta: string }> = [];
   sucursalId: number | null = null;
   sedeId: number | null = null;
   unidadId: number | null = null;
   periodo = '';
   busqueda = '';
   filas: FilaReportePropio[] = [];
-  abierta: number | null = null;
   cargando = false;
   consultado = false;
   consultaGeneral = false;
@@ -99,21 +188,28 @@ export class ReportePropioComponent implements OnInit {
   errorComparar = '';
   pestana = 0;
   prendas: RopaPrendaOpcion[] = [];
-  genEmpresaId: number | null = null;
   genSucursalId: number | null = null;
   genSedeId: number | null = null;
+  genUnidadId: number | null = null;
   genPeriodo = '';
   genPeriodos: Array<{ valor: string; etiqueta: string }> = [];
+  genUbicaciones: UbicacionInventario[] = [];
   periodosCargando = false;
+  genPeriodosCargando = false;
   private periodosToken = 0;
+  private ubicacionesToken = 0;
+  private genPeriodosToken = 0;
+  private genUbicacionesToken = 0;
   genBusqueda = '';
   genFilas: FilaInventarioGeneral[] = [];
-  genAbierta: number | null = null;
+  genFilasGrid: FilaInventarioGeneralGrid[] = [];
+  genAbiertaId: number | null = null;
   detalleVisible = false;
   detallePrendaId: number | null = null;
   genCargando = false;
   genConsultado = false;
   genError = '';
+  exportandoGeneral = false;
   prendasError = '';
   movimientos: RopaMovimientoFila[] = [];
   movCargando = false;
@@ -175,19 +271,6 @@ export class ReportePropioComponent implements OnInit {
   };
 
   ngOnInit(): void {
-    const hoy = new Date();
-    this.periodo = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
-    this.service.empresas().subscribe({
-      next: resp => {
-        this.empresas = resp.data ?? [];
-        this.debeElegirEmpresa = resp.debe_elegir;
-        if (!this.debeElegirEmpresa && this.empresas.length === 1) {
-          this.empresaId = this.empresas[0].id;
-          this.genEmpresaId = this.empresas[0].id;
-        }
-      },
-      error: () => { this.error = 'No se pudieron cargar las empresas.'; }
-    });
     this.service.prendas().subscribe({
       next: resp => { this.prendas = resp.data ?? []; },
       error: () => { this.prendasError = 'No se pudieron cargar las prendas.'; }
@@ -196,40 +279,29 @@ export class ReportePropioComponent implements OnInit {
       next: resp => { this.unidades = resp.data ?? []; },
       error: () => { this.error = 'No se pudieron cargar las sedes.'; }
     });
+    this.cargarPeriodosReporte();
   }
 
   get sucursales(): Opcion[] {
-    const mapa = new Map<number, string>();
-    for (const unidad of this.unidades) {
-      if (this.empresaId !== null && Number(unidad.empresa_id) !== Number(this.empresaId)) continue;
-      if (unidad.sucursal_id && unidad.sucursal_nombre) {
-        mapa.set(unidad.sucursal_id, unidad.sucursal_nombre);
-      }
-    }
-    return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return this.opcionesSucursalDesde(this.ubicaciones);
   }
 
   get sedes(): Opcion[] {
-    const mapa = new Map<number, string>();
-    for (const unidad of this.unidades) {
-      if (this.sucursalId && unidad.sucursal_id !== this.sucursalId) continue;
-      if (unidad.sede_id && unidad.sede_nombre) mapa.set(unidad.sede_id, unidad.sede_nombre);
-    }
-    return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    return this.opcionesSedeDesde(this.ubicaciones, this.sucursalId);
   }
 
   get unidadesSede(): Array<{ id: number; etiqueta: string }> {
-    return this.unidades
-      .filter(unidad => {
-        if (this.sucursalId && unidad.sucursal_id !== this.sucursalId) return false;
-        if (this.sedes.length === 0) return true;
-        return unidad.sede_id === this.sedeId;
-      })
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-      .map(unidad => ({ id: unidad.id, etiqueta: `${unidad.codigo} — ${unidad.nombre}` }));
+    return this.opcionesUnidadDesde(this.ubicaciones, this.sucursalId, this.sedeId, this.sedes.length);
   }
 
   get filasVisibles(): FilaReportePropio[] {
+    if (this.filasReporteGridApi && !this.filasReporteGridApi.isDestroyed()) {
+      const filas: FilaReportePropio[] = [];
+      this.filasReporteGridApi.forEachNodeAfterFilterAndSort(node => {
+        if (node.data) filas.push(node.data);
+      });
+      return filas;
+    }
     const texto = this.busqueda.trim().toLowerCase();
     if (!texto) return this.filas;
     return this.filas.filter(fila => {
@@ -238,12 +310,37 @@ export class ReportePropioComponent implements OnInit {
     });
   }
 
-  alElegirEmpresa(id: number | null): void {
-    this.empresaId = id;
+  alListarReporte(evento: GridReadyEvent<FilaReportePropio>): void {
+    this.filasReporteGridApi = evento.api;
+    evento.api.setGridOption('quickFilterText', this.busqueda);
+  }
+
+  alBuscarReporte(texto: string): void {
+    this.busqueda = texto;
+    this.filasReporteGridApi?.setGridOption('quickFilterText', texto);
+  }
+
+  alListarGeneral(evento: GridReadyEvent<FilaInventarioGeneralGrid>): void {
+    this.genGridApi = evento.api;
+    evento.api.setGridOption('quickFilterText', this.genBusqueda);
+  }
+
+  alBuscarGeneral(texto: string): void {
+    this.genBusqueda = texto;
+    this.genGridApi?.setGridOption('quickFilterText', texto);
+  }
+
+  alFiltrarGrilla(): void {
+    // El botón de exportar lee las filas visibles de la grilla.
+  }
+
+  alElegirPeriodo(valor: string | null): void {
+    this.periodo = valor ?? '';
     this.sucursalId = null;
     this.sedeId = null;
     this.unidadId = null;
     this.limpiar();
+    this.cargarUbicacionesReporte();
   }
 
   alElegirSucursal(id: number | null): void {
@@ -271,7 +368,6 @@ export class ReportePropioComponent implements OnInit {
     }
     this.cargando = true;
     this.error = '';
-    this.abierta = null;
     this.service.reportePropio(this.sucursalId, this.sedeId, this.periodo, this.unidadId).subscribe({
       next: resp => {
         this.cargando = false;
@@ -297,7 +393,7 @@ export class ReportePropioComponent implements OnInit {
     this.panelComparar = true;
     this.errorComparar = '';
     if (!this.periodoComparar || this.periodoComparar === this.periodo) {
-      this.periodoComparar = this.mesAnterior(this.periodo);
+      this.periodoComparar = this.periodos.find(item => item.valor !== this.periodo)?.valor ?? '';
     }
   }
 
@@ -376,10 +472,6 @@ export class ReportePropioComponent implements OnInit {
     return (mayorEsPeor ? sube : !sube) ? 'rp-peor' : 'rp-mejor';
   }
 
-  alternar(indice: number): void {
-    this.abierta = this.abierta === indice ? null : indice;
-  }
-
   dosDecimales(valor: string | number | null): string {
     const numero = Number(valor);
     return Number.isFinite(numero) ? numero.toFixed(2) : '';
@@ -408,6 +500,58 @@ export class ReportePropioComponent implements OnInit {
     this.descargar('csv');
   }
 
+  async excelGeneral(): Promise<void> {
+    if (this.genFilasVisibles.length === 0 || this.exportandoGeneral || this.movCargando) {
+      return;
+    }
+    this.exportandoGeneral = true;
+    this.genError = '';
+    try {
+      const header: ExcelReportHeader = {
+        title: 'Inventario general de ropa hospitalaria',
+        subtitle: `Generado el ${new Date().toLocaleDateString('es-CO')} | ${this.descripcionFiltroGeneral()}`
+      };
+      const columns: ExcelColumn[] = [
+        { header: 'Periodo', key: 'periodo', width: 18 },
+        { header: 'Ubicación', key: 'ubicacion', width: 28 },
+        { header: 'Prenda', key: 'prenda', width: 32 },
+        { header: 'Cantidad', key: 'cantidad', width: 12 },
+        { header: 'Fijo', key: 'fijo', width: 12 },
+        { header: 'Faltante', key: 'faltante', width: 12 },
+        { header: 'Bajas', key: 'bajas', width: 12 },
+        { header: 'Entradas', key: 'entradas', width: 12 },
+        { header: 'Unidades', key: 'unidades', width: 12 }
+      ];
+      const rows = this.genFilasVisibles.map(fila => ({
+        periodo: this.nombrePeriodo(this.genPeriodo),
+        ubicacion: this.genUbicacion || fila.ubicacion,
+        prenda: fila.prenda,
+        cantidad: fila.cantidad,
+        fijo: Number(this.dosDecimales(fila.fijo)),
+        faltante: fila.faltante,
+        bajas: this.cantidadMovimiento('baja', fila.prenda_id),
+        entradas: this.cantidadMovimiento('entrega', fila.prenda_id),
+        unidades: fila.unidades
+      }));
+      await this.excelExport.exportToExcelWithCustomization(
+        rows,
+        columns,
+        'Inventario general',
+        'inventario-general',
+        undefined,
+        worksheet => {
+          this.formatearHojaGeneral(worksheet);
+          this.agregarHojaMovimientos(worksheet.workbook, header);
+        },
+        header
+      );
+    } catch {
+      this.genError = 'No se pudo exportar el inventario general.';
+    } finally {
+      this.exportandoGeneral = false;
+    }
+  }
+
   private descargar(formato: 'xlsx' | 'csv'): void {
     const filas = this.filasVisibles.map(fila => this.valores(fila));
     const hoja = XLSX.utils.aoa_to_sheet([this.encabezados, ...filas]);
@@ -429,6 +573,92 @@ export class ReportePropioComponent implements OnInit {
     const libro = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(libro, hoja, 'Reporte');
     XLSX.writeFile(libro, `reporte-inventario-${this.periodo}.${formato}`);
+  }
+
+  private descripcionFiltroGeneral(): string {
+    const partes: string[] = [];
+    const sucursal = this.genSucursales.find(item => item.id === this.genSucursalId)?.nombre;
+    const sede = this.genSedes.find(item => item.id === this.genSedeId)?.nombre;
+    if (sucursal) partes.push(`Sucursal: ${sucursal}`);
+    if (sede) partes.push(`Sede: ${sede}`);
+    const unidad = this.genUnidades.find(item => item.id === this.genUnidadId)?.etiqueta;
+    if (unidad) partes.push(`Unidad: ${unidad}`);
+    if (this.genPeriodo) partes.push(`Periodo: ${this.nombrePeriodo(this.genPeriodo)}`);
+    if (this.genBusqueda.trim()) partes.push(`Búsqueda: "${this.genBusqueda.trim()}"`);
+    return partes.length > 0 ? partes.join(' | ') : 'Sin filtros aplicados';
+  }
+
+  private agregarHojaMovimientos(workbook: Workbook, header: ExcelReportHeader): void {
+    const prendasVisibles = new Set(this.genFilasVisibles.map(fila => fila.prenda_id));
+    const columns: ExcelColumn[] = [
+      { header: 'Prenda', key: 'prenda', width: 32 },
+      { header: 'Tipo', key: 'tipo', width: 12 },
+      { header: 'Fecha', key: 'fecha', width: 14 },
+      { header: 'Cantidad', key: 'cantidad', width: 12 },
+      { header: 'Unidad funcional', key: 'unidad', width: 28 },
+      { header: 'Nota', key: 'nota', width: 36 },
+      { header: 'Usuario', key: 'usuario', width: 22 }
+    ];
+    const rows = this.movimientos
+      .filter(mov => prendasVisibles.has(mov.prenda_id))
+      .sort((a, b) => {
+        const porPrenda = a.prenda.localeCompare(b.prenda, 'es');
+        if (porPrenda !== 0) return porPrenda;
+        if (a.tipo !== b.tipo) return a.tipo === 'baja' ? -1 : 1;
+        return a.fecha.localeCompare(b.fecha);
+      })
+      .map(mov => ({
+        prenda: mov.prenda,
+        tipo: mov.tipo === 'baja' ? 'Baja' : 'Entrada',
+        fecha: mov.fecha,
+        cantidad: mov.cantidad,
+        unidad: mov.unidad,
+        nota: mov.observacion || '—',
+        usuario: mov.usuario || '—'
+      }));
+
+    this.excelExport.addStyledSheet(
+      workbook,
+      rows,
+      columns,
+      'Bajas y entradas',
+      undefined,
+      worksheet => {
+        worksheet.getColumn(4).numFmt = '0';
+        worksheet.eachRow((row, rowNumber) => {
+          if (rowNumber <= 6) return;
+          row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+          const tipo = String(row.getCell(2).value ?? '');
+          if (tipo === 'Baja') {
+            row.getCell(2).font = { color: { argb: 'FFDC2626' }, bold: true };
+          } else if (tipo === 'Entrada') {
+            row.getCell(2).font = { color: { argb: 'FF047857' }, bold: true };
+          }
+        });
+      },
+      {
+        title: 'Detalle de bajas y entradas',
+        subtitle: header.subtitle
+      }
+    );
+  }
+
+  private formatearHojaGeneral(worksheet: Worksheet): void {
+    [4, 5, 7, 8, 9].forEach(columna => {
+      worksheet.getColumn(columna).numFmt = columna === 5 ? '0.00' : '0';
+    });
+    worksheet.eachRow((row, rowNumber) => {
+      if (rowNumber <= 6) return;
+      [4, 5, 6, 7, 8, 9].forEach(columna => {
+        row.getCell(columna).alignment = { horizontal: 'right', vertical: 'middle' };
+      });
+      const faltante = String(row.getCell(6).value ?? '');
+      if (faltante.startsWith('+')) {
+        row.getCell(6).font = { color: { argb: 'FFD97706' }, bold: true };
+      } else if (Number(faltante) > 0) {
+        row.getCell(6).font = { color: { argb: 'FFDC2626' }, bold: true };
+      }
+    });
   }
 
   private get encabezados(): string[] {
@@ -532,13 +762,6 @@ export class ReportePropioComponent implements OnInit {
     return nombre.length > 22 ? `${nombre.slice(0, 20)}…` : nombre;
   }
 
-  private mesAnterior(periodo: string): string {
-    const [anio, mes] = periodo.split('-').map(Number);
-    if (!anio || !mes) return periodo;
-    const fecha = new Date(anio, mes - 2, 1);
-    return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`;
-  }
-
   private armarComparacion(): void {
     const actual = this.agrupar(this.filas);
     const otro = this.agrupar(this.filasComparadas);
@@ -636,24 +859,28 @@ export class ReportePropioComponent implements OnInit {
     return this.permisos.hasPermission('inv-ropa-movimiento');
   }
 
+  puedeQuitarMovimiento(fila: RopaMovimientoFila): boolean {
+    const usuarioId = Number(this.auth.currentUser?.id ?? 0);
+    return this.puedeMovimientos && usuarioId > 0 && fila.usuario_id === usuarioId;
+  }
+
   alCambiarPestana(indice: number): void {
     this.pestana = indice;
-    if (indice === 1 && this.puedeInventarioGeneral) this.consultarGeneral();
+    if (indice === 1 && this.puedeInventarioGeneral && this.genPeriodos.length === 0) {
+      this.cargarPeriodosGeneral();
+    }
   }
 
   get genSucursales(): Opcion[] {
-    return this.opcionesSucursal(this.genEmpresaId);
+    return this.opcionesSucursalDesde(this.genUbicaciones);
   }
 
   get genSedes(): Opcion[] {
-    return this.opcionesSede(this.genSucursalId);
+    return this.opcionesSedeDesde(this.genUbicaciones, this.genSucursalId);
   }
 
   get genUnidades(): Array<{ id: number; etiqueta: string }> {
-    return this.unidades
-      .filter(unidad => this.unidadEnUbicacion(unidad, this.genSucursalId, this.genSedeId, this.genSedes.length))
-      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-      .map(unidad => ({ id: unidad.id, etiqueta: `${unidad.codigo} — ${unidad.nombre}` }));
+    return this.opcionesUnidadDesde(this.genUbicaciones, this.genSucursalId, this.genSedeId, this.genSedes.length);
   }
 
   get prendasOpcion(): Array<{ id: number; etiqueta: string }> {
@@ -683,6 +910,13 @@ export class ReportePropioComponent implements OnInit {
   }
 
   get genFilasVisibles(): FilaInventarioGeneral[] {
+    if (this.genGridApi && !this.genGridApi.isDestroyed()) {
+      const filas: FilaInventarioGeneral[] = [];
+      this.genGridApi.forEachNodeAfterFilterAndSort(node => {
+        if (node.data) filas.push(node.data);
+      });
+      return filas;
+    }
     const texto = this.genBusqueda.trim().toLowerCase();
     if (!texto) return this.genFilas;
     return this.genFilas.filter(fila => {
@@ -691,45 +925,63 @@ export class ReportePropioComponent implements OnInit {
     });
   }
 
+  get prendaAbierta(): FilaInventarioGeneral | null {
+    if (this.genAbiertaId === null) return null;
+    return this.genFilas.find(fila => fila.prenda_id === this.genAbiertaId) ?? null;
+  }
+
   get genUbicacion(): string {
     const fila = this.genFilas[0];
     if (!fila) return '';
     return `${fila.ubicacion_tipo === 'sede' ? 'Sede' : 'Sucursal'} ${fila.ubicacion}`;
   }
 
-  alElegirGenEmpresa(id: number | null): void {
-    this.genEmpresaId = id;
+  alElegirGenPeriodo(valor: string | null): void {
+    this.genPeriodo = valor ?? '';
     this.genSucursalId = null;
     this.genSedeId = null;
+    this.genUnidadId = null;
     this.limpiarUnidadesMovimiento();
-    this.cargarPeriodos();
+    this.ajustarFechas();
+    this.limpiarGeneral();
+    this.cargarUbicacionesGeneral();
   }
 
   alElegirGenSucursal(id: number | null): void {
     this.genSucursalId = id;
     this.genSedeId = null;
+    this.genUnidadId = null;
     this.limpiarUnidadesMovimiento();
-    this.cargarPeriodos();
+    this.consultarGeneral();
   }
 
   alElegirGenSede(id: number | null): void {
     this.genSedeId = id;
+    this.genUnidadId = null;
     this.limpiarUnidadesMovimiento();
-    this.cargarPeriodos();
-  }
-
-  alElegirGenPeriodo(valor: string | null): void {
-    this.genPeriodo = valor ?? '';
-    this.ajustarFechas();
     this.consultarGeneral();
   }
 
-  alternarGeneral(indice: number): void {
-    this.genAbierta = this.genAbierta === indice ? null : indice;
+  alElegirGenUnidad(id: number | null): void {
+    this.genUnidadId = id;
+    this.consultarGeneral();
+  }
+
+  private armarFilasGrid(): void {
+    this.genFilasGrid = this.genFilas.map(fila => ({
+      ...fila,
+      bajas: this.cantidadMovimiento('baja', fila.prenda_id),
+      entradas: this.cantidadMovimiento('entrega', fila.prenda_id)
+    }));
+  }
+
+  alternarGeneralPorId(prendaId: number): void {
+    this.genAbiertaId = this.genAbiertaId === prendaId ? null : prendaId;
+    this.genGridApi?.refreshCells({ force: true, columns: ['acciones'] });
   }
 
   listaMovimientos(tipo: TipoMovimiento): RopaMovimientoFila[] {
-    return this.movimientos.filter(fila => fila.tipo === tipo);
+    return this.movimientos.filter(fila => fila.tipo === tipo && (this.genUnidadId === null || fila.unidad_id === this.genUnidadId));
   }
 
   get prendaEnDetalle(): FilaInventarioGeneral | null {
@@ -794,19 +1046,21 @@ export class ReportePropioComponent implements OnInit {
     const periodo = this.genPeriodo;
     this.genCargando = true;
     this.genError = '';
-    this.genAbierta = null;
-    this.service.inventarioGeneral(sucursalId, sedeId, periodo).subscribe({
+    this.genAbiertaId = null;
+    this.service.inventarioGeneral(sucursalId, sedeId, periodo, this.genUnidadId).subscribe({
       next: resp => {
         if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
         this.genCargando = false;
         this.genConsultado = true;
         this.genFilas = resp.data ?? [];
+        this.armarFilasGrid();
       },
       error: (err: HttpErrorResponse) => {
         if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
         this.genCargando = false;
         this.genConsultado = true;
         this.genFilas = [];
+        this.armarFilasGrid();
         this.genError = err.error?.message || 'No se pudo consultar el inventario general.';
       }
     });
@@ -847,13 +1101,14 @@ export class ReportePropioComponent implements OnInit {
   }
 
   quitarMovimiento(fila: RopaMovimientoFila): void {
-    if (!this.puedeMovimientos) return;
+    if (!this.puedeQuitarMovimiento(fila)) return;
     const accion = fila.tipo === 'baja' ? 'baja' : 'entrega';
     if (!confirm(`¿Quitar la ${accion} de ${fila.cantidad} ${fila.prenda} en ${fila.unidad}?`)) return;
     this.movError = '';
     this.service.quitarMovimiento(fila.id).subscribe({
       next: () => {
         this.movimientos = this.movimientos.filter(item => item.id !== fila.id);
+        this.armarFilasGrid();
       },
       error: (err: HttpErrorResponse) => {
         this.movError = err.error?.message || 'No se pudo quitar el registro.';
@@ -865,67 +1120,141 @@ export class ReportePropioComponent implements OnInit {
     return { prendaId: null, unidadId: null, cantidad: null, fecha: '', nota: '', error: '' };
   }
 
-  private opcionesSucursal(empresaId: number | null): Opcion[] {
+  private opcionesSucursalDesde(ubicaciones: UbicacionInventario[]): Opcion[] {
     const mapa = new Map<number, string>();
-    for (const unidad of this.unidades) {
-      if (empresaId !== null && Number(unidad.empresa_id) !== Number(empresaId)) continue;
-      if (unidad.sucursal_id && unidad.sucursal_nombre) mapa.set(unidad.sucursal_id, unidad.sucursal_nombre);
+    for (const fila of ubicaciones) {
+      if (fila.sucursal_id && fila.sucursal_nombre) mapa.set(fila.sucursal_id, fila.sucursal_nombre);
     }
     return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
 
-  private opcionesSede(sucursalId: number | null): Opcion[] {
+  private opcionesSedeDesde(ubicaciones: UbicacionInventario[], sucursalId: number | null): Opcion[] {
     const mapa = new Map<number, string>();
-    for (const unidad of this.unidades) {
-      if (sucursalId && unidad.sucursal_id !== sucursalId) continue;
-      if (unidad.sede_id && unidad.sede_nombre) mapa.set(unidad.sede_id, unidad.sede_nombre);
+    for (const fila of ubicaciones) {
+      if (sucursalId && fila.sucursal_id !== sucursalId) continue;
+      if (fila.sede_id && fila.sede_nombre) mapa.set(fila.sede_id, fila.sede_nombre);
     }
     return [...mapa.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   }
 
-  private unidadEnUbicacion(unidad: RopaUnidadOpcion, sucursalId: number | null, sedeId: number | null, sedes: number): boolean {
-    if (sucursalId && unidad.sucursal_id !== sucursalId) return false;
-    if (sedes === 0) return true;
-    return unidad.sede_id === sedeId;
+  private opcionesUnidadDesde(
+    ubicaciones: UbicacionInventario[],
+    sucursalId: number | null,
+    sedeId: number | null,
+    sedes: number
+  ): Array<{ id: number; etiqueta: string }> {
+    return ubicaciones
+      .filter(fila => {
+        if (!fila.unidad_id) return false;
+        if (sucursalId && fila.sucursal_id !== sucursalId) return false;
+        if (sedes === 0) return true;
+        return fila.sede_id === sedeId;
+      })
+      .sort((a, b) => (a.unidad_nombre ?? '').localeCompare(b.unidad_nombre ?? '', 'es'))
+      .map(fila => ({
+        id: fila.unidad_id as number,
+        etiqueta: `${fila.unidad_codigo ? fila.unidad_codigo + ' — ' : ''}${fila.unidad_nombre ?? ''}`
+      }));
   }
 
-  private cargarPeriodos(): void {
-    if (this.genSucursalId === null || (this.genSedes.length > 0 && this.genSedeId === null)) {
-      this.periodosToken++;
-      this.periodosCargando = false;
-      this.genPeriodos = [];
-      this.genPeriodo = '';
-      this.limpiarGeneral();
-      return;
-    }
+  private cargarPeriodosReporte(): void {
     const token = ++this.periodosToken;
-    const sucursalId = this.genSucursalId;
-    const sedeId = this.genSedes.length > 0 ? this.genSedeId : null;
     this.periodosCargando = true;
-    this.service.periodosInventario(sucursalId, sedeId).subscribe({
+    this.service.periodosInventario('reporte').subscribe({
       next: resp => {
         if (token !== this.periodosToken) return;
         this.periodosCargando = false;
-        const lista = resp.data ?? [];
-        this.genPeriodos = lista.map(valor => ({ valor, etiqueta: this.nombrePeriodo(valor) }));
-        if (!lista.includes(this.genPeriodo)) {
-          this.genPeriodo = resp.primero && lista.includes(resp.primero) ? resp.primero : (lista[0] ?? '');
-        }
-        this.ajustarFechas();
-        if (!this.genPeriodo) {
-          this.limpiarGeneral();
+        const lista = [...(resp.data ?? [])].slice(0, 5);
+        this.periodos = lista.map(valor => ({ valor, etiqueta: this.nombrePeriodo(valor) }));
+        this.periodo = lista[0] ?? '';
+        if (!this.periodo) {
+          this.ubicaciones = [];
+          this.limpiar();
           return;
         }
-        this.consultarGeneral();
+        this.cargarUbicacionesReporte();
       },
       error: (err: HttpErrorResponse) => {
         if (token !== this.periodosToken) return;
         this.periodosCargando = false;
+        this.periodos = [];
+        this.periodo = '';
+        this.ubicaciones = [];
+        this.limpiar();
+        this.error = err.error?.message || 'No se pudieron cargar los periodos inventariados.';
+      }
+    });
+  }
+
+  private cargarUbicacionesReporte(): void {
+    if (!this.periodo) {
+      this.ubicacionesToken++;
+      this.ubicaciones = [];
+      return;
+    }
+    const token = ++this.ubicacionesToken;
+    const periodo = this.periodo;
+    this.service.ubicacionesInventario(periodo, 'reporte').subscribe({
+      next: resp => {
+        if (token !== this.ubicacionesToken || periodo !== this.periodo) return;
+        this.ubicaciones = resp.data ?? [];
+      },
+      error: (err: HttpErrorResponse) => {
+        if (token !== this.ubicacionesToken || periodo !== this.periodo) return;
+        this.ubicaciones = [];
+        this.error = err.error?.message || 'No se pudieron cargar las ubicaciones con inventario.';
+      }
+    });
+  }
+
+  private cargarPeriodosGeneral(): void {
+    const token = ++this.genPeriodosToken;
+    this.genPeriodosCargando = true;
+    this.service.periodosInventario('general').subscribe({
+      next: resp => {
+        if (token !== this.genPeriodosToken) return;
+        this.genPeriodosCargando = false;
+        const lista = [...(resp.data ?? [])].slice(0, 5);
+        this.genPeriodos = lista.map(valor => ({ valor, etiqueta: this.nombrePeriodo(valor) }));
+        this.genPeriodo = lista[0] ?? '';
+        this.ajustarFechas();
+        if (!this.genPeriodo) {
+          this.genUbicaciones = [];
+          this.limpiarGeneral();
+          return;
+        }
+        this.cargarUbicacionesGeneral();
+      },
+      error: (err: HttpErrorResponse) => {
+        if (token !== this.genPeriodosToken) return;
+        this.genPeriodosCargando = false;
         this.genPeriodos = [];
         this.genPeriodo = '';
+        this.genUbicaciones = [];
         this.limpiarGeneral();
         this.genError = err.error?.message || 'No se pudieron cargar los periodos inventariados.';
         this.genConsultado = true;
+      }
+    });
+  }
+
+  private cargarUbicacionesGeneral(): void {
+    if (!this.genPeriodo) {
+      this.genUbicacionesToken++;
+      this.genUbicaciones = [];
+      return;
+    }
+    const token = ++this.genUbicacionesToken;
+    const periodo = this.genPeriodo;
+    this.service.ubicacionesInventario(periodo, 'general').subscribe({
+      next: resp => {
+        if (token !== this.genUbicacionesToken || periodo !== this.genPeriodo) return;
+        this.genUbicaciones = resp.data ?? [];
+      },
+      error: (err: HttpErrorResponse) => {
+        if (token !== this.genUbicacionesToken || periodo !== this.genPeriodo) return;
+        this.genUbicaciones = [];
+        this.genError = err.error?.message || 'No se pudieron cargar las ubicaciones con inventario.';
       }
     });
   }
@@ -952,11 +1281,13 @@ export class ReportePropioComponent implements OnInit {
         if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
         this.movCargando = false;
         this.movimientos = resp.data ?? [];
+        this.armarFilasGrid();
       },
       error: (err: HttpErrorResponse) => {
         if (sucursalId !== this.genSucursalId || periodo !== this.genPeriodo) return;
         this.movCargando = false;
         this.movimientos = [];
+        this.armarFilasGrid();
         this.movError = err.error?.message || 'No se pudo consultar la trazabilidad.';
       }
     });
@@ -969,9 +1300,10 @@ export class ReportePropioComponent implements OnInit {
 
   private limpiarGeneral(): void {
     this.genFilas = [];
+    this.genFilasGrid = [];
     this.movimientos = [];
     this.genConsultado = false;
-    this.genAbierta = null;
+    this.genAbiertaId = null;
     this.detalleVisible = false;
     this.detallePrendaId = null;
     this.genError = '';
@@ -989,7 +1321,6 @@ export class ReportePropioComponent implements OnInit {
     this.resumen = null;
     this.consultado = false;
     this.consultaGeneral = false;
-    this.abierta = null;
     this.error = '';
     this.cerrarComparar();
   }
