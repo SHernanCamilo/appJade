@@ -140,8 +140,18 @@ export class CruceCuentaSoatComponent implements OnDestroy {
     return this.paginaActual > 1;
   }
 
+  /** Documento válido: letras y números (CC, PT, CE, PA...), entre 5 y 20 caracteres. */
   get ccValida(): boolean {
-    return /^\d{5,20}$/.test(this.numeroCc.trim());
+    return /^[A-Z0-9]{5,20}$/.test(this.normalizarDocumento(this.numeroCc));
+  }
+
+  /**
+   * Deja solo letras y números en mayúscula. Quita espacios y símbolos: además de
+   * ensuciar el filtro, Graph interpreta valores que empiezan por %, < o > (LIKE y
+   * comparaciones) o que contienen ".." (rango), así que no deben llegar al filtro.
+   */
+  private normalizarDocumento(value: string): string {
+    return (value ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   }
 
   get puedeExportar(): boolean {
@@ -168,8 +178,23 @@ export class CruceCuentaSoatComponent implements OnDestroy {
     return Number.isFinite(n) && n > 0 ? n : 0;
   }
 
-  onCcInput(value: string): void {
-    this.numeroCc = value.replace(/\D/g, '');
+  /**
+   * Acepta letras y números. Se actualiza también el valor visible de la caja:
+   * con [ngModel] la caja podía seguir mostrando caracteres que el modelo ya había
+   * descartado, y la consulta salía con un documento distinto al que se veía.
+   */
+  onCcInput(event: Event): void {
+    const el = event.target as HTMLInputElement;
+    const limpio = this.normalizarDocumento(el.value);
+
+    if (el.value !== limpio) {
+      const cursor = el.selectionStart ?? el.value.length;
+      const antes = this.normalizarDocumento(el.value.slice(0, cursor)).length;
+      el.value = limpio;
+      el.setSelectionRange(antes, antes);
+    }
+
+    this.numeroCc = limpio;
   }
 
   onCcKeydown(event: KeyboardEvent): void {
@@ -180,13 +205,13 @@ export class CruceCuentaSoatComponent implements OnDestroy {
   }
 
   consultar(): void {
-    const cc = this.numeroCc.trim();
+    const cc = this.normalizarDocumento(this.numeroCc);
 
     if (!cc) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'CC requerida',
-        detail: 'Digite el número de cédula para consultar.',
+        summary: 'Documento requerido',
+        detail: 'Digite el número de documento para consultar.',
         life: 4000
       });
       return;
@@ -195,8 +220,8 @@ export class CruceCuentaSoatComponent implements OnDestroy {
     if (!this.ccValida) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'CC inválida',
-        detail: 'Ingrese solo números (entre 5 y 20 dígitos).',
+        summary: 'Documento inválido',
+        detail: 'Ingrese letras y números, sin espacios ni símbolos (entre 5 y 20 caracteres).',
         life: 4000
       });
       return;

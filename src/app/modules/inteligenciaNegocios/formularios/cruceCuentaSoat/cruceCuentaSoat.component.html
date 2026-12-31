@@ -27,15 +27,17 @@
     <div class="search-panel">
       <div class="search-form">
         <div class="search-field">
-          <label for="numero-cc">Número de CC</label>
+          <label for="numero-cc">Número de documento</label>
           <input
             id="numero-cc"
             type="text"
-            inputmode="numeric"
+            inputmode="text"
             autocomplete="off"
-            placeholder="Ej: 1007447932"
-            [ngModel]="numeroCc"
-            (ngModelChange)="onCcInput($event)"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="Ej: 1007447932 o PT5431313"
+            [value]="numeroCc"
+            (input)="onCcInput($event)"
             (keydown)="onCcKeydown($event)"
             [disabled]="isLoading"
             maxlength="20">
@@ -97,7 +99,7 @@
     <div class="grid-section">
       <div *ngIf="!consultado && !isLoading" class="empty-state">
         <i class="pi pi-search"></i>
-        <p>Digite el número de cédula y pulse <strong>Consultar</strong> para ver las facturas SOAT coincidentes.</p>
+        <p>Digite el número de documento (cédula, PT, CE...) y pulse <strong>Consultar</strong> para ver las facturas SOAT coincidentes.</p>
       </div>
 
       <div class="grid-wrapper" *ngIf="consultado"
